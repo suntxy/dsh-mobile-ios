@@ -1,0 +1,163 @@
+<p align="center">
+  <img src="docs/screenshots/05-app-icon.png" width="128" alt="dsh mobile app icon">
+</p>
+
+<h1 align="center">dsh mobile</h1>
+
+<p align="center">
+  Unofficial iOS client for DeepSeek Harness (dsh) — view and drive your dsh sessions and workspace on your Mac from iPhone / iPad.
+</p>
+
+<p align="center">
+  <a href="README.md">简体中文</a> · <b>English</b>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
+  <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
+  <img src="https://img.shields.io/badge/version-0.4.3%20(3)-lightgrey" alt="0.4.3 (3)">
+</p>
+
+---
+
+## Overview
+
+**dsh mobile** is a native SwiftUI iOS client that connects to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) running on your Mac.
+
+It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobile-gateway`, maintained separately and not included in this repository) exposes sessions, tool-call approvals, workspace files and results over HTTP / WebSocket to your phone:
+
+- **Same Wi‑Fi LAN**: automatic discovery via Bonjour / mDNS (`_dsh-mobile._tcp.local`), plain-text direct connection, no IP typing needed.
+- **Remote access**: automatically reuses the port already exposed by Tailscale (`tailscale serve`) — no extra ports to open.
+- **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
+- **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
+
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.3 (3)`, in beta.
+
+## Features
+
+### Sessions & interaction
+- Session list, start new sessions, resume history, archive / search sessions
+- Live timeline over WebSocket: thinking process, Markdown body, tool-call cards, running state and elapsed time
+- Tool-call approvals: inline "Approve / Allow for this session / Deny" cards, plus auto-approve modes matching the desktop app (Ask / Auto / Locked)
+- Model and mode switching, command palette, worktree / workspace switching
+- Background and foreground Jobs list, interrupt / resume, result viewer
+
+### Workspace & files
+- Workspace file tree and read-only viewer for code, text, images, PDF, HTML, audio and video
+- **Syntax highlighting**: C-family, Swift, Python, JS/TS, Go, Rust, Java, Kotlin, Ruby, Objective-C, CSS, HTML/XML, JSON, YAML, TOML, SQL, Shell, Lua, Markdown and more — pure Swift, zero third-party dependencies
+- **Media playback**: in-app AVKit video/audio player with Range streaming and scrubbing, not limited by preview size caps
+- **Large files & images**: download progress and size-limit notices (suggests sharing/saving when a file exceeds the in-app preview limit); fast preview for HTML / PDF / images
+- **Share & copy**: copy full text by fetching the complete file; files are written to disk and handed to the system share sheet
+
+### Settings & polish
+- Three font-size steps (Small / Medium / Large, default Medium)
+- Language: Follow System / 简体中文 / English
+- Adaptive dark theme (`Theme.swift` design tokens), live connection pill with latency
+- Accessibility identifiers throughout and an XCUITest acceptance suite covering the main flows
+
+## Screenshots
+
+> Screenshots are captured against the built-in mock gateway (`MOCK` badge indicates demo mode).
+
+| Home · Sessions | Timeline & tool approval |
+| :---: | :---: |
+| <img src="docs/screenshots/01-home.png" width="280"> | <img src="docs/screenshots/02-timeline.png" width="280"> |
+| **Code preview with syntax highlighting** | **Settings · font size / language / link status** |
+| <img src="docs/screenshots/03-code-preview.png" width="280"> | <img src="docs/screenshots/04-settings.png" width="280"> |
+
+## Requirements
+
+- iOS 17.0+ (iPhone / iPad)
+- Xcode 16 or later (developed and verified on Xcode 27.1)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.46+ (only needed if you edit `project.yml`)
+- On the Mac: DeepSeek Harness desktop app + the `dsh-mobile-gateway` plugin (not included here)
+
+## Getting Started
+
+```bash
+git clone https://github.com/suntxy/dsh-mobile-ios.git
+cd dsh-mobile-ios
+
+# Open the checked-in Xcode project directly
+open DshMobile.xcodeproj
+
+# Optional: regenerate the project after editing project.yml
+brew install xcodegen
+xcodegen generate
+```
+
+1. In Xcode select the **DshMobile** target → Signing & Capabilities:
+   - Set **Team** to your own Apple Developer team (a free Personal Team works for simulator / device debugging, but cannot upload to TestFlight).
+   - If the bundle ID `com.adriansunny.dshmobile` conflicts with your account, change it to your own reverse-DNS identifier (update `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` and regenerate).
+2. Pick a simulator or a device and run.
+3. On your Mac, open "Mobile connection" in dsh, generate the QR code, and scan it with the app to pair.
+
+### Command-line build & archive
+
+```bash
+# Simulator build
+xcodebuild build -project DshMobile.xcodeproj -scheme DshMobile \
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
+  -derivedDataPath build/DerivedData
+
+# Release archive (TestFlight / App Store Connect needs a paid developer team and a distribution certificate)
+xcodebuild archive -project DshMobile.xcodeproj -scheme DshMobile \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath build/DshMobile.xcarchive -allowProvisioningUpdates
+```
+
+> If a local sandbox blocks the Swift macro plugin (`swift-plugin-server` reports `malformed response`), append `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'` to the command.
+
+## Project Layout
+
+```
+.
+├── DshMobile.xcodeproj/       # Xcode project (generated by XcodeGen and committed)
+├── DshMobile/
+│   ├── App/                   # Entry point, theme, shared components, Markdown renderer, settings, English strings
+│   ├── Models/                # Session / timeline / file / host models and JSONValue
+│   ├── Networking/            # APIClient, StreamClient (WebSocket), LanDiscovery (Bonjour),
+│   │                          # FileDownload (streaming / disk download, progress & limits), KeychainStore
+│   ├── State/                 # AppState (global state & connection orchestration), TimelineBuilder
+│   ├── Views/                 # Home / Timeline / ResultViewer / FileViewer / MediaPlayer /
+│   │                          # SyntaxHighlight / Settings / Pairing / QRScanner / Jobs / ...
+│   ├── Assets.xcassets/       # AppIcon (light / dark / tinted), AccentColor, LaunchBackground
+│   ├── en.lproj/, zh-Hans.lproj/  # Localized InfoPlist strings
+│   ├── PrivacyInfo.xcprivacy  # Privacy manifest (no tracking, no data collection, UserDefaults CA92.1)
+│   └── Info.plist
+├── DshMobileUITests/          # XCUITest acceptance suite
+├── tools/make_app_icon.py     # Reproducible app icon generator (PIL + numpy)
+├── docs/screenshots/          # README screenshots
+└── project.yml                # XcodeGen project definition
+```
+
+## Connection & Security Notes
+
+- **Pairing & token**: after pairing, the desktop gateway issues a device token which the app stores in the iOS Keychain (`KeychainStore`). REST calls use `Authorization: Bearer`; `GET /files/raw` and the WebSocket handshake follow the existing authentication conventions. Devices can be revoked from the desktop at any time.
+- **Plaintext on LAN**: to keep home-LAN setup simple, LAN connections use plain HTTP / WebSocket (`NSAllowsArbitraryLoads`). Use it only on networks you trust; for remote access, Tailscale (WireGuard-encrypted) is recommended.
+- **Minimal data**: the app bundles no analytics, ads or third-party SDKs and collects no data. Sessions and files only travel between your iPhone and your own dsh host. See `DshMobile/PrivacyInfo.xcprivacy`.
+- **Permissions**: Camera is used only to scan the pairing QR code; Local Network is used only for Bonjour discovery of and connection to your dsh host.
+
+## Testing
+
+`DshMobileUITests` is an end-to-end XCUITest acceptance suite (pairing, sessions, approvals, file preview, syntax highlighting, media playback, download limits, settings persistence, etc.). It expects a mock gateway and launch arguments (`-uitest-*`). The mock gateway lives outside this repository, so to run the full suite after cloning you need to wire up your own gateway or mock.
+
+```bash
+xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
+```
+
+## Roadmap
+
+- [x] LAN Bonjour discovery + Tailscale remote + automatic switching
+- [x] File tree and code / image / PDF / HTML / audio-video preview
+- [x] Syntax highlighting, streaming media playback, large-file progress and limits
+- [x] Three font sizes and Chinese / English switching
+- [x] App icons (including dark / tinted), privacy manifest, TestFlight readiness
+- [ ] Public TestFlight beta
+- [ ] Open-source the companion gateway plugin
+
+## License
+
+Released under the [MIT License](LICENSE).

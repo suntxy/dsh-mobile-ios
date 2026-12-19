@@ -91,7 +91,7 @@ struct CommandPalette: View {
         }
         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.line2, lineWidth: 0.8))
-        .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
+        .shadow(color: Palette.shadow, radius: 18, y: 8)
     }
 
     private func groupLabel(_ text: String) -> some View {

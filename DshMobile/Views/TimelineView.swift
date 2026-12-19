@@ -20,9 +20,6 @@ struct TimelineView: View {
     @State private var shareText = ""
     @State private var exporting = false
     @FocusState private var inputFocused: Bool
-    @State private var keyboardLift: CGFloat = 0
-    @State private var rootBottomGlobal: CGFloat = 0
-    @State private var keyboardTopGlobal: CGFloat = 0
 
     // MARK: - derived
 
@@ -70,9 +67,10 @@ struct TimelineView: View {
     // MARK: - body
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            GeometryReader { geo in
+        GeometryReader { outer in
+            VStack(spacing: 0) {
+                topBar
+                GeometryReader { geo in
                 ScrollViewReader { proxy in
                     ZStack(alignment: .bottom) {
                         ScrollView {
@@ -96,6 +94,8 @@ struct TimelineView: View {
                         }
                         .coordinateSpace(name: "timelineScroll")
                         .scrollDismissesKeyboard(.interactively)
+                        // Tapping the transcript dismisses the keyboard without blocking buttons/cards.
+                        .simultaneousGesture(TapGesture().onEnded { if inputFocused { inputFocused = false } })
                         .onPreferenceChange(BottomMarkerKey.self) { y in
                             let threshold = geo.size.height + (inputFocused ? 340 : 56)
                             let near = y <= threshold
@@ -127,36 +127,34 @@ struct TimelineView: View {
                         floatingPill(proxy: proxy)
                     }
                 }
-            }
-            composerArea
-                .padding(.bottom, keyboardLift)
-        }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { rootBottomGlobal = g.frame(in: .global).maxY }
-                .onChange(of: g.frame(in: .global).maxY) { _, y in
-                    // The background geometry is evaluated inside the keyboard-reduced safe area,
-                    // so only ever remember the largest (resting, keyboard-hidden) bottom.
-                    if y > rootBottomGlobal {
-                        rootBottomGlobal = y
-                        recomputeKeyboardLift()
-                    }
                 }
-        })
+                composerArea
+            }
+            .padding(.bottom, keyboardOverlap(containerBottom: outer.frame(in: .global).maxY))
+            .frame(width: outer.size.width, height: outer.size.height, alignment: .top)
+        }
         .background(Palette.bg.ignoresSafeArea())
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            let visible = frame.minY < UIScreen.main.bounds.height - 1
-            keyboardTopGlobal = visible ? frame.minY : 0
-            recomputeKeyboardLift()
+            handleKeyboardFrame(note)
+        }
+        // The candidate bar / IME panel (e.g. Chinese pinyin grid) can resize the keyboard
+        // without a will-change notification, so track explicit frame changes as well.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { note in
+            handleKeyboardFrame(note)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            keyboardTopGlobal = 0
-            keyboardLift = 0
+            if app.keyboardVisible { app.keyboardVisible = false }
+            app.keyboardTop = UIScreen.main.bounds.height
+        }
+        .onDisappear {
+            if app.keyboardVisible { app.keyboardVisible = false }
+            app.keyboardTop = UIScreen.main.bounds.height
         }
         .onChange(of: draft) { _, v in
             if !v.hasPrefix("/") || v.count <= 1 { paletteDismissed = false }
+        }
+        .task {
+            if app.models == nil || app.workspaces.isEmpty { await app.refreshMeta() }
         }
         .sheet(isPresented: $showRename) {
             if let sid = app.sessionId {
@@ -168,16 +166,22 @@ struct TimelineView: View {
         }
     }
 
-    /// iOS 26 sometimes reports only a partial keyboard safe-area inset (the predictive bar is
-    /// excluded), leaving the composer behind the keyboard. We ignore the system keyboard inset on
-    /// this screen and lift the composer by the exact overlap between the root bottom and the keyboard top.
-    private func recomputeKeyboardLift() {
-        guard keyboardTopGlobal > 0, rootBottomGlobal > 0 else {
-            if keyboardLift != 0 { keyboardLift = 0 }
-            return
-        }
-        let lift = max(0, rootBottomGlobal - keyboardTopGlobal)
-        if abs(lift - keyboardLift) > 0.5 { keyboardLift = lift }
+    private func handleKeyboardFrame(_ note: Notification) {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        let screenH = UIScreen.main.bounds.height
+        let visible = frame.minY < screenH - 1
+        let top = visible ? frame.minY : screenH
+        if top != app.keyboardTop { app.keyboardTop = top }
+        if visible != app.keyboardVisible { app.keyboardVisible = visible }
+    }
+
+    /// SwiftUI's keyboard avoidance follows will-change frames, which are not sent every time the
+    /// keyboard resizes (e.g. the pinyin candidate bar swapping to the taller emoji suggestion
+    /// bar). The container is already lifted by the system inset; whatever part of its bottom
+    /// still sits under the keyboard becomes extra bottom padding so the composer stays tappable.
+    private func keyboardOverlap(containerBottom: CGFloat) -> CGFloat {
+        guard app.keyboardVisible else { return 0 }
+        return max(0, containerBottom - app.keyboardTop)
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
@@ -192,6 +196,21 @@ struct TimelineView: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
+            Button {
+                inputFocused = false
+                app.showGroups = true
+            } label: {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(Font.dshScaled(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Palette.surface2))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t("分组与会话"))
+            .accessibilityIdentifier("groups.open")
+
             Button {
                 inputFocused = false
                 app.closeSession()
@@ -364,7 +383,7 @@ struct TimelineView: View {
                 .foregroundStyle(pending > 0 ? Palette.amber : Palette.accentInk)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 8)
-                .background(Capsule(style: .continuous).fill(Palette.surface3).shadow(color: .black.opacity(0.45), radius: 12, y: 4))
+                .background(Capsule(style: .continuous).fill(Palette.surface3).shadow(color: Palette.shadow, radius: 12, y: 4))
                 .overlay(Capsule(style: .continuous).stroke((pending > 0 ? Palette.amber : Palette.accent).opacity(0.45), lineWidth: 0.9))
             }
             .buttonStyle(PressableStyle())
@@ -400,17 +419,70 @@ struct TimelineView: View {
         .animation(.easeOut(duration: 0.15), value: paletteActive)
     }
 
+    private var currentModelSelection: SessionModel? {
+        if let m = app.session?.model, !m.model.isEmpty { return m }
+        if let d = app.models?.default { return d }
+        return nil
+    }
+
+    private func isCurrentModel(provider: String, model: String) -> Bool {
+        guard let cur = currentModelSelection else { return false }
+        return cur.provider == provider && cur.model == model
+    }
+
+    private func pickModel(provider: String, model: String) {
+        Task { await app.setModel(provider: provider, model: model) }
+    }
+
+    @ViewBuilder
+    private var modelMenu: some View {
+        if let d = app.models?.default {
+            Button {
+                pickModel(provider: d.provider, model: d.model)
+            } label: {
+                Label(L10n.f("默认 · %@", "\(d.model)"), systemImage: isCurrentModel(provider: d.provider, model: d.model) ? "checkmark.circle.fill" : "sparkles")
+            }
+        }
+        ForEach(app.models?.groups ?? []) { g in
+            Section(g.name ?? g.id) {
+                ForEach(g.models ?? []) { m in
+                    Button {
+                        pickModel(provider: g.id, model: m.id)
+                    } label: {
+                        Label(m.name ?? m.id, systemImage: isCurrentModel(provider: g.id, model: m.id) ? "checkmark.circle.fill" : "cpu")
+                    }
+                }
+            }
+        }
+        if (app.models?.groups ?? []).isEmpty {
+            Text(L10n.t("暂无可用模型"))
+        }
+    }
+
     private var composerContextBar: some View {
         HStack(spacing: 6) {
-            HStack(spacing: 4) {
-                Image(systemName: "cpu").font(Font.dshScaled(size: 9, weight: .semibold))
-                Text(app.currentModelLabel).font(Font.dshScaled(size: 11, weight: .semibold)).lineLimit(1)
+            Menu {
+                modelMenu
+            } label: {
+                HStack(spacing: 4) {
+                    if app.modelBusy {
+                        ProgressView().controlSize(.mini).tint(Palette.accentInk)
+                    } else {
+                        Image(systemName: "cpu").font(Font.dshScaled(size: 9, weight: .semibold))
+                    }
+                    Text(app.currentModelLabel).font(Font.dshScaled(size: 11, weight: .semibold)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(Font.dshScaled(size: 7.5, weight: .bold)).opacity(0.55)
+                }
+                .foregroundStyle(Palette.muted)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Palette.surface2))
+                .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
             }
-            .foregroundStyle(Palette.muted)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(Palette.surface2))
-            .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
+            .disabled(app.modelBusy || readOnlyInput)
+            .accessibilityLabel(L10n.t("切换模型"))
+            .accessibilityValue(app.currentModelLabel)
+            .accessibilityIdentifier("composer.modelMenu")
 
             ModeCapsule(compact: true)
 
@@ -495,13 +567,13 @@ struct TimelineView: View {
             } label: {
                 HStack(spacing: 4) {
                     if app.sending {
-                        ProgressView().controlSize(.mini).tint(.white)
+                        ProgressView().controlSize(.mini).tint(Palette.onAccent)
                     } else {
                         Image(systemName: "arrow.up").font(Font.dshScaled(size: 12, weight: .bold))
                     }
                     Text(L10n.t("插话")).font(Font.dshScaled(size: 13, weight: .semibold))
                 }
-                .foregroundStyle(canSend ? Color.white : Palette.faint)
+                .foregroundStyle(canSend ? Palette.onAccent : Palette.faint)
                 .padding(.horizontal, 12)
                 .frame(height: 34)
                 .background(Capsule().fill(canSend ? Palette.accent : Palette.surface3))
@@ -516,11 +588,11 @@ struct TimelineView: View {
                 ZStack {
                     Circle().fill(canSend ? Palette.accent : Palette.surface3)
                     if app.sending {
-                        ProgressView().controlSize(.mini).tint(.white)
+                        ProgressView().controlSize(.mini).tint(Palette.onAccent)
                     } else {
                         Image(systemName: readOnlyInput ? "lock.fill" : "arrow.up")
                             .font(Font.dshScaled(size: 14, weight: .bold))
-                            .foregroundStyle(canSend ? Color.white : Palette.faint)
+                            .foregroundStyle(canSend ? Palette.onAccent : Palette.faint)
                     }
                 }
                 .frame(width: 34, height: 34)
@@ -605,6 +677,8 @@ struct TimelineRow: View {
             TurnDivider(text: text, tone: tone)
         case .files(_, let chips):
             ResultsChipsCard(chips: chips)
+        case .steps(_, let steps):
+            KeyStepsBlock(steps: steps)
         }
     }
 }
@@ -623,8 +697,8 @@ struct UserBubble: View {
                 .textSelection(.enabled)
                 .padding(.horizontal, 13)
                 .padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.accent.opacity(0.22)))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.accent.opacity(0.4), lineWidth: 0.8))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.bubble))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.bubbleStroke, lineWidth: 0.8))
         }
         .accessibilityIdentifier("timeline.userBubble")
     }

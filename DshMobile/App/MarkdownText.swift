@@ -193,7 +193,7 @@ struct MarkdownText: View {
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.35)))
+            .background(RoundedRectangle(cornerRadius: 10).fill(Palette.codeBg))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 0.8))
         case .quote(let text):
             HStack(alignment: .top, spacing: 8) {

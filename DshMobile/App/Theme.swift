@@ -1,23 +1,51 @@
 import SwiftUI
 
-// MARK: - Palette (mirrors prototype/style.css v3 tokens)
+// MARK: - Palette (dark = original dsh mobile look, light = DeepSeek Harness design tokens)
 
+/// Dynamic palette. Every token resolves against `AppSettings.shared.theme`; changing the theme
+/// bumps `settings.revision`, which rebuilds the view tree so all tokens re-resolve.
 enum Palette {
-    static let bg = Color(hex: 0x07080C)
-    static let surface = Color(hex: 0x0F1117)
-    static let surface2 = Color(hex: 0x161922)
-    static let surface3 = Color(hex: 0x1D2130)
-    static let line = Color.white.opacity(0.08)
-    static let line2 = Color.white.opacity(0.14)
-    static let text = Color(hex: 0xE9ECF3)
-    static let muted = Color(hex: 0x8991A3)
-    static let faint = Color(hex: 0x5D6577)
-    static let accent = Color(hex: 0x4D6BFE)
-    static let accentInk = Color(hex: 0x9DB0FF)
-    static let green = Color(hex: 0x30D158)
-    static let amber = Color(hex: 0xFF9F0A)
-    static let red = Color(hex: 0xFF453A)
-    static let purple = Color(hex: 0xBF5AF2)
+    static var isDark: Bool { AppSettings.shared.theme == .dark }
+
+    private static func pick(_ dark: Int, _ light: Int) -> Color {
+        Color(hex: isDark ? dark : light)
+    }
+
+    // Surfaces: light uses white canvas, neutral-bluish-50 panels, neutral-bluish-60/150 inputs.
+    static var bg: Color { pick(0x07080C, 0xFFFFFF) }
+    static var surface: Color { pick(0x0F1117, 0xF9FAFB) }
+    static var surface2: Color { pick(0x161922, 0xF5F6F7) }
+    static var surface3: Color { pick(0x1D2130, 0xE9ECF2) }
+
+    // Borders: light uses rgba(0,0,0,0.08) / rgba(0,0,0,0.14) per dsh border-l2/l4.
+    static var line: Color { isDark ? Color.white.opacity(0.08) : Color(hex: 0x0F1115, alpha: 0.08) }
+    static var line2: Color { isDark ? Color.white.opacity(0.14) : Color(hex: 0x0F1115, alpha: 0.14) }
+
+    // Text: light uses label primary #0F1115 / secondary #61666B / tertiary #81858C.
+    static var text: Color { pick(0xE9ECF3, 0x0F1115) }
+    static var muted: Color { pick(0x8991A3, 0x61666B) }
+    static var faint: Color { pick(0x5D6577, 0x81858C) }
+
+    // Accent: deepseek-500 #4176E6, text-safe deepseek-600 #3461C4.
+    static var accent: Color { pick(0x4D6BFE, 0x4176E6) }
+    static var accentInk: Color { pick(0x9DB0FF, 0x3461C4) }
+
+    static var green: Color { pick(0x30D158, 0x16A34A) }
+    static var amber: Color { pick(0xFF9F0A, 0xD97706) }
+    static var red: Color { pick(0xFF453A, 0xDC2626) }
+    static var purple: Color { pick(0xBF5AF2, 0x7C3AED) }
+
+    /// Code / log / command block background.
+    static var codeBg: Color { isDark ? Color.black.opacity(0.28) : Color(hex: 0xF1F3F5) }
+    /// Drop shadows (lighter in light mode).
+    static var shadow: Color { isDark ? Color.black.opacity(0.45) : Color.black.opacity(0.12) }
+    /// Text/icon color on top of a filled accent button.
+    static var onAccent: Color { Color.white }
+    /// User message bubble (deepseek-50 / deepseek-200 in light).
+    static var bubble: Color { isDark ? Color(hex: 0x4D6BFE, alpha: 0.22) : Color(hex: 0xEDF3FE) }
+    static var bubbleStroke: Color { isDark ? Color(hex: 0x4D6BFE, alpha: 0.40) : Color(hex: 0xD3E2FF) }
+    /// Bottom tab bar / floating panel fill.
+    static var barFill: Color { isDark ? Color(hex: 0x0F1117, alpha: 0.96) : Color(hex: 0xFFFFFF, alpha: 0.97) }
 }
 
 extension Color {

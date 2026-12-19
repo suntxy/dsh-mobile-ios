@@ -159,7 +159,7 @@ struct ResultViewer: View {
                 }
                 .padding(9)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.black.opacity(0.3)))
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.codeBg))
             }
         }
         .padding(12)
@@ -227,7 +227,7 @@ struct ResultViewer: View {
                     .padding(12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.3)))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.codeBg))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.line, lineWidth: 1))
             Text(L10n.t("原始文本 · 无行号，便于整段选择复制"))
                 .font(Font.dshScaled(size: 11))
@@ -384,7 +384,7 @@ struct CodeLinesView: View {
             .padding(.trailing, 16)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.3)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.codeBg))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.line, lineWidth: 1))
         .accessibilityIdentifier("code.lines")
     }

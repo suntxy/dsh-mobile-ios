@@ -99,7 +99,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.3", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.4", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -283,6 +283,31 @@ final class APIClient {
 
     func setMode(_ sid: String, policy: String) async throws -> ModeResponse {
         try await request("POST", "/sessions/\(escape(sid))/mode", body: ["policy": .string(policy)])
+    }
+
+    /// Change the model used by the next turn of a session (dsh model catalog selection).
+    func setSessionModel(_ sid: String, provider: String, model: String, reasoningEffort: String? = nil) async throws -> SessionModelResponse {
+        var body: [String: JSONValue] = ["provider": .string(provider), "model": .string(model)]
+        if let reasoningEffort, !reasoningEffort.isEmpty { body["reasoningEffort"] = .string(reasoningEffort) }
+        return try await request("POST", "/sessions/\(escape(sid))/model", body: .object(body), as: SessionModelResponse.self)
+    }
+
+    // MARK: - schedules
+
+    func schedules() async throws -> ScheduleListResponse {
+        try await request("GET", "/schedules", query: ["limit": "200"])
+    }
+
+    func runSchedule(_ id: String) async throws -> ScheduleActionResponse {
+        try await request("POST", "/schedules/\(escape(id))/run", body: .object([:]))
+    }
+
+    func setScheduleActive(_ id: String, active: Bool) async throws -> ScheduleActionResponse {
+        try await request("POST", "/schedules/\(escape(id))/active", body: ["active": .bool(active)])
+    }
+
+    func deleteSchedule(_ id: String) async throws -> SimpleOkResponse {
+        try await request("DELETE", "/schedules/\(escape(id))")
     }
 
     func decide(_ sid: String, aid: String, decision: String) async throws -> DecideResponse {

@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.3%20(3)-lightgrey" alt="0.4.3 (3)">
+  <img src="https://img.shields.io/badge/version-0.4.4%20(4)-lightgrey" alt="0.4.4 (4)">
 </p>
 
 ---
@@ -32,16 +32,18 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
 - **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.3 (3)`, in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.4 (4)`, in beta.
 
 ## Features
 
 ### Sessions & interaction
-- Session list, start new sessions, resume history, archive / search sessions
-- Live timeline over WebSocket: thinking process, Markdown body, tool-call cards, running state and elapsed time
+- Opens straight into the most recent session; bottom banner switches between Sessions / Schedules / Settings
+- Top-left groups button: browse dsh workspace groups and their sessions, tap a session to open it
+- Live timeline over WebSocket: focused on your input and the model's final answer; thinking, intermediate text and tool calls fold into tappable "Key steps"
 - Tool-call approvals: inline "Approve / Allow for this session / Deny" cards, plus auto-approve modes matching the desktop app (Ask / Auto / Locked)
-- Model and mode switching, command palette, worktree / workspace switching
-- Background and foreground Jobs list, interrupt / resume, result viewer
+- Model picker in the composer reads the live dsh model catalog; the choice applies to the next turn and sticks with the session
+- Approval mode switching, command palette, worktree / workspace switching
+- Background and foreground Jobs list, interrupt / resume, result viewer; Schedules list with run-now / pause / resume / delete
 
 ### Workspace & files
 - Workspace file tree and read-only viewer for code, text, images, PDF, HTML, audio and video
@@ -51,9 +53,11 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Share & copy**: copy full text by fetching the complete file; files are written to disk and handed to the system share sheet
 
 ### Settings & polish
+- Icon-driven, compact Settings page: each option shows an icon plus its current value instead of long explanatory text
+- Theme: Dark / Light (light palette matches the dsh desktop look), applied instantly and persisted
 - Three font-size steps (Small / Medium / Large, default Medium)
 - Language: Follow System / 简体中文 / English
-- Adaptive dark theme (`Theme.swift` design tokens), live connection pill with latency
+- Live connection pill with latency
 - Accessibility identifiers throughout and an XCUITest acceptance suite covering the main flows
 
 ## Screenshots

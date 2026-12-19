@@ -26,6 +26,29 @@ struct HostProbe: Equatable {
     var detail: String
 }
 
+/// Bottom banner tabs: 会话任务 / 定时任务 / 设置.
+enum MainTab: String, CaseIterable, Identifiable {
+    case chat
+    case schedules
+    case settings
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .chat: return L10n.t("会话任务")
+        case .schedules: return L10n.t("定时任务")
+        case .settings: return L10n.t("设置")
+        }
+    }
+    var icon: String {
+        switch self {
+        case .chat: return "bubble.left.and.text.bubble.right.fill"
+        case .schedules: return "calendar.badge.clock"
+        case .settings: return "gearshape.fill"
+        }
+    }
+}
+
 /// Full-screen destinations presented above Home / Timeline.
 enum AppRoute: Identifiable, Equatable {
     case settings
@@ -68,6 +91,14 @@ final class AppState: ObservableObject {
 
     @Published var phase: Phase = .launching
     @Published var conn: Conn = .connecting
+    /// True while the on-screen keyboard is up (driven by TimelineView's keyboard observers);
+    /// the bottom banner hides so the timeline can use the full space above the keyboard.
+    @Published var keyboardVisible = false
+    /// Screen-space top edge of the on-screen keyboard from the latest frame notification.
+    /// SwiftUI's built-in keyboard avoidance can miss resizes that arrive without a will-change
+    /// frame (the pinyin candidate bar swapping to the emoji suggestion bar makes the keyboard
+    /// ~80pt taller), so TimelineView pads the remaining overlap itself.
+    @Published var keyboardTop: CGFloat = UIScreen.main.bounds.height
     @Published var offlineReason: OfflineReason?
     @Published var me: Me?
     @Published var hostInfo: HostInfo?
@@ -90,6 +121,18 @@ final class AppState: ObservableObject {
     @Published var listError: String?
     @Published var route: AppRoute?
     @Published var routeStack: [AppRoute] = []
+    /// Currently selected bottom tab.
+    @Published var mainTab: MainTab = .chat
+    /// Left-side groups & sessions drawer.
+    @Published var showGroups = false
+
+    // schedules (dsh-schedule service)
+    @Published var schedules: [ScheduleEntry] = []
+    @Published var loadingSchedules = false
+    @Published var schedulesError: String?
+    @Published var schedulesAvailable = true
+    @Published var scheduleBusy: Set<String> = []
+    @Published var modelBusy = false
 
     // pairing UI
     @Published var pairingBusy = false
@@ -518,7 +561,7 @@ final class AppState: ObservableObject {
             let activeKind = ChannelKind.of(host: activeHost)
             let body: JSONValue = .object([
                 "current": .string(activeKind.rawValue),
-                "appVersion": .string("0.4.3"),
+                "appVersion": .string("0.4.4"),
                 "platform": .string("iOS"),
                 "probes": .array(probeList),
             ])
@@ -554,6 +597,7 @@ final class AppState: ObservableObject {
             startStream()
             startChannelMonitorIfNeeded()
             await refreshAll()
+            await openLatestSessionIfNeeded()
             if AppMotion.enabled {
                 Task { [weak self] in await self?.probeChannelsAndMaybeSwitch() }
             }
@@ -750,6 +794,14 @@ final class AppState: ObservableObject {
         timelineError = nil
         route = nil
         routeStack = []
+        mainTab = .chat
+        showGroups = false
+        schedules = []
+        loadingSchedules = false
+        schedulesError = nil
+        schedulesAvailable = true
+        scheduleBusy = []
+        modelBusy = false
     }
 
     // MARK: - routing / clipboard helpers
@@ -872,6 +924,7 @@ final class AppState: ObservableObject {
                 startStream(force: true)
                 startChannelMonitorIfNeeded()
                 await refreshAll()
+                await openLatestSessionIfNeeded()
                 toast(L10n.f("配对成功 · 已连接 %@（%@）", "\(res.host?.displayName ?? L10n.t("主机"))", "\(connectionLabel)"), tone: .green)
                 if AppMotion.enabled {
                     Task { [weak self] in await self?.probeChannelsAndMaybeSwitch() }
@@ -1436,6 +1489,7 @@ final class AppState: ObservableObject {
             timelineError = nil
         }
         sessionId = id
+        mainTab = .chat
         missedCursor = nil
         session = sessions.first(where: { $0.sessionId == id }) ?? session
         if let s = session { session = normalizeIncoming(s, existing: s) }
@@ -1461,6 +1515,7 @@ final class AppState: ObservableObject {
         streamingReasoning = ""
         streamActive = false
         timelineError = nil
+        mainTab = .chat
         refreshSessionsSoon()
     }
 
@@ -1704,6 +1759,136 @@ final class AppState: ObservableObject {
     }
 
     // MARK: - session management
+
+    /// First screen after launch/pairing shows the most recent (non-archived) session content.
+    private func openLatestSessionIfNeeded() async {
+        guard sessionId == nil, let latest = sessions.first(where: { !$0.isArchived }) else { return }
+        await openSession(latest.sessionId)
+    }
+
+    /// Change the model used by the next turn of the current session via `POST /sessions/:id/model`.
+    @discardableResult
+    func setModel(provider: String, model: String, reasoningEffort: String? = nil) async -> Bool {
+        guard let sid = sessionId, !sid.isEmpty else { return false }
+        if isReadOnly || !(me?.permissions?.allowInput ?? true) {
+            toast(L10n.t("只读模式 · 仅可查看"), tone: .amber)
+            return false
+        }
+        guard !modelBusy else { return false }
+        modelBusy = true
+        defer { modelBusy = false }
+        do {
+            let res = try await api.setSessionModel(sid, provider: provider, model: model, reasoningEffort: reasoningEffort)
+            let selected = res.selected ?? SessionModel(provider: provider, model: model, reasoningEffort: reasoningEffort)
+            if let s = res.session {
+                let merged = normalizeIncoming(s, existing: session)
+                updateSessionEverywhere(merged)
+                session = merged
+            } else if var cur = session {
+                cur.model = selected
+                updateSessionEverywhere(cur)
+                session = cur
+            }
+            store.lastModelKey = "\(provider)/\(model)"
+            toast(L10n.f("已切换模型 · %@", "\(selected.model)"), tone: .green)
+            return true
+        } catch let e as APIError {
+            if e.isUnauthorized {
+                signOut(message: L10n.t("设备已被吊销或令牌已失效，请重新配对"), toPairing: true)
+            } else {
+                toast(L10n.f("切换模型失败 · %@", "\(errorText(e, action: L10n.t("切换模型")))"), tone: .red)
+            }
+            return false
+        } catch {
+            toast(L10n.f("切换模型失败 · %@", "\(error.localizedDescription)"), tone: .red)
+            return false
+        }
+    }
+
+    // MARK: - schedules
+
+    func refreshSchedules() async {
+        loadingSchedules = true
+        defer { loadingSchedules = false }
+        do {
+            let res = try await api.schedules()
+            schedules = res.items
+            schedulesAvailable = res.available ?? true
+            schedulesError = nil
+        } catch let e as APIError {
+            if e.isUnauthorized {
+                signOut(message: L10n.t("设备已被吊销或令牌已失效，请重新配对"), toPairing: true)
+            } else if e.isNotFound {
+                schedulesAvailable = false
+                schedulesError = L10n.t("当前网关不支持定时任务 · 请更新 dsh-mobile-gateway 插件")
+            } else {
+                schedulesError = errorText(e, action: L10n.t("加载定时任务"))
+            }
+        } catch {
+            schedulesError = error.localizedDescription
+        }
+    }
+
+    func isScheduleBusy(_ id: String) -> Bool { scheduleBusy.contains(id) }
+
+    private func markScheduleBusy(_ id: String) { scheduleBusy.insert(id) }
+    private func clearScheduleBusy(_ id: String) { scheduleBusy.remove(id) }
+
+    func runSchedule(_ entry: ScheduleEntry) async {
+        guard !scheduleBusy.contains(entry.id) else { return }
+        markScheduleBusy(entry.id)
+        defer { clearScheduleBusy(entry.id) }
+        do {
+            let res = try await api.runSchedule(entry.id)
+            if let updated = res.schedule {
+                if let idx = schedules.firstIndex(where: { $0.id == updated.id }) { schedules[idx] = updated }
+            }
+            toast(L10n.f("已立即运行 · %@", "\(entry.displayTitle)"), tone: .green)
+            await refreshSchedules()
+        } catch let e as APIError {
+            if e.isUnauthorized { signOut(message: L10n.t("设备已被吊销或令牌已失效，请重新配对"), toPairing: true) }
+            else { toast(L10n.f("运行失败 · %@", "\(errorText(e, action: L10n.t("立即运行")))"), tone: .red) }
+        } catch {
+            toast(L10n.f("运行失败 · %@", "\(error.localizedDescription)"), tone: .red)
+        }
+    }
+
+    func toggleSchedule(_ entry: ScheduleEntry) async {
+        guard !entry.isEnded, !scheduleBusy.contains(entry.id) else { return }
+        let next = !entry.isActive
+        markScheduleBusy(entry.id)
+        defer { clearScheduleBusy(entry.id) }
+        do {
+            let res = try await api.setScheduleActive(entry.id, active: next)
+            if let updated = res.schedule {
+                if let idx = schedules.firstIndex(where: { $0.id == updated.id }) { schedules[idx] = updated }
+            } else if let idx = schedules.firstIndex(where: { $0.id == entry.id }) {
+                schedules[idx].status = next ? "active" : "paused"
+            }
+            toast(next ? L10n.t("已恢复定时任务") : L10n.t("已暂停定时任务"), tone: .green)
+        } catch let e as APIError {
+            if e.isUnauthorized { signOut(message: L10n.t("设备已被吊销或令牌已失效，请重新配对"), toPairing: true) }
+            else { toast(L10n.f("操作失败 · %@", "\(errorText(e, action: L10n.t("切换定时任务")))"), tone: .red) }
+        } catch {
+            toast(L10n.f("操作失败 · %@", "\(error.localizedDescription)"), tone: .red)
+        }
+    }
+
+    func deleteSchedule(_ entry: ScheduleEntry) async {
+        guard !scheduleBusy.contains(entry.id) else { return }
+        markScheduleBusy(entry.id)
+        defer { clearScheduleBusy(entry.id) }
+        do {
+            _ = try await api.deleteSchedule(entry.id)
+            schedules.removeAll { $0.id == entry.id }
+            toast(L10n.t("已删除定时任务"), tone: .green)
+        } catch let e as APIError {
+            if e.isUnauthorized { signOut(message: L10n.t("设备已被吊销或令牌已失效，请重新配对"), toPairing: true) }
+            else { toast(L10n.f("删除失败 · %@", "\(errorText(e, action: L10n.t("删除定时任务")))"), tone: .red) }
+        } catch {
+            toast(L10n.f("删除失败 · %@", "\(error.localizedDescription)"), tone: .red)
+        }
+    }
 
     func createSessionAndOpen(text: String, workspaceId: String?, model: SessionModel?) async -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

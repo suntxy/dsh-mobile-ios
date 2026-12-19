@@ -28,6 +28,29 @@ enum AppFontSize: String, CaseIterable, Identifiable {
     }
 }
 
+/// App color theme. Dark is the original dsh-mobile look; Light mirrors the DeepSeek Harness
+/// desktop light tokens (white canvas, neutral-bluish surfaces, deepseek-500 blue accent).
+enum AppTheme: String, CaseIterable, Identifiable {
+    case dark
+    case light
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .dark: return L10n.t("深色")
+        case .light: return L10n.t("浅色")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .dark: return "moon.stars.fill"
+        case .light: return "sun.max.fill"
+        }
+    }
+}
+
 /// UI language. `system` follows the device preferred language (Chinese for zh-*, English otherwise).
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system
@@ -52,6 +75,15 @@ final class AppSettings: ObservableObject {
 
     static let fontSizeKey = "dshm.fontSize"
     static let languageKey = "dshm.language"
+    static let themeKey = "dshm.theme"
+
+    @Published var theme: AppTheme {
+        didSet {
+            guard theme != oldValue else { return }
+            UserDefaults.standard.set(theme.rawValue, forKey: AppSettings.themeKey)
+            bumpRevision()
+        }
+    }
 
     @Published var fontSize: AppFontSize {
         didSet {
@@ -82,13 +114,20 @@ final class AppSettings: ObservableObject {
         if ProcessInfo.processInfo.arguments.contains("-uitest-reset") {
             defaults.removeObject(forKey: AppSettings.fontSizeKey)
             defaults.removeObject(forKey: AppSettings.languageKey)
+            defaults.removeObject(forKey: AppSettings.themeKey)
+            theme = .dark
             fontSize = .medium
             language = .system
             return
         }
+        theme = AppTheme(rawValue: defaults.string(forKey: AppSettings.themeKey) ?? "") ?? .dark
         fontSize = AppFontSize(rawValue: defaults.string(forKey: AppSettings.fontSizeKey) ?? "") ?? .medium
         language = AppLanguage(rawValue: defaults.string(forKey: AppSettings.languageKey) ?? "") ?? .system
     }
+
+    var isDarkTheme: Bool { theme == .dark }
+    /// Effective theme name for accessibility / settings labels.
+    var themeDescription: String { theme.label }
 
     var fontScale: CGFloat { fontSize.scale }
 

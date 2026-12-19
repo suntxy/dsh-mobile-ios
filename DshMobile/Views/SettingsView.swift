@@ -1,14 +1,13 @@
 import SwiftUI
 import UIKit
 
-/// 10 · 设置：主机信息 / 连接通道（局域网直连 · Tailscale 自动切换与失败提示）/ 本机设备与权限 /
-/// 设备列表（吊销）/ 审批模式说明 / 解除配对。
+/// 10 · 设置（图标化精简版）：显示与语言 / 主题 / 主机 / 连接通道 / 本机设备 / 权限 /
+/// 审批策略 / 已配对设备 / 解除配对。只保留必要的操作图标与状态信息，去掉大段说明文字。
 struct SettingsView: View {
     @EnvironmentObject var app: AppState
     @ObservedObject private var settings = AppSettings.shared
 
     @State private var nameDraft = ""
-    @State private var nameLoaded = false
     @State private var editingName = false
     @State private var savingName = false
     @State private var loadingDevices = false
@@ -23,7 +22,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 navBar
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 14) {
                         appearanceCard
                         hostCard
                         channelCard
@@ -36,8 +35,9 @@ struct SettingsView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
-                    .padding(.bottom, 36)
+                    .padding(.bottom, 28)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .refreshable {
                     await app.probeChannelsAndMaybeSwitch(manual: true)
                     await app.refreshOverview()
@@ -72,7 +72,7 @@ struct SettingsView: View {
             }
             Button(L10n.t("取消"), role: .cancel) { confirmUnpair = false }
         } message: {
-            Text(L10n.t("将清除本机保存的令牌并返回配对页；主机端仍保留此设备记录，可在桌面端或主机设置中吊销。"))
+            Text(L10n.t("清除本机令牌并返回配对页；主机端仍保留此设备记录。"))
         }
     }
 
@@ -81,88 +81,96 @@ struct SettingsView: View {
     private var navBar: some View {
         HStack(spacing: 8) {
             Button {
-                app.closeRoute()
+                goBack()
             } label: {
-                HStack(spacing: 2) {
-                    Image(systemName: "chevron.left").font(Font.dshScaled(size: 15, weight: .semibold))
-                    Text(L10n.t("返回")).font(Font.dshScaled(size: 15))
-                }
-                .foregroundStyle(Palette.accentInk)
-                .padding(.vertical, 6)
-                .padding(.trailing, 4)
-                .contentShape(Rectangle())
+                Image(systemName: "chevron.left")
+                    .font(Font.dshScaled(size: 15, weight: .semibold))
+                    .foregroundStyle(Palette.accentInk)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.surface2))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
             }
             .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t("返回"))
             .accessibilityIdentifier("settings.back")
 
-            Text(L10n.t("设置")).font(Font.dshScaled(size: 17, weight: .semibold)).foregroundStyle(Palette.text)
+            Text(L10n.t("设置")).font(Font.dshScaled(size: 18, weight: .semibold)).foregroundStyle(Palette.text)
             Spacer()
             ConnCapsule()
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
+        .padding(.horizontal, 14)
+        .padding(.top, 4)
         .padding(.bottom, 8)
     }
 
-    // MARK: - appearance card (font size + language)
+    private func goBack() {
+        if app.route == .settings { app.closeRoute() } else { app.mainTab = .chat }
+    }
+
+    // MARK: - appearance card (font size + theme + language)
 
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: L10n.t("显示与语言"))
-            Card {
-                VStack(alignment: .leading, spacing: 14) {
-                    // Font size: 小 / 中 / 大 (default 中)
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "textformat.size")
-                                .font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.accentInk)
-                            Text(L10n.t("字体大小")).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
-                        }
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        settingLabel(icon: "textformat.size", title: L10n.t("字体大小"))
                         HStack(spacing: 6) {
                             ForEach(AppFontSize.allCases) { sz in
-                                appearanceOption(
-                                    title: sz.label,
-                                    selected: settings.fontSize == sz,
-                                    identifier: "settings.fontSize.\(sz.rawValue)"
-                                ) { settings.fontSize = sz }
+                                appearanceOption(title: sz.label, selected: settings.fontSize == sz,
+                                                 identifier: "settings.fontSize.\(sz.rawValue)") { settings.fontSize = sz }
                             }
                         }
-                        Text(L10n.t("小 中 大三档 · 默认中档（系统默认字号），立即应用到整个 App"))
-                            .font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Rectangle().fill(Palette.line).frame(height: 1)
-                    // Language: 跟随系统 / 简体中文 / English (default 跟随系统)
-                    VStack(alignment: .leading, spacing: 8) {
+                    divider
+                    VStack(alignment: .leading, spacing: 7) {
+                        settingLabel(icon: "circle.lefthalf.filled", title: L10n.t("主题"))
                         HStack(spacing: 6) {
-                            Image(systemName: "globe")
-                                .font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.accentInk)
-                            Text(L10n.t("语言")).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
+                            ForEach(AppTheme.allCases) { t in
+                                appearanceOption(title: t.label, icon: t.icon, selected: settings.theme == t,
+                                                 identifier: "settings.theme.\(t.rawValue)") { settings.theme = t }
+                            }
                         }
+                    }
+                    divider
+                    VStack(alignment: .leading, spacing: 7) {
+                        settingLabel(icon: "globe", title: L10n.t("语言"))
                         HStack(spacing: 6) {
                             ForEach(AppLanguage.allCases) { lang in
-                                appearanceOption(
-                                    title: lang.label,
-                                    selected: settings.language == lang,
-                                    identifier: "settings.language.\(lang.rawValue)"
-                                ) { settings.language = lang }
+                                appearanceOption(title: lang.label, selected: settings.language == lang,
+                                                 identifier: "settings.language.\(lang.rawValue)") { settings.language = lang }
                             }
                         }
                         Text(L10n.f("当前语言：%@", "\(settings.effectiveLanguageDescription)"))
                             .font(Font.dshScaled(size: 11)).foregroundStyle(Palette.muted)
                             .accessibilityIdentifier("settings.language.current")
-                        Text(L10n.t("默认跟随系统：设备系统语言为中文时使用简体中文，否则使用 English"))
-                            .font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         }
     }
 
-    private func appearanceOption(title: String, selected: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+    private func settingLabel(icon: String, title: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(Font.dshScaled(size: 11.5, weight: .semibold))
+                .foregroundStyle(Palette.accentInk)
+                .frame(width: 16)
+            Text(title).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
+        }
+    }
+
+    private var divider: some View {
+        Rectangle().fill(Palette.line).frame(height: 1)
+    }
+
+    private func appearanceOption(title: String, icon: String? = nil, selected: Bool, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
+                if let icon {
+                    Image(systemName: icon).font(Font.dshScaled(size: 10, weight: .semibold))
+                }
                 if selected {
                     Image(systemName: "checkmark").font(Font.dshScaled(size: 10, weight: .bold))
                 }
@@ -174,7 +182,7 @@ struct SettingsView: View {
             .padding(.horizontal, 6)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? Palette.accent.opacity(0.20) : Palette.surface2)
+                    .fill(selected ? Palette.accent.opacity(0.18) : Palette.surface2)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -191,82 +199,81 @@ struct SettingsView: View {
 
     private var hostCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: L10n.t("主机"))
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Text(L10n.t("主机"))
+                    .font(Font.dshScaled(size: 12, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(Palette.faint)
+                Spacer()
+                Button {
+                    loadingOverview = true
+                    Task {
+                        await app.refreshOverview()
+                        await app.refreshMe()
+                        loadingOverview = false
+                    }
+                } label: {
+                    Group {
+                        if loadingOverview { ProgressView().controlSize(.mini).tint(Palette.accentInk) }
+                        else { Image(systemName: "arrow.clockwise").font(Font.dshScaled(size: 11, weight: .semibold)).foregroundStyle(Palette.accentInk) }
+                    }
+                    .frame(width: 26, height: 26)
+                    .background(Circle().fill(Palette.surface2))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                }
+                .buttonStyle(PressableStyle())
+                .disabled(loadingOverview)
+                .accessibilityLabel(L10n.t("刷新主机信息"))
+                .accessibilityIdentifier("settings.refreshHost")
+            }
+            .padding(.horizontal, 4)
+
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 8) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.accent.opacity(0.18)).frame(width: 38, height: 38)
-                            Image(systemName: "desktopcomputer").font(Font.dshScaled(size: 16, weight: .semibold)).foregroundStyle(Palette.accentInk)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.accent.opacity(0.16)).frame(width: 36, height: 36)
+                            Image(systemName: "desktopcomputer").font(Font.dshScaled(size: 15, weight: .semibold)).foregroundStyle(Palette.accentInk)
                         }
                         VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 5) {
                                 Text(app.hostInfo?.displayName ?? app.overview?.hostName ?? "dsh host")
-                                    .font(Font.dshScaled(size: 15, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+                                    .font(Font.dshScaled(size: 14.5, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
                                 if (app.hostInfo?.isMock ?? false) { Pill(text: "MOCK", tone: .purple) }
                                 if !app.connectionLabel.isEmpty && !app.pairHost.isEmpty { Pill(text: app.connectionLabel, tone: currentConnectionTone, filled: true) }
                             }
                             Text(app.pairHost.isEmpty ? L10n.t("未连接主机") : app.pairHost)
-                                .font(Typo.mono(11.5)).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
+                                .font(Typo.mono(11)).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.middle)
                         }
                         Spacer(minLength: 4)
                     }
-                    Rectangle().fill(Palette.line).frame(height: 1)
+                    divider
                     KeyValueRow(key: L10n.t("dsh 版本"), value: app.hostInfo?.dshVersion ?? app.overview?.dshVersion ?? "—", mono: true)
                     KeyValueRow(key: L10n.t("网关版本"), value: app.me?.gatewayVersion ?? app.overview?.gatewayVersion ?? "—", mono: true)
                     KeyValueRow(key: L10n.t("API 版本"), value: "v\(app.me?.apiVersion ?? app.overview?.apiVersion ?? 1)", mono: true)
-                    if let p = app.hostInfo?.platform, !p.isEmpty {
-                        KeyValueRow(key: L10n.t("宿主平台"), value: p, mono: true)
-                    }
-                    if let n = app.overview?.pluginsCount {
-                        KeyValueRow(key: L10n.t("已装插件"), value: L10n.f("%@ 个", "\(n)"), mono: true)
-                    }
                     if let m = app.overview?.model {
                         KeyValueRow(key: L10n.t("默认模型"), value: "\(m.provider)/\(m.model)", mono: true)
                     }
                     if let fl = app.me?.featureList, !fl.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.t("主机能力")).font(Font.dshScaled(size: 12)).foregroundStyle(Palette.muted)
-                            FlowLayout(spacing: 6) {
-                                ForEach(fl, id: \.self) { f in
-                                    Pill(text: f, tone: .neutral)
-                                }
+                        FlowLayout(spacing: 5) {
+                            ForEach(fl, id: \.self) { f in
+                                Pill(text: f, tone: .neutral)
                             }
                         }
-                        .padding(.top, 2)
+                        .padding(.top, 1)
                     }
                     if let cs = app.overview?.connectors, !cs.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(L10n.t("连接器")).font(Font.dshScaled(size: 12)).foregroundStyle(Palette.muted)
-                            ForEach(cs) { c in
-                                HStack(spacing: 6) {
-                                    Circle().fill(c.status?.lowercased() == "connected" ? Palette.green : Palette.faint).frame(width: 6, height: 6)
-                                    Text(c.name ?? c.id).font(Font.dshScaled(size: 13)).foregroundStyle(Palette.text)
-                                    Spacer()
-                                    Text(c.status ?? "—").font(Typo.mono(11)).foregroundStyle(Palette.faint)
-                                }
+                        divider
+                        ForEach(cs) { c in
+                            HStack(spacing: 6) {
+                                Circle().fill(c.status?.lowercased() == "connected" ? Palette.green : Palette.faint).frame(width: 6, height: 6)
+                                Image(systemName: "puzzlepiece.extension").font(Font.dshScaled(size: 10, weight: .semibold)).foregroundStyle(Palette.faint)
+                                Text(c.name ?? c.id).font(Font.dshScaled(size: 12.5)).foregroundStyle(Palette.text).lineLimit(1)
+                                Spacer()
+                                Text(c.status ?? "—").font(Typo.mono(10.5)).foregroundStyle(Palette.faint)
                             }
                         }
-                        .padding(.top, 2)
                     }
-                    Button {
-                        loadingOverview = true
-                        Task {
-                            await app.refreshOverview()
-                            await app.refreshMe()
-                            loadingOverview = false
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            if loadingOverview { ProgressView().controlSize(.mini).tint(Palette.accentInk) }
-                            else { Image(systemName: "arrow.clockwise").font(Font.dshScaled(size: 11, weight: .semibold)) }
-                            Text(L10n.t("刷新主机信息")).font(Font.dshScaled(size: 12, weight: .semibold))
-                        }
-                        .foregroundStyle(Palette.accentInk)
-                        .padding(.top, 2)
-                    }
-                    .buttonStyle(PressableStyle())
-                    .disabled(loadingOverview)
                 }
             }
         }
@@ -284,21 +291,28 @@ struct SettingsView: View {
 
     private var channelCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: L10n.t("连接通道"), trailing: channelUpdatedText)
-            Card {
-                VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Text(L10n.t("连接通道"))
+                    .font(Font.dshScaled(size: 12, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(Palette.faint)
+                if !channelUpdatedText.isEmpty {
+                    Text("· \(channelUpdatedText)").font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                channelActions
+            }
+            .padding(.horizontal, 4)
+
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 11) {
                     channelRow(.lan)
-                    Rectangle().fill(Palette.line).frame(height: 0.7)
+                    divider
                     channelRow(.tailscale)
                     if showsLoopbackRow {
-                        Rectangle().fill(Palette.line).frame(height: 0.7)
+                        divider
                         channelRow(.loopback)
                     }
-                    Rectangle().fill(Palette.line).frame(height: 0.7)
-                    channelActions
-                    Text(L10n.t("同一 Wi‑Fi 下优先局域网直连；离开后自动切换到 Tailscale 远程，回到同一 Wi‑Fi 会自动切回，无需重新配对。"))
-                        .font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.faint)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -575,39 +589,36 @@ struct SettingsView: View {
     }
 
     private var channelActions: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             Button {
                 Task { await app.probeChannelsAndMaybeSwitch(manual: true) }
             } label: {
-                HStack(spacing: 5) {
+                Group {
                     if app.channelProbing { ProgressView().controlSize(.mini).tint(Palette.accentInk) }
-                    else { Image(systemName: "arrow.clockwise").font(Font.dshScaled(size: 11, weight: .semibold)) }
-                    Text(app.channelProbing ? L10n.t("检测中…") : L10n.t("重新检测通道")).font(Font.dshScaled(size: 12.5, weight: .semibold))
+                    else { Image(systemName: "arrow.clockwise").font(Font.dshScaled(size: 11, weight: .semibold)).foregroundStyle(Palette.accentInk) }
                 }
-                .foregroundStyle(Palette.accentInk)
-                .padding(.horizontal, 11).padding(.vertical, 7)
-                .background(Capsule().fill(Palette.accent.opacity(0.14)))
-                .overlay(Capsule().stroke(Palette.accent.opacity(0.32), lineWidth: 0.8))
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Palette.accent.opacity(0.12)))
+                .overlay(Circle().stroke(Palette.accent.opacity(0.3), lineWidth: 0.8))
             }
             .buttonStyle(PressableStyle())
             .disabled(app.channelProbing)
+            .accessibilityLabel(L10n.t("重新检测通道"))
             .accessibilityIdentifier("settings.recheckChannels")
 
             Button {
                 openSystemSettings()
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "gearshape").font(Font.dshScaled(size: 11, weight: .semibold))
-                    Text(L10n.t("系统设置")).font(Font.dshScaled(size: 12.5, weight: .semibold))
-                }
-                .foregroundStyle(Palette.muted)
-                .padding(.horizontal, 11).padding(.vertical, 7)
-                .background(Capsule().fill(Palette.surface2))
-                .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
+                Image(systemName: "gearshape")
+                    .font(Font.dshScaled(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Palette.surface2))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
             }
             .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t("系统设置"))
             .accessibilityIdentifier("settings.openSystemSettings")
-            Spacer(minLength: 0)
         }
     }
 
@@ -622,13 +633,13 @@ struct SettingsView: View {
     private var thisDeviceCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: L10n.t("这台手机"))
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 8) {
                         Image(systemName: "iphone").font(Font.dshScaled(size: 14, weight: .semibold)).foregroundStyle(Palette.accentInk)
                         if editingName {
                             TextField(L10n.t("设备名称"), text: $nameDraft)
-                                .font(Font.dshScaled(size: 15, weight: .medium))
+                                .font(Font.dshScaled(size: 14.5, weight: .medium))
                                 .foregroundStyle(Palette.text)
                                 .focused($nameFocused)
                                 .submitLabel(.done)
@@ -640,41 +651,50 @@ struct SettingsView: View {
                             Button {
                                 saveName()
                             } label: {
-                                if savingName { ProgressView().controlSize(.mini).tint(.white) }
-                                else { Text(L10n.t("保存")).font(Font.dshScaled(size: 12, weight: .semibold)) }
+                                Group {
+                                    if savingName { ProgressView().controlSize(.mini).tint(Palette.onAccent) }
+                                    else { Image(systemName: "checkmark").font(Font.dshScaled(size: 11, weight: .bold)) }
+                                }
+                                .foregroundStyle(Palette.onAccent)
+                                .frame(width: 30, height: 30)
+                                .background(Circle().fill(Palette.accent))
                             }
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Capsule().fill(Palette.accent))
                             .buttonStyle(PressableStyle())
                             .disabled(savingName || nameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .accessibilityLabel(L10n.t("保存"))
+                            .accessibilityIdentifier("settings.saveName")
                             Button {
                                 editingName = false
                                 nameFocused = false
                                 syncName()
                             } label: {
-                                Text(L10n.t("取消")).font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                                Image(systemName: "xmark")
+                                    .font(Font.dshScaled(size: 11, weight: .bold))
+                                    .foregroundStyle(Palette.muted)
+                                    .frame(width: 30, height: 30)
+                                    .background(Circle().fill(Palette.surface2))
                             }
                             .buttonStyle(PressableStyle())
+                            .accessibilityLabel(L10n.t("取消"))
+                            .accessibilityIdentifier("settings.cancelRename")
                         } else {
                             Text(app.me?.displayName ?? app.store.deviceName)
-                                .font(Font.dshScaled(size: 15, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+                                .font(Font.dshScaled(size: 14.5, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
                             Spacer(minLength: 4)
                             Button {
                                 nameDraft = app.me?.displayName ?? app.store.deviceName
                                 editingName = true
                                 nameFocused = true
                             } label: {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "pencil").font(Font.dshScaled(size: 10, weight: .semibold))
-                                    Text(L10n.t("改名")).font(Font.dshScaled(size: 12, weight: .semibold))
-                                }
-                                .foregroundStyle(Palette.accentInk)
-                                .padding(.horizontal, 9).padding(.vertical, 5)
-                                .background(Capsule().fill(Palette.surface2))
-                                .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
+                                Image(systemName: "pencil")
+                                    .font(Font.dshScaled(size: 11, weight: .semibold))
+                                    .foregroundStyle(Palette.accentInk)
+                                    .frame(width: 30, height: 30)
+                                    .background(Circle().fill(Palette.surface2))
+                                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
                             }
                             .buttonStyle(PressableStyle())
+                            .accessibilityLabel(L10n.t("改名"))
                             .accessibilityIdentifier("settings.renameDevice")
                         }
                     }
@@ -688,16 +708,13 @@ struct SettingsView: View {
                         ErrorBanner(text: L10n.t("本机未找到有效令牌，请解除配对后重新扫码。"))
                     }
                     if app.isReadOnly {
-                        HStack(spacing: 6) {
-                            Image(systemName: "lock.fill").font(Font.dshScaled(size: 11)).foregroundStyle(Palette.amber)
-                            Text(L10n.t("只读模式已开启：可浏览会话与结果，不能发送指令或审批。"))
-                                .font(Font.dshScaled(size: 12)).foregroundStyle(Palette.text)
-                                .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 5) {
+                            Image(systemName: "lock.fill").font(Font.dshScaled(size: 10)).foregroundStyle(Palette.amber)
+                            Text(L10n.t("只读")).font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.amber)
+                            Spacer(minLength: 0)
                         }
-                        .padding(9)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Palette.amber.opacity(0.12)))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.amber.opacity(0.32), lineWidth: 0.8))
+                        .padding(.horizontal, 9).padding(.vertical, 6)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Palette.amber.opacity(0.10)))
                     }
                 }
             }
@@ -707,7 +724,6 @@ struct SettingsView: View {
     private func syncName() {
         if !editingName {
             nameDraft = app.me?.displayName ?? app.store.deviceName
-            nameLoaded = true
         }
     }
 
@@ -728,8 +744,8 @@ struct SettingsView: View {
 
     private var permissionsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: L10n.t("设备权限"), trailing: L10n.t("由桌面端分配 · 只读"))
-            Card {
+            SectionHeader(title: L10n.t("设备权限"), trailing: L10n.t("由桌面端分配"))
+            Card(padding: 12) {
                 VStack(alignment: .leading, spacing: 0) {
                     let rows = app.me?.permissionRows ?? []
                     if rows.isEmpty {
@@ -738,15 +754,15 @@ struct SettingsView: View {
                         ForEach(Array(rows.enumerated()), id: \.offset) { idx, row in
                             HStack(spacing: 8) {
                                 Image(systemName: row.value ? "checkmark.circle.fill" : "xmark.circle")
-                                    .font(Font.dshScaled(size: 13))
+                                    .font(Font.dshScaled(size: 12.5))
                                     .foregroundStyle(row.value ? (row.key == "readOnly" ? Palette.amber : Palette.green) : Palette.faint)
-                                Text(row.label).font(Font.dshScaled(size: 13.5)).foregroundStyle(Palette.text)
+                                Text(row.label).font(Font.dshScaled(size: 13)).foregroundStyle(Palette.text)
                                 Spacer(minLength: 8)
                                 Text(row.value ? (row.key == "readOnly" ? L10n.t("已开启") : L10n.t("允许")) : L10n.t("不允许"))
-                                    .font(Font.dshScaled(size: 12, weight: .medium))
+                                    .font(Font.dshScaled(size: 11.5, weight: .medium))
                                     .foregroundStyle(row.value ? Palette.muted : Palette.faint)
                             }
-                            .padding(.vertical, 7)
+                            .padding(.vertical, 6)
                             if idx < rows.count - 1 {
                                 Rectangle().fill(Palette.line).frame(height: 0.7)
                             }
@@ -754,39 +770,25 @@ struct SettingsView: View {
                     }
                 }
             }
-            Text(L10n.t("权限调整请在桌面端「手机连接」或网关管理面板进行，修改后手机端下次刷新即生效。"))
-                .font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.faint)
-                .padding(.horizontal, 4)
         }
     }
 
-    // MARK: - policy explanation
+    // MARK: - policy
 
     private var policyCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: L10n.t("审批与免确认"))
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "bolt.shield.fill").font(Font.dshScaled(size: 14)).foregroundStyle(Palette.accentInk)
-                        Text(L10n.t("免确认模式跟随桌面端")).font(Font.dshScaled(size: 13.5, weight: .semibold)).foregroundStyle(Palette.text)
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "bolt.shield.fill").font(Font.dshScaled(size: 13)).foregroundStyle(Palette.accentInk)
+                        Text(L10n.t("免确认模式跟随桌面端")).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
                         Spacer(minLength: 4)
                         Pill(text: (app.me?.followsHost ?? true) ? L10n.t("跟随中") : L10n.t("已锁定逐次确认"), tone: (app.me?.followsHost ?? true) ? .accent : .amber)
                     }
-                    Text(L10n.t("宿主策略为「免确认（auto）」时，工具调用直接运行，时间线显示「自动通过 · 未提醒」；宿主为逐次确认（ask）时，手机端会在工具卡下弹出内联确认卡，点按即生效，不再二次确认。"))
-                        .font(Font.dshScaled(size: 12.5)).foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 8) {
-                        KeyValueRow(key: L10n.t("当前宿主策略"), value: hostPolicyLabel)
-                        Spacer(minLength: 0)
-                    }
-                    HStack(spacing: 8) {
-                        KeyValueRow(key: L10n.t("手机可否切换"), value: (app.me?.canToggleAuto ?? false) ? L10n.t("桌面端已允许") : L10n.t("桌面端未允许"))
-                    }
-                    if app.isReadOnly {
-                        Text(L10n.t("只读模式下强制逐次确认，免确认切换不可用。"))
-                            .font(Font.dshScaled(size: 12)).foregroundStyle(Palette.amber)
-                    }
+                    divider
+                    KeyValueRow(key: L10n.t("当前宿主策略"), value: hostPolicyLabel)
+                    KeyValueRow(key: L10n.t("手机可否切换"), value: (app.me?.canToggleAuto ?? false) ? L10n.t("桌面端已允许") : L10n.t("桌面端未允许"))
                 }
             }
         }
@@ -794,7 +796,6 @@ struct SettingsView: View {
 
     private var hostPolicyLabel: String {
         let auto = (app.me?.followHost ?? true) && !app.isReadOnly && (app.me?.followsHost == false ? false : (app.session?.hostAuto ?? false))
-        // Effective host policy is reported by /me via followHost + session.hostApprovalPolicy; show neutral text when unknown.
         if app.overview == nil && app.session == nil { return L10n.t("未知") }
         if app.me?.followsHost == false { return L10n.t("强制逐次确认") }
         return auto ? L10n.t("免确认（auto）") : L10n.t("逐次确认（ask）")
@@ -805,13 +806,19 @@ struct SettingsView: View {
     private var devicesCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: L10n.t("已配对设备"), trailing: L10n.f("%@ 台", "\(app.devices.count)"))
-            Card {
+            Card(padding: 12) {
                 VStack(alignment: .leading, spacing: 0) {
                     if app.devices.isEmpty {
                         HStack {
                             Text(L10n.t("暂无设备列表（下拉刷新或重试）")).font(Font.dshScaled(size: 12.5)).foregroundStyle(Palette.faint)
                             Spacer()
-                            Button(L10n.t("刷新")) { reloadDevices() }.font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.accentInk)
+                            Button {
+                                reloadDevices()
+                            } label: {
+                                Image(systemName: "arrow.clockwise").font(Font.dshScaled(size: 11, weight: .semibold)).foregroundStyle(Palette.accentInk)
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityLabel(L10n.t("刷新"))
                         }
                         .padding(.vertical, 6)
                     } else {
@@ -828,11 +835,11 @@ struct SettingsView: View {
     }
 
     private func deviceRow(_ d: DeviceInfo) -> some View {
-        HStack(alignment: .center, spacing: 9) {
+        HStack(alignment: .center, spacing: 8) {
             StatusDot(color: (d.online ?? false) ? Palette.green : Palette.faint, pulsing: d.isSelf && (d.online ?? false))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(d.displayName).font(Font.dshScaled(size: 13.5, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+                    Text(d.displayName).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
                     if d.isSelf { Pill(text: L10n.t("本机"), tone: .accent) }
                     if (d.online ?? false) { Pill(text: L10n.t("在线"), tone: .green) }
                     if (d.online ?? false), let ch = d.channel, let kind = ChannelKind(rawValue: ch) {
@@ -841,13 +848,10 @@ struct SettingsView: View {
                 }
                 HStack(spacing: 6) {
                     if let seen = d.lastSeenAt {
-                        Text(L10n.f("最近 %@", "\(Fmt.relative(seen))")).font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
-                    }
-                    if let c = d.connections, c > 0 {
-                        Text(L10n.f("· %@ 连接", "\(c)")).font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
+                        Text(Fmt.relative(seen)).font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint)
                     }
                     if let p = d.permissions {
-                        Text("· \(permSummary(p))").font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint).lineLimit(1)
+                        Text("· \(permSummary(p))").font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint).lineLimit(1)
                     }
                 }
             }
@@ -856,16 +860,18 @@ struct SettingsView: View {
                 Button {
                     revokeTarget = d
                 } label: {
-                    Text(L10n.t("吊销")).font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.red)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Capsule().fill(Palette.red.opacity(0.12)))
-                        .overlay(Capsule().stroke(Palette.red.opacity(0.32), lineWidth: 0.8))
+                    Image(systemName: "person.badge.minus")
+                        .font(Font.dshScaled(size: 11, weight: .semibold))
+                        .foregroundStyle(Palette.red)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Palette.red.opacity(0.10)))
+                        .overlay(Circle().stroke(Palette.red.opacity(0.30), lineWidth: 0.8))
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel(L10n.f("吊销 %@", "\(d.displayName)"))
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
     }
 
     private func permSummary(_ p: Permissions) -> String {
@@ -892,40 +898,31 @@ struct SettingsView: View {
     private var dangerCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: L10n.t("配对管理"))
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(L10n.t("解除配对会删除本机保存的访问令牌，并立即断开实时通道；下次使用需在桌面端重新生成 6 位配对码或扫码。"))
-                        .font(Font.dshScaled(size: 12.5)).foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button {
-                        confirmUnpair = true
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "link.badge.plus").font(Font.dshScaled(size: 12, weight: .semibold))
-                            Text(L10n.t("解除配对")).font(Font.dshScaled(size: 13.5, weight: .semibold))
-                        }
-                        .foregroundStyle(Palette.red)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.red.opacity(0.12)))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.red.opacity(0.32), lineWidth: 0.8))
+            Card(padding: 12) {
+                Button {
+                    confirmUnpair = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "link.badge.plus").font(Font.dshScaled(size: 12, weight: .semibold))
+                        Text(L10n.t("解除配对")).font(Font.dshScaled(size: 13, weight: .semibold))
                     }
-                    .buttonStyle(PressableStyle())
-                    .accessibilityIdentifier("settings.unpair")
+                    .foregroundStyle(Palette.red)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 11).fill(Palette.red.opacity(0.10)))
+                    .overlay(RoundedRectangle(cornerRadius: 11).stroke(Palette.red.opacity(0.30), lineWidth: 0.8))
                 }
+                .buttonStyle(PressableStyle())
+                .accessibilityIdentifier("settings.unpair")
             }
         }
     }
 
     private var footer: some View {
-        VStack(spacing: 4) {
-            Text("dsh mobile 0.4.3 · API v\(app.me?.apiVersion ?? 1)")
-                .font(Typo.mono(11)).foregroundStyle(Palette.faint)
-            Text(L10n.t("局域网直连（同一 Wi‑Fi 优先）与 Tailscale 私有隧道自动切换，连接 Mac 上的 DeepSeek Harness"))
-                .font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 6)
+        Text("dsh mobile 0.4.4 · API v\(app.me?.apiVersion ?? 1)")
+            .font(Typo.mono(10.5))
+            .foregroundStyle(Palette.faint)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
     }
 }

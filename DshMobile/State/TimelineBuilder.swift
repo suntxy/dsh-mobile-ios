@@ -60,6 +60,52 @@ struct ToolItem: Identifiable, Equatable {
     }
 
     var hasResult: Bool { resultId != nil || resultText != nil }
+
+    var iconName: String {
+        let n = name.lowercased()
+        if n.contains("bash") || n.contains("shell") || n.contains("terminal") || n.contains("exec") { return "terminal" }
+        if n.contains("write") || n.contains("edit") || n.contains("patch") { return "square.and.pencil" }
+        if n.contains("read") || n.contains("file") { return "doc.text" }
+        if n.contains("grep") || n.contains("search") || n.contains("find") { return "magnifyingglass" }
+        if n.contains("web") || n.contains("fetch") || n.contains("http") { return "globe" }
+        return "wrench.and.screwdriver"
+    }
+}
+
+/// One compact entry inside a collapsed "key steps" group. Thinking, intermediate
+/// assistant notes and completed tool calls are hidden behind these rows and only
+/// their detail is shown after tapping the step.
+enum TimelineStep: Identifiable, Equatable {
+    case thinking(id: String, text: String, streaming: Bool)
+    case tool(ToolItem)
+    case note(id: String, text: String)
+
+    var id: String {
+        switch self {
+        case .thinking(let id, _, _): return "step.thinking.\(id)"
+        case .tool(let t): return "step.tool.\(t.id)"
+        case .note(let id, _): return "step.note.\(id)"
+        }
+    }
+
+    var isLive: Bool {
+        switch self {
+        case .thinking(_, _, let streaming): return streaming
+        case .tool(let t): return t.status == .running || t.status == .waitingApproval
+        case .note: return false
+        }
+    }
+
+    var isFailed: Bool {
+        switch self {
+        case .tool(let t):
+            switch t.status {
+            case .failed, .denied: return true
+            default: return false
+            }
+        default: return false
+        }
+    }
 }
 
 enum TimelineItem: Identifiable, Equatable {
@@ -70,6 +116,8 @@ enum TimelineItem: Identifiable, Equatable {
     case approval(Approval)
     case divider(id: String, text: String, tone: Tone)
     case files(id: String, chips: [FileChip])
+    /// Collapsed group of intermediate process steps between user input and the final answer.
+    case steps(id: String, steps: [TimelineStep])
 
     var id: String {
         switch self {
@@ -80,6 +128,7 @@ enum TimelineItem: Identifiable, Equatable {
         case .approval(let a): return "approval-\(a.aid)"
         case .divider(let id, _, _): return "d-\(id)"
         case .files(let id, _): return "f-\(id)"
+        case .steps(let id, _): return "steps-\(id)"
         }
     }
 }
@@ -250,7 +299,72 @@ enum TimelineBuilder {
             let chips = fileOrder.compactMap { filesByPath[$0] }
             items.append(.files(id: "files-\(fileOrder.count)-\(fileOrder.last ?? "")", chips: chips))
         }
-        return items
+        return collapseSteps(items)
+    }
+
+    // MARK: - key steps folding
+
+    /// Hide thinking, completed tool calls and intermediate assistant notes inside compact
+    /// `.steps` groups. Only the user message and the final assistant answer of each turn
+    /// stay in the main flow. Tools waiting for approval always stay visible (so the inline
+    /// approval card is immediately actionable), as do orphan approvals and result chips.
+    private static func collapseSteps(_ flat: [TimelineItem]) -> [TimelineItem] {
+        var out: [TimelineItem] = []
+        var pending: [TimelineStep] = []
+        var groupStartId: String?
+
+        func flush() {
+            guard !pending.isEmpty else { return }
+            let key = groupStartId ?? pending.first?.id ?? "steps"
+            out.append(.steps(id: key, steps: pending))
+            pending.removeAll()
+            groupStartId = nil
+        }
+        func appendStep(_ step: TimelineStep) {
+            if pending.isEmpty { groupStartId = "g-\(step.id)" }
+            pending.append(step)
+        }
+        func isFinalAssistant(at index: Int) -> Bool {
+            var j = index + 1
+            while j < flat.count {
+                switch flat[j] {
+                case .user, .divider:
+                    return true
+                case .assistant:
+                    return false
+                default:
+                    j += 1
+                }
+            }
+            return true
+        }
+
+        for (idx, item) in flat.enumerated() {
+            switch item {
+            case .thinking(let id, let text, let streaming):
+                appendStep(.thinking(id: id, text: text, streaming: streaming))
+            case .tool(let t):
+                if t.approval != nil || t.status == .waitingApproval {
+                    flush()
+                    out.append(item)
+                } else {
+                    appendStep(.tool(t))
+                }
+            case .assistant(let id, let text, let streaming):
+                // The last assistant text of a turn is the final answer; earlier ones are notes.
+                if isFinalAssistant(at: idx) {
+                    flush()
+                    out.append(item)
+                } else {
+                    appendStep(.note(id: id, text: text))
+                }
+            case .user, .divider, .approval, .files, .steps:
+                flush()
+                out.append(item)
+            }
+        }
+        flush()
+        return out
     }
 
     // MARK: - text helpers

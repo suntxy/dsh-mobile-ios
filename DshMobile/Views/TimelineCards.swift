@@ -107,15 +107,7 @@ struct ToolCard: View {
 
     private var waiting: Bool { item.status == .waitingApproval }
 
-    private var toolIcon: String {
-        let n = item.name.lowercased()
-        if n.contains("bash") || n.contains("shell") || n.contains("terminal") || n.contains("exec") { return "terminal" }
-        if n.contains("write") || n.contains("edit") || n.contains("patch") { return "square.and.pencil" }
-        if n.contains("read") || n.contains("file") { return "doc.text" }
-        if n.contains("grep") || n.contains("search") || n.contains("find") { return "magnifyingglass" }
-        if n.contains("web") || n.contains("fetch") || n.contains("http") { return "globe" }
-        return "wrench.and.screwdriver"
-    }
+    private var toolIcon: String { item.iconName }
 
     private var cmdColor: Color {
         if item.isError || (item.exitCode ?? 0) != 0 { return Palette.red.opacity(0.9) }
@@ -146,7 +138,7 @@ struct ToolCard: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(9)
-                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.black.opacity(0.28)))
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.codeBg))
                 .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Palette.line, lineWidth: 0.6))
             }
 
@@ -293,7 +285,7 @@ struct ToolCard: View {
         }
         .padding(9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.black.opacity(0.25)))
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.codeBg))
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Palette.line, lineWidth: 0.6))
     }
 
@@ -383,7 +375,7 @@ struct InlineApprovalCard: View {
                     .textSelection(.enabled)
                     .padding(9)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.black.opacity(0.35)))
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.codeBg))
                     .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(Palette.amber.opacity(0.22), lineWidth: 0.6))
             }
 
@@ -400,13 +392,13 @@ struct InlineApprovalCard: View {
             } label: {
                 HStack(spacing: 6) {
                     if busy {
-                        ProgressView().controlSize(.mini).tint(.white)
+                        ProgressView().controlSize(.mini).tint(Palette.onAccent)
                     } else {
                         Image(systemName: "checkmark").font(Font.dshScaled(size: 13, weight: .bold))
                     }
                     Text(L10n.t("允许一次")).font(Font.dshScaled(size: 15, weight: .semibold))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.onAccent)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 11)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.green.opacity(0.9)))
@@ -527,5 +519,229 @@ struct ResultsChipsCard: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityIdentifier("fileChip.\(chip.title)")
+    }
+}
+
+// MARK: - Key steps block (collapsed thinking / intermediate results / completed tools)
+
+/// Compact list of process steps between the user's input and the final answer.
+/// Each row is a one-line summary; tapping a row reveals that step's detail
+/// (full thinking text, command/output preview, decision trace, open-result entry).
+struct KeyStepsBlock: View {
+    let steps: [TimelineStep]
+    @State private var listExpanded = true
+    @State private var expandedStepId: String?
+
+    private var liveCount: Int { steps.filter { $0.isLive }.count }
+    private var failedCount: Int { steps.filter { $0.isFailed }.count }
+
+    private var summary: (text: String, tone: Tone, icon: String) {
+        if liveCount > 0 { return (L10n.t("进行中"), .accent, "ellipsis.circle.fill") }
+        if failedCount > 0 { return (L10n.t("部分失败"), .amber, "exclamationmark.circle.fill") }
+        return (L10n.t("已完成"), .green, "checkmark.circle.fill")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if listExpanded {
+                VStack(spacing: 0) {
+                    ForEach(Array(steps.enumerated()), id: \.element.id) { idx, step in
+                        stepRow(step)
+                        if idx < steps.count - 1 {
+                            Rectangle().fill(Palette.line).frame(height: 0.7).padding(.horizontal, 10)
+                        }
+                    }
+                }
+                .padding(.bottom, 4)
+                .transition(.opacity)
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Palette.surface.opacity(0.82)))
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Palette.line, lineWidth: 0.9))
+    }
+
+    private var header: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.18)) { listExpanded.toggle() }
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: "list.bullet.indent")
+                    .font(Font.dshScaled(size: 11, weight: .semibold))
+                    .foregroundStyle(Palette.accentInk)
+                Text(L10n.f("关键步骤 · %@ 步", "\(steps.count)"))
+                    .font(Font.dshScaled(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+                Spacer(minLength: 4)
+                Pill(text: summary.text, tone: summary.tone, icon: summary.icon)
+                Image(systemName: listExpanded ? "chevron.down" : "chevron.right")
+                    .font(Font.dshScaled(size: 9.5, weight: .bold))
+                    .foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(L10n.f("关键步骤 · %@ 步 · %@", "\(steps.count)", "\(summary.text)"))
+        .accessibilityIdentifier("timeline.steps")
+    }
+
+    // MARK: - step row
+
+    @ViewBuilder
+    private func stepRow(_ step: TimelineStep) -> some View {
+        let open = expandedStepId == step.id
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    expandedStepId = open ? nil : step.id
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    stepIcon(step)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(stepTitle(step))
+                            .font(Font.dshScaled(size: 12.5, weight: .semibold))
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                        Text(stepSubtitle(step))
+                            .font(Font.dshScaled(size: 11))
+                            .foregroundStyle(Palette.faint)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    stepTrailing(step)
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(Font.dshScaled(size: 9.5, weight: .bold))
+                        .foregroundStyle(Palette.faint)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier(step.id)
+
+            if open {
+                stepDetail(step)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 10)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private func stepIcon(_ step: TimelineStep) -> some View {
+        let (icon, color): (String, Color) = {
+            switch step {
+            case .thinking(_, _, let streaming):
+                return ("brain", streaming ? Palette.purple : Palette.purple.opacity(0.85))
+            case .tool(let t):
+                return (t.iconName, Palette.accentInk)
+            case .note:
+                return ("sparkles", Palette.muted)
+            }
+        }()
+        return Image(systemName: icon)
+            .font(Font.dshScaled(size: 10.5, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: 24, height: 24)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(color.opacity(0.12)))
+    }
+
+    private func stepTitle(_ step: TimelineStep) -> String {
+        switch step {
+        case .thinking(_, _, let streaming):
+            return streaming ? L10n.t("正在思考…") : L10n.t("思考过程")
+        case .tool(let t):
+            return t.name
+        case .note:
+            return L10n.t("中间结果")
+        }
+    }
+
+    private func stepSubtitle(_ step: TimelineStep) -> String {
+        switch step {
+        case .thinking(_, let text, let streaming):
+            if streaming && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return L10n.t("正在思考…") }
+            return L10n.f("%@ 字", "\(text.count)")
+        case .tool(let t):
+            if let cmd = t.command, !cmd.isEmpty { return cmd.replacingOccurrences(of: "\n", with: " ") }
+            return L10n.t("工具调用")
+        case .note(_, let text):
+            return L10n.f("%@ 字", "\(text.count)")
+        }
+    }
+
+    @ViewBuilder
+    private func stepTrailing(_ step: TimelineStep) -> some View {
+        switch step {
+        case .thinking(_, _, let streaming):
+            if streaming {
+                ProgressView().controlSize(.mini).tint(Palette.purple)
+            }
+        case .tool(let t):
+            switch t.status {
+            case .running:
+                ProgressView().controlSize(.mini).tint(Palette.accentInk)
+            case .done:
+                HStack(spacing: 4) {
+                    if let d = t.durationMs {
+                        Text(Fmt.duration(d)).font(Typo.mono(10.5)).foregroundStyle(Palette.faint)
+                    }
+                    Image(systemName: "checkmark.circle.fill").font(Font.dshScaled(size: 12)).foregroundStyle(Palette.green)
+                }
+            case .failed:
+                HStack(spacing: 4) {
+                    if let code = t.exitCode {
+                        Text("exit \(code)").font(Typo.monoBold(10.5)).foregroundStyle(Palette.red)
+                    }
+                    Image(systemName: "xmark.circle.fill").font(Font.dshScaled(size: 12)).foregroundStyle(Palette.red)
+                }
+            case .denied:
+                Image(systemName: "nosign").font(Font.dshScaled(size: 11, weight: .semibold)).foregroundStyle(Palette.red)
+            case .cancelled:
+                Image(systemName: "minus.circle").font(Font.dshScaled(size: 12)).foregroundStyle(Palette.faint)
+            case .waitingApproval:
+                Pill(text: L10n.t("等待确认"), tone: .amber, icon: "shield.fill")
+            }
+        case .note:
+            EmptyView()
+        }
+    }
+
+    // MARK: - step detail
+
+    @ViewBuilder
+    private func stepDetail(_ step: TimelineStep) -> some View {
+        switch step {
+        case .thinking(_, let text, _):
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 5) {
+                    Image(systemName: "brain").font(Font.dshScaled(size: 10)).foregroundStyle(Palette.purple)
+                    Text(L10n.t("思考过程")).font(Font.dshScaled(size: 11, weight: .semibold)).foregroundStyle(Palette.muted)
+                    Spacer(minLength: 4)
+                    Text(L10n.f("%@ 字", "\(text.count)")).font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint)
+                }
+                Text(text)
+                    .font(Font.dshScaled(size: 12.5))
+                    .foregroundStyle(Palette.muted)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.codeBg))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.purple.opacity(0.2), lineWidth: 0.8))
+        case .tool(let t):
+            ToolCard(item: t)
+        case .note(_, let text):
+            MarkdownText(text: text, baseSize: 13)
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.codeBg))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+        }
     }
 }

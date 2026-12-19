@@ -41,6 +41,7 @@ struct Features: Codable, Equatable {
     var models: Bool?
     var jobs: Bool?
     var terminals: Bool?
+    var schedules: Bool?
     var uiProxy: Bool?
     var mobileWeb: Bool?
     var qr: Bool?
@@ -514,6 +515,129 @@ struct FileDiff: Codable, Equatable {
     var truncated: Bool?
     var additions: Int?
     var deletions: Int?
+}
+
+// MARK: - Schedules (dsh-schedule)
+
+struct ScheduleTarget: Codable, Equatable {
+    var kind: String?
+    var sessionId: String?
+    var create: JSONValue?
+}
+
+/// One entry from `GET /schedules` (dsh-schedule `ScheduleCatalogEntry`).
+struct ScheduleEntry: Codable, Identifiable, Equatable {
+    var id: String
+    var kind: String?
+    var title: String?
+    var prompt: String?
+    var scheduledAt: String?
+    var status: String?
+    var target: ScheduleTarget?
+    var involvedSessionIds: [String]?
+    var createdAt: String?
+    var updatedAt: String?
+    var executionActive: Bool?
+    // Rule-specific fields from the stored schedule record.
+    var time: String?
+    var timeZone: String?
+    var weekdays: [Int]?
+    var expression: String?
+    var everySeconds: Int?
+    var afterSeconds: Int?
+
+    var displayTitle: String {
+        let t = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? L10n.t("未命名任务") : t
+    }
+    var isActive: Bool { (status ?? "active") == "active" }
+    var isPaused: Bool { status == "paused" }
+    var isEnded: Bool { status == "ended" }
+
+    var statusLabel: String {
+        switch status {
+        case "active": return L10n.t("启用中")
+        case "paused": return L10n.t("已暂停")
+        case "ended": return L10n.t("已结束")
+        default: return status ?? "—"
+        }
+    }
+    var statusTone: Tone {
+        switch status {
+        case "active": return .green
+        case "paused": return .amber
+        default: return .neutral
+        }
+    }
+    var kindLabel: String {
+        switch kind {
+        case "after": return L10n.t("延时一次")
+        case "at": return L10n.t("定时一次")
+        case "every": return L10n.t("固定间隔")
+        case "daily": return L10n.t("每天")
+        case "weekly": return L10n.t("每周")
+        case "cron": return L10n.t("Cron")
+        case "rrule": return L10n.t("重复规则")
+        default: return kind ?? L10n.t("计划")
+        }
+    }
+    var scheduleRuleText: String {
+        switch kind {
+        case "every":
+            if let s = everySeconds {
+                if s >= 3600 && s % 3600 == 0 { return L10n.f("每 %@ 小时", "\(s / 3600)") }
+                if s >= 60 { return L10n.f("每 %@ 分钟", "\(max(1, s / 60))") }
+                return L10n.f("每 %@ 秒", "\(s)")
+            }
+        case "daily":
+            if let t = time { return L10n.f("每天 %@", "\(String(t.prefix(5)))") }
+        case "weekly":
+            if let t = time {
+                let days = (weekdays ?? []).map { w -> String in
+                    let names = [L10n.t("周一"), L10n.t("周二"), L10n.t("周三"), L10n.t("周四"), L10n.t("周五"), L10n.t("周六"), L10n.t("周日")]
+                    return (w >= 1 && w <= 7) ? names[w - 1] : "\(w)"
+                }.joined(separator: "、")
+                return days.isEmpty ? L10n.f("每周 %@", "\(String(t.prefix(5)))") : L10n.f("%@ %@", "\(days)", "\(String(t.prefix(5)))")
+            }
+        case "cron":
+            if let e = expression, !e.isEmpty { return "cron \(e)" }
+        case "after":
+            if let s = afterSeconds, s >= 60 { return L10n.f("%@ 分钟后一次", "\(s / 60)") }
+            if let s = afterSeconds { return L10n.f("%@ 秒后一次", "\(s)") }
+        case "at":
+            return L10n.t("指定时间一次")
+        default:
+            break
+        }
+        return kindLabel
+    }
+    var targetLabel: String {
+        guard let target else { return L10n.t("新会话") }
+        switch target.kind {
+        case "session":
+            if let sid = target.sessionId, !sid.isEmpty { return L10n.t("指定会话") + " · " + String(sid.prefix(10)) }
+            return L10n.t("指定会话")
+        case "new_once": return L10n.t("首次新建会话")
+        default: return L10n.t("每次新建会话")
+        }
+    }
+}
+
+struct ScheduleListResponse: Codable, Equatable {
+    var items: [ScheduleEntry]
+    var shown: Int?
+    var total: Int?
+    var available: Bool?
+}
+
+struct ScheduleActionResponse: Codable, Equatable {
+    var ok: Bool?
+    var schedule: ScheduleEntry?
+}
+
+struct SessionModelResponse: Codable, Equatable {
+    var selected: SessionModel?
+    var session: Session?
 }
 
 // MARK: - Error envelope

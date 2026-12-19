@@ -39,12 +39,19 @@ struct RootView: View {
             VStack {
                 Spacer()
                 ToastBanner(toast: t)
-                    .padding(.bottom, app.sessionId == nil ? 28 : 120)
+                    .padding(.bottom, toastBottomPadding)
                     .onTapGesture { app.dismissToast() }
             }
             .animation(.spring(response: 0.32, dampingFraction: 0.86), value: t.id)
             .allowsHitTesting(true)
         }
+    }
+
+    /// Keep toasts visible above the bottom banner (and above the timeline composer when chatting).
+    private var toastBottomPadding: CGFloat {
+        if app.route != nil { return 30 }
+        if app.mainTab == .chat && app.sessionId != nil { return 148 }
+        return 84
     }
 }
 
@@ -77,14 +84,24 @@ struct LaunchView: View {
 struct MainView: View {
     @EnvironmentObject var app: AppState
 
+    private var chatWithSession: Bool { app.mainTab == .chat && app.sessionId != nil }
+
     var body: some View {
         ZStack {
-            if app.sessionId != nil {
-                TimelineView()
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
-            } else {
-                HomeView()
-                    .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+            VStack(spacing: 0) {
+                tabContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // While typing in a chat the banner steps out so the timeline can shrink with
+                // the keyboard and keep the composer right above it.
+                if !(chatWithSession && app.keyboardVisible) {
+                    BottomBanner()
+                }
+            }
+            .background(Palette.bg.ignoresSafeArea())
+
+            if app.showGroups {
+                GroupsDrawer()
+                    .zIndex(8)
             }
             if let route = app.route {
                 RouteHost(route: route)
@@ -94,6 +111,75 @@ struct MainView: View {
         }
         .animation(.easeInOut(duration: 0.22), value: app.sessionId)
         .animation(.easeInOut(duration: 0.24), value: app.route)
+        .animation(.easeInOut(duration: 0.2), value: app.mainTab)
+        .animation(.easeInOut(duration: 0.2), value: app.showGroups)
+    }
+
+    @ViewBuilder
+    private var tabContent: some View {
+        switch app.mainTab {
+        case .chat:
+            ZStack {
+                if app.sessionId != nil {
+                    TimelineView()
+                        .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+                } else {
+                    HomeView()
+                        .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                }
+            }
+        case .schedules:
+            SchedulesView()
+        case .settings:
+            SettingsView()
+        }
+    }
+}
+
+/// Bottom banner with the three primary destinations: 会话任务 / 定时任务 / 设置.
+struct BottomBanner: View {
+    @EnvironmentObject var app: AppState
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(MainTab.allCases) { tab in
+                let selected = app.mainTab == tab
+                Button {
+                    if app.mainTab != tab { app.mainTab = tab }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: tab.icon)
+                            .font(Font.dshScaled(size: 16, weight: selected ? .semibold : .regular))
+                        Text(tab.label)
+                            .font(Font.dshScaled(size: 10.5, weight: selected ? .semibold : .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(selected ? Palette.accentInk : Palette.muted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(selected ? Palette.accent.opacity(Palette.isDark ? 0.16 : 0.10) : Color.clear)
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(tab.label)
+                .accessibilityIdentifier("tab.\(tab.rawValue)")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+        .background(
+            ZStack(alignment: .top) {
+                Palette.barFill
+                Rectangle().fill(Palette.line).frame(height: 1)
+            }
+            .ignoresSafeArea(edges: .bottom)
+        )
     }
 }
 

@@ -1604,7 +1604,7 @@ struct CsvTable: View {
             .padding(.vertical, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.25)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.codeBg))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.line, lineWidth: 1))
         .padding(.horizontal, 12)
     }
@@ -1712,7 +1712,7 @@ struct DiffView: View {
             .padding(.vertical, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.3)))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.codeBg))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.line, lineWidth: 1))
     }
 

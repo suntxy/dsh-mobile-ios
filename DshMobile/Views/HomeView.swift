@@ -102,6 +102,20 @@ struct HomeView: View {
 
     private var topBar: some View {
         HStack(alignment: .center, spacing: 8) {
+            Button {
+                app.showGroups = true
+            } label: {
+                Image(systemName: "square.stack.3d.up.fill")
+                    .font(Font.dshScaled(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.surface2))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t("分组与会话"))
+            .accessibilityIdentifier("home.groups")
+
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(L10n.t("会话")).font(Font.dshScaled(size: 28, weight: .bold)).foregroundStyle(Palette.text)
@@ -120,7 +134,7 @@ struct HomeView: View {
             Spacer(minLength: 4)
             ConnCapsule()
             Button {
-                app.openRoute(.settings)
+                app.mainTab = .settings
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(Font.dshScaled(size: 14, weight: .semibold))
@@ -163,11 +177,11 @@ struct HomeView: View {
                     ZStack {
                         Circle().fill(canSubmit ? Palette.accent : Palette.surface3)
                         if creating {
-                            ProgressView().controlSize(.mini).tint(.white)
+                            ProgressView().controlSize(.mini).tint(Palette.onAccent)
                         } else {
                             Image(systemName: canInput ? "arrow.up" : "lock.fill")
                                 .font(Font.dshScaled(size: 14, weight: .bold))
-                                .foregroundStyle(canSubmit ? Color.white : Palette.faint)
+                                .foregroundStyle(canSubmit ? Palette.onAccent : Palette.faint)
                         }
                     }
                     .frame(width: 34, height: 34)

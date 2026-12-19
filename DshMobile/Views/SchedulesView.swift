@@ -1,0 +1,293 @@
+import SwiftUI
+
+/// Bottom banner tab 2 · 定时任务：列出 dsh 宿主的定时任务（启用中 / 已暂停 / 已结束），
+/// 支持立即运行、暂停/恢复与删除。
+struct SchedulesView: View {
+    @EnvironmentObject var app: AppState
+    @State private var deleteTarget: ScheduleEntry?
+
+    private var activeSchedules: [ScheduleEntry] { app.schedules.filter { $0.isActive } }
+    private var pausedSchedules: [ScheduleEntry] { app.schedules.filter { $0.isPaused } }
+    private var endedSchedules: [ScheduleEntry] { app.schedules.filter { $0.isEnded } }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !app.schedulesAvailable {
+                        unsupportedCard
+                    } else if let err = app.schedulesError, app.schedules.isEmpty {
+                        ErrorBanner(text: err) { Task { await app.refreshSchedules() } }
+                    } else if app.loadingSchedules && app.schedules.isEmpty {
+                        loadingHint
+                    } else if app.schedules.isEmpty {
+                        EmptyHint(icon: "calendar.badge.clock",
+                                  title: L10n.t("还没有定时任务"),
+                                  detail: L10n.t("在桌面端或对话中让 dsh 创建定时任务后，会出现在这里"))
+                    } else {
+                        if !activeSchedules.isEmpty { section(title: L10n.t("启用中"), tone: .green, items: activeSchedules) }
+                        if !pausedSchedules.isEmpty { section(title: L10n.t("已暂停"), tone: .amber, items: pausedSchedules) }
+                        if !endedSchedules.isEmpty { section(title: L10n.t("已结束"), tone: .neutral, items: endedSchedules) }
+                        if let err = app.schedulesError {
+                            ErrorBanner(text: err) { Task { await app.refreshSchedules() } }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 28)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .refreshable { await app.refreshSchedules() }
+        }
+        .background(Palette.bg.ignoresSafeArea())
+        .task { await app.refreshSchedules() }
+        .confirmationDialog(L10n.t("删除定时任务？"),
+                            isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+                            titleVisibility: .visible) {
+            if let t = deleteTarget {
+                Button(L10n.f("删除「%@」", "\(t.displayTitle)"), role: .destructive) {
+                    let target = t
+                    deleteTarget = nil
+                    Task { await app.deleteSchedule(target) }
+                }
+            }
+            Button(L10n.t("取消"), role: .cancel) { deleteTarget = nil }
+        } message: {
+            Text(L10n.t("删除后无法恢复，已创建的历史会话不受影响。"))
+        }
+    }
+
+    // MARK: - top bar
+
+    private var topBar: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(L10n.t("定时任务"))
+                        .font(Font.dshScaled(size: 28, weight: .bold))
+                        .foregroundStyle(Palette.text)
+                    if !app.schedules.isEmpty {
+                        Text("\(app.schedules.count)")
+                            .font(Font.dshScaled(size: 11, weight: .bold))
+                            .foregroundStyle(Palette.muted)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Capsule().fill(Palette.surface2))
+                    }
+                }
+                Text(L10n.t("自动触发 · 立即运行"))
+                    .font(Font.dshScaled(size: 12, weight: .medium))
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button {
+                Task { await app.refreshSchedules() }
+            } label: {
+                ZStack {
+                    Circle().fill(Palette.surface2)
+                    if app.loadingSchedules {
+                        ProgressView().controlSize(.mini).tint(Palette.accentInk)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .font(Font.dshScaled(size: 13, weight: .semibold))
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+                .frame(width: 34, height: 34)
+                .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+            }
+            .buttonStyle(PressableStyle())
+            .disabled(app.loadingSchedules)
+            .accessibilityLabel(L10n.t("刷新定时任务"))
+            .accessibilityIdentifier("schedules.refresh")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+    }
+
+    // MARK: - states
+
+    private var loadingHint: some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.small).tint(Palette.accentInk)
+            Text(L10n.t("正在加载定时任务…")).font(Font.dshScaled(size: 13)).foregroundStyle(Palette.muted)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+    }
+
+    private var unsupportedCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "calendar.badge.exclamationmark")
+                .font(Font.dshScaled(size: 26, weight: .light))
+                .foregroundStyle(Palette.faint)
+            Text(L10n.t("当前网关不支持定时任务 · 请更新 dsh-mobile-gateway 插件"))
+                .font(Font.dshScaled(size: 13, weight: .medium))
+                .foregroundStyle(Palette.muted)
+                .multilineTextAlignment(.center)
+            Button {
+                Task { await app.refreshSchedules() }
+            } label: {
+                Text(L10n.t("重试")).font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.accentInk)
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 36)
+        .padding(.horizontal, 20)
+    }
+
+    // MARK: - sections / rows
+
+    private func section(title: String, tone: Tone, items: [ScheduleEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle().fill(tone.color).frame(width: 6, height: 6)
+                Text(title)
+                    .font(Font.dshScaled(size: 12, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(Palette.faint)
+                Spacer()
+                Text("\(items.count)").font(Font.dshScaled(size: 12)).foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 4)
+            ForEach(items) { e in scheduleRow(e) }
+        }
+    }
+
+    private func scheduleRow(_ e: ScheduleEntry) -> some View {
+        let busy = app.isScheduleBusy(e.id)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 9) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(e.statusTone.color.opacity(0.13))
+                        .frame(width: 34, height: 34)
+                    Image(systemName: kindIcon(e.kind))
+                        .font(Font.dshScaled(size: 13, weight: .semibold))
+                        .foregroundStyle(e.statusTone == .neutral ? Palette.muted : e.statusTone.color)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Text(e.displayTitle)
+                            .font(Font.dshScaled(size: 15, weight: .semibold))
+                            .foregroundStyle(Palette.text)
+                            .lineLimit(1)
+                            // Row identity sits on the title: a card-level identifier would
+                            // propagate down and overwrite the action buttons' own identifiers.
+                            .accessibilityIdentifier("schedule.row.\(e.id)")
+                        if e.executionActive == true {
+                            Pill(text: L10n.t("执行中"), tone: .accent, filled: true)
+                        }
+                        Spacer(minLength: 2)
+                        Pill(text: e.statusLabel, tone: e.statusTone)
+                    }
+                    HStack(spacing: 5) {
+                        Image(systemName: "repeat").font(Font.dshScaled(size: 9, weight: .semibold))
+                        Text(e.kindLabel).font(Font.dshScaled(size: 11, weight: .medium))
+                        if let d = parseISO(e.scheduledAt) {
+                            Text("·").font(Font.dshScaled(size: 11))
+                            Image(systemName: "clock").font(Font.dshScaled(size: 9, weight: .semibold))
+                            Text(Self.localTime.string(from: d)).font(Font.dshScaled(size: 11, weight: .medium))
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Palette.faint)
+                    if !e.scheduleRuleText.isEmpty && e.scheduleRuleText != e.kindLabel {
+                        Text(e.scheduleRuleText)
+                            .font(Typo.mono(11))
+                            .foregroundStyle(Palette.accentInk.opacity(0.9))
+                            .lineLimit(1)
+                    }
+                }
+            }
+            if let p = e.prompt, !p.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text(p)
+                    .font(Font.dshScaled(size: 12))
+                    .foregroundStyle(Palette.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 43)
+            }
+            HStack(spacing: 8) {
+                HStack(spacing: 4) {
+                    Image(systemName: "scope").font(Font.dshScaled(size: 10, weight: .semibold))
+                    Text(e.targetLabel).font(Font.dshScaled(size: 11, weight: .medium)).lineLimit(1)
+                }
+                .foregroundStyle(Palette.faint)
+                Spacer(minLength: 4)
+                actionButton(icon: "play.fill", tone: .accent, busy: busy, enabled: !e.isEnded && !busy,
+                             label: L10n.t("立即运行"), id: "schedule.run.\(e.id)") {
+                    Task { await app.runSchedule(e) }
+                }
+                actionButton(icon: e.isActive ? "pause.fill" : "play.circle.fill",
+                             tone: e.isActive ? .amber : .green, busy: false, enabled: !e.isEnded && !busy,
+                             label: e.isActive ? L10n.t("暂停") : L10n.t("恢复"), id: "schedule.toggle.\(e.id)") {
+                    Task { await app.toggleSchedule(e) }
+                }
+                actionButton(icon: "trash", tone: .red, busy: false, enabled: !busy,
+                             label: L10n.t("删除"), id: "schedule.delete.\(e.id)") {
+                    deleteTarget = e
+                }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 1))
+        .opacity(e.isEnded ? 0.78 : 1)
+    }
+
+    private func actionButton(icon: String, tone: Tone, busy: Bool, enabled: Bool, label: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ZStack {
+                Circle().fill(tone.bg)
+                if busy {
+                    ProgressView().controlSize(.mini).tint(Palette.accentInk)
+                } else {
+                    Image(systemName: icon)
+                        .font(Font.dshScaled(size: 11, weight: .semibold))
+                        .foregroundStyle(enabled ? tone.color : Palette.faint)
+                }
+            }
+            .frame(width: 30, height: 30)
+            .overlay(Circle().stroke(tone.stroke, lineWidth: 0.8))
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(!enabled)
+        .opacity(enabled || busy ? 1 : 0.45)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    private func kindIcon(_ kind: String?) -> String {
+        switch kind {
+        case "daily": return "sunrise.fill"
+        case "weekly": return "calendar"
+        case "every": return "timer"
+        case "cron": return "gearshape.2.fill"
+        case "after": return "hourglass"
+        case "at": return "calendar.badge.clock"
+        case "rrule": return "repeat"
+        default: return "calendar.badge.clock"
+        }
+    }
+
+    private func parseISO(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: raw) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: raw)
+    }
+
+    private static let localTime: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f
+    }()
+}

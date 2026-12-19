@@ -73,13 +73,13 @@ struct PrimaryButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if loading {
-                    ProgressView().controlSize(.small).tint(.white)
+                    ProgressView().controlSize(.small).tint(Palette.onAccent)
                 } else if let icon {
                     Image(systemName: icon).font(Font.dshScaled(size: 13, weight: .semibold))
                 }
                 Text(title).font(Font.dshScaled(size: 15, weight: .semibold))
             }
-            .foregroundStyle(tone == .neutral ? Palette.text : Color.white)
+            .foregroundStyle(tone == .neutral ? Palette.text : Palette.onAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .background(
@@ -236,7 +236,7 @@ struct ToastBanner: View {
         .background(
             Capsule(style: .continuous)
                 .fill(Palette.surface3)
-                .shadow(color: .black.opacity(0.45), radius: 16, y: 6)
+                .shadow(color: Palette.shadow, radius: 16, y: 6)
         )
         .overlay(Capsule(style: .continuous).stroke(Palette.line2, lineWidth: 0.8))
         .padding(.horizontal, 24)

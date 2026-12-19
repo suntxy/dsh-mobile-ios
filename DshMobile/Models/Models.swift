@@ -1,0 +1,530 @@
+import Foundation
+
+// MARK: - Host / identity
+
+struct HostInfo: Codable, Equatable {
+    var name: String?
+    var hostId: String?
+    var dshVersion: String?
+    var platform: String?
+    var mock: Bool?
+
+    var displayName: String { name ?? "dsh host" }
+    var isMock: Bool { mock ?? false }
+}
+
+struct Permissions: Codable, Equatable {
+    var allowInput: Bool?
+    var allowApprove: Bool?
+    var allowFiles: Bool?
+    var readOnly: Bool?
+    var allowTerminal: Bool?
+    var followHost: Bool?
+    var allowToggleAuto: Bool?
+}
+
+struct Features: Codable, Equatable {
+    var stream: Bool?
+    var approvals: Bool?
+    var approvalMode: Bool?
+    var modeToggle: Bool?
+    var results: Bool?
+    var files: Bool?
+    var diffs: Bool?
+    var export: Bool?
+    var commands: Bool?
+    var skills: Bool?
+    var search: Bool?
+    var rename: Bool?
+    var archive: Bool?
+    var workspaces: Bool?
+    var models: Bool?
+    var jobs: Bool?
+    var terminals: Bool?
+    var uiProxy: Bool?
+    var mobileWeb: Bool?
+    var qr: Bool?
+
+    var hasModeToggle: Bool { modeToggle ?? false }
+}
+
+struct Me: Codable, Equatable {
+    var deviceId: String
+    var deviceName: String?
+    var name: String?
+    var permissions: Permissions?
+    var storedPermissions: Permissions?
+    var readOnly: Bool?
+    var followHost: Bool?
+    var allowToggleAuto: Bool?
+    var canToggleAuto: Bool?
+    var pairedAt: Double?
+    var lastSeenAt: Double?
+    var host: HostInfo?
+    var gatewayVersion: String?
+    var apiVersion: Int?
+    var features: Features?
+    var featureList: [String]?
+    /// Host + phone channel connectivity (LAN / Tailscale) reported by gateway 0.4.1+.
+    var channels: ChannelsPayload?
+
+    var displayName: String { deviceName ?? name ?? "iPhone" }
+    var isReadOnly: Bool { readOnly ?? permissions?.readOnly ?? false }
+    var followsHost: Bool { followHost ?? true }
+    var canToggle: Bool { canToggleAuto ?? false }
+
+    /// Raw permissions dictionary for dynamic display.
+    var permissionRows: [(key: String, label: String, value: Bool)] {
+        let p = permissions ?? Permissions()
+        return [
+            ("allowInput", L10n.t("发送指令 / 新建会话"), p.allowInput ?? false),
+            ("allowApprove", L10n.t("审批工具调用"), p.allowApprove ?? false),
+            ("allowFiles", L10n.t("查看结果文件"), p.allowFiles ?? false),
+            ("allowTerminal", L10n.t("查看任务与终端"), p.allowTerminal ?? false),
+            ("followHost", L10n.t("免确认跟随桌面端"), p.followHost ?? true),
+            ("allowToggleAuto", L10n.t("允许切换免确认模式"), p.allowToggleAuto ?? false),
+            ("readOnly", L10n.t("只读模式"), p.readOnly ?? false),
+        ]
+    }
+}
+
+struct HealthResponse: Codable, Equatable {
+    var ok: Bool?
+    var name: String?
+    var gatewayVersion: String?
+    var apiVersion: Int?
+    var uptimeSec: Int?
+    var host: HostInfo?
+    var features: Features?
+    var featureList: [String]?
+}
+
+/// One ordered connection candidate returned by the gateway: LAN direct, Tailscale sub-path,
+/// or loopback (simulator / local debugging).
+struct EndpointCandidate: Codable, Equatable, Hashable {
+    var kind: String?
+    var origin: String
+    var priority: Int?
+    var label: String?
+    var plaintext: Bool?
+    var simulatorOnly: Bool?
+}
+
+struct PairResult: Codable, Equatable {
+    var deviceId: String
+    var deviceName: String?
+    var token: String
+    var me: Me?
+    var host: HostInfo?
+    var apiVersion: Int?
+    var gatewayVersion: String?
+    var endpoints: [EndpointCandidate]?
+    var primaryOrigin: String?
+    var lanOrigin: String?
+    var publicOrigin: String?
+}
+
+struct DeviceInfo: Codable, Identifiable, Equatable {
+    var deviceId: String
+    var name: String?
+    var createdAt: Double?
+    var lastSeenAt: Double?
+    var online: Bool?
+    var connections: Int?
+    var channel: String?
+    var permissions: Permissions?
+    var effectivePermissions: Permissions?
+    var selfFlag: Bool?
+
+    var id: String { deviceId }
+    var displayName: String { name ?? L10n.t("设备") }
+    var isSelf: Bool { selfFlag ?? false }
+
+    enum CodingKeys: String, CodingKey {
+        case deviceId, name, createdAt, lastSeenAt, online, connections, channel, permissions, effectivePermissions
+        case selfFlag = "self"
+    }
+}
+
+struct DevicesResponse: Codable, Equatable {
+    var devices: [DeviceInfo]
+    var selfDeviceId: String?
+}
+
+// MARK: - Sessions
+
+struct SessionModel: Codable, Equatable {
+    var provider: String
+    var model: String
+    var reasoningEffort: String?
+
+    var shortName: String { model }
+    var label: String { model }
+}
+
+struct Session: Codable, Identifiable, Equatable {
+    var sessionId: String
+    var title: String
+    var updatedAt: Double
+    var createdAt: Double?
+    var running: Bool?
+    var blank: Bool?
+    var cwd: String?
+    var workspaceId: String?
+    var parentSessionId: String?
+    var origin: String?
+    var permissionPreset: String?
+    var hostApprovalPolicy: String?
+    var approvalPolicy: String?
+    var policySource: String?
+    var pendingApprovalCount: Int?
+    var canToggleAuto: Bool?
+    var model: SessionModel?
+    var archived: Bool?
+    var lastMessagePreview: String?
+    var snippet: String?
+
+    var id: String { sessionId }
+    var isRunning: Bool { running ?? false }
+    var isArchived: Bool { archived ?? false }
+    var policyIsAuto: Bool { approvalPolicy == "auto" }
+    var canToggle: Bool { canToggleAuto ?? false }
+    var pendingCount: Int { pendingApprovalCount ?? 0 }
+    var hostAuto: Bool { hostApprovalPolicy == "auto" }
+
+    /// Whether the tool card should claim "auto-allowed, no prompt".
+    var effectiveAuto: Bool { policyIsAuto }
+}
+
+struct SessionDetail: Codable, Equatable {
+    var session: Session
+    var pendingApprovals: [Approval]?
+}
+
+struct EventsPage: Codable, Equatable {
+    var sessionId: String?
+    var events: [SessionEvent]
+    var hasMore: Bool?
+    var nextBeforeSeq: Int?
+    var cursor: Int?
+    var total: Int?
+}
+
+struct SessionEvent: Codable, Identifiable, Equatable {
+    var seq: Int
+    var type: String
+    var time: Double?
+    var data: JSONValue?
+
+    var id: Int { seq }
+}
+
+struct CreateSessionResponse: Codable, Equatable {
+    var session: Session
+    var created: Bool?
+    var accepted: Bool?
+}
+
+struct InputResponse: Codable, Equatable {
+    var accepted: Bool?
+    var session: Session?
+}
+
+struct ModeResponse: Codable, Equatable {
+    var ok: Bool?
+    var policy: String?
+    var policySource: String?
+    var session: Session?
+}
+
+struct DecideResponse: Codable, Equatable {
+    var aid: String?
+    var sessionId: String?
+    var decision: String?
+    var outcome: String?
+    var by: String?
+    var alreadyDecided: Bool?
+    var session: Session?
+}
+
+struct RenameResponse: Codable, Equatable {
+    var session: Session?
+}
+
+struct SimpleOkResponse: Codable, Equatable {
+    var ok: Bool?
+    var archived: Bool?
+    var accepted: Bool?
+    var revoked: Int?
+}
+
+// MARK: - Approvals
+
+struct Approval: Codable, Identifiable, Equatable {
+    var aid: String
+    var sessionId: String
+    var tool: String
+    var callId: String?
+    var command: String?
+    var risk: String?
+    var reason: String?
+    var policy: String?
+    var createdAt: Double?
+    var expiresAt: Double?
+
+    var id: String { aid }
+}
+
+struct ResolvedApproval: Equatable {
+    var aid: String
+    var sessionId: String?
+    var callId: String?
+    var tool: String?
+    var decision: String
+    var outcome: String?
+    var by: String?
+    var alreadyDecided: Bool = false
+    var at: Double = 0
+
+    var label: String {
+        switch decision {
+        case "allow": return L10n.t("已允许一次")
+        case "deny": return L10n.t("已拒绝")
+        case "allow_session": return L10n.t("本次会话允许")
+        case "cancelled": return L10n.t("已取消")
+        case "delegated": return L10n.t("已交由桌面端处理")
+        default: return decision
+        }
+    }
+    var isDeny: Bool { decision == "deny" || decision == "cancelled" }
+}
+
+// MARK: - Workspaces / models / commands
+
+struct Workspace: Codable, Identifiable, Equatable {
+    var workspaceId: String
+    var path: String
+    var title: String?
+    var updatedAt: Double?
+
+    var id: String { workspaceId }
+    var displayTitle: String { title ?? (path as NSString).lastPathComponent }
+}
+
+struct WorkspacesResponse: Codable, Equatable {
+    var workspaces: [Workspace]?
+    var recent: [Workspace]?
+}
+
+struct ModelInfo: Codable, Identifiable, Equatable {
+    var id: String
+    var name: String?
+    var description: String?
+    var reasoning: Bool?
+    var badge: String?
+}
+
+struct ModelGroup: Codable, Identifiable, Equatable {
+    var id: String
+    var name: String?
+    var models: [ModelInfo]?
+}
+
+struct ModelCatalog: Codable, Equatable {
+    var groups: [ModelGroup]?
+    var `default`: SessionModel?
+}
+
+struct CommandItem: Codable, Identifiable, Equatable {
+    var name: String
+    var description: String?
+    var argHint: String?
+    var source: String?
+
+    var id: String { name }
+    var display: String { "/" + name }
+    var usage: String { argHint.map { $0.isEmpty ? "/\(name)" : "/\(name) \($0)" } ?? "/\(name)" }
+}
+
+struct SkillItem: Codable, Identifiable, Equatable {
+    var name: String
+    var description: String?
+
+    var id: String { name }
+}
+
+struct CommandsResponse: Codable, Equatable {
+    var commands: [CommandItem]?
+    var skills: [SkillItem]?
+    var sessionId: String?
+}
+
+struct ConnectorInfo: Codable, Identifiable, Equatable {
+    var id: String
+    var name: String?
+    var status: String?
+}
+
+struct Overview: Codable, Equatable {
+    var hostName: String?
+    var dshVersion: String?
+    var gatewayVersion: String?
+    var apiVersion: Int?
+    var pluginsCount: Int?
+    var connectors: [ConnectorInfo]?
+    var model: SessionModel?
+    var featureList: [String]?
+}
+
+// MARK: - Results / files
+
+struct ResultSummary: Codable, Identifiable, Equatable {
+    var rid: String
+    var kind: String?
+    var title: String?
+    var tool: String?
+    var path: String?
+    var mime: String?
+    var size: Int?
+    var exitCode: Int?
+    var durationMs: Int?
+    var isError: Bool?
+    var createdSeq: Int?
+    var time: Double?
+
+    var id: String { rid }
+    var displayTitle: String { title ?? tool ?? rid }
+}
+
+struct ResultsResponse: Codable, Equatable {
+    var results: [ResultSummary]
+}
+
+struct ArtifactsResponse: Codable, Equatable {
+    var artifacts: [ResultSummary]
+}
+
+struct TextLine: Codable, Identifiable, Equatable {
+    var n: Int
+    var text: String
+    var id: Int { n }
+}
+
+struct TextPage: Codable, Equatable {
+    var lines: [TextLine]
+    var offset: Int
+    var nextOffset: Int
+    var totalLines: Int
+    var eof: Bool
+    var totalBytes: Int?
+}
+
+struct ResultContent: Codable, Equatable {
+    var rid: String
+    var kind: String?
+    var title: String?
+    var tool: String?
+    var command: String?
+    var mime: String?
+    var exitCode: Int?
+    var durationMs: Int?
+    var isError: Bool?
+    var createdSeq: Int?
+    var size: Int?
+    var page: TextPage
+}
+
+struct FileNode: Codable, Identifiable, Equatable {
+    var name: String
+    var path: String
+    var type: String
+    var size: Int?
+    var mime: String?
+    var symlink: Bool?
+    var blocked: Bool?
+
+    var id: String { path }
+    var isDir: Bool { type == "dir" }
+}
+
+struct FileTree: Codable, Equatable {
+    var path: String
+    var name: String
+    var entries: [FileNode]
+    var truncated: Bool?
+}
+
+struct FileContent: Codable, Equatable {
+    var path: String
+    var name: String
+    var mime: String
+    var kind: String
+    var size: Int
+    var mtimeMs: Double?
+    var etag: String?
+    var binary: Bool
+    var page: TextPage
+}
+
+struct RawFileInfo: Codable, Equatable {
+    var path: String
+    var name: String
+    var size: Int
+    var mime: String?
+    var isImage: Bool?
+    var mtimeMs: Double?
+    var etag: String?
+}
+
+struct FileStatResponse: Codable, Equatable {
+    var file: RawFileInfo
+}
+
+struct DiffFileItem: Codable, Identifiable, Equatable {
+    var path: String
+    var status: String
+    var additions: Int
+    var deletions: Int
+
+    var id: String { path }
+    var statusLetter: String {
+        switch status {
+        case "added": return "A"
+        case "deleted": return "D"
+        case "renamed": return "R"
+        case "modified": return "M"
+        default: return "?"
+        }
+    }
+}
+
+struct DiffsResponse: Codable, Equatable {
+    var git: Bool
+    var root: String?
+    var files: [DiffFileItem]
+    var patch: String
+    var truncated: Bool?
+}
+
+struct FileDiff: Codable, Equatable {
+    var path: String
+    var status: String?
+    var patch: String
+    var git: Bool?
+    var truncated: Bool?
+    var additions: Int?
+    var deletions: Int?
+}
+
+// MARK: - Error envelope
+
+struct ErrorEnvelope: Codable {
+    struct Inner: Codable {
+        var code: String?
+        var message: String?
+        var details: JSONValue?
+    }
+    var error: Inner?
+}
+
+struct EmptyResponse: Codable {}

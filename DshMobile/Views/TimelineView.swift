@@ -1,0 +1,754 @@
+import SwiftUI
+import UIKit
+
+private struct BottomMarkerKey: PreferenceKey {
+    static var defaultValue: CGFloat = .greatestFiniteMagnitude
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// 03 / 04 / 05 · 会话时间线：流式输出、工具卡、内联审批、结果 chips、命令面板、上滑待确认浮条。
+struct TimelineView: View {
+    @EnvironmentObject var app: AppState
+    @State private var draft = ""
+    @State private var atBottom = true
+    @State private var hasNewBelow = false
+    @State private var lastSeenCount = 0
+    @State private var followOnce = false
+    @State private var paletteDismissed = false
+    @State private var showRename = false
+    @State private var showShare = false
+    @State private var shareText = ""
+    @State private var exporting = false
+    @FocusState private var inputFocused: Bool
+    @State private var keyboardLift: CGFloat = 0
+    @State private var rootBottomGlobal: CGFloat = 0
+    @State private var keyboardTopGlobal: CGFloat = 0
+
+    // MARK: - derived
+
+    private var running: Bool { (app.session?.isRunning ?? false) || app.streamActive }
+
+    private var readOnlyInput: Bool {
+        guard let m = app.me else { return false }
+        return m.isReadOnly || !(m.permissions?.allowInput ?? true)
+    }
+
+    private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var canSend: Bool { !trimmedDraft.isEmpty && !app.sending && !readOnlyInput }
+
+    private var paletteActive: Bool {
+        !paletteDismissed && draft.hasPrefix("/") && !draft.contains(" ") && !draft.contains("\n")
+    }
+
+    private var titleText: String {
+        let t = app.session?.title ?? ""
+        return t.isEmpty ? L10n.t("会话") : t
+    }
+
+    private var workspaceLabel: String? {
+        guard let s = app.session else { return nil }
+        if let wid = s.workspaceId, let w = app.workspaces.first(where: { $0.workspaceId == wid }) { return w.displayTitle }
+        if let cwd = s.cwd, !cwd.isEmpty { return PathUtil.baseName(cwd) }
+        return nil
+    }
+
+    private var dotTone: Tone {
+        if !app.pendingApprovals.isEmpty { return .amber }
+        if running { return .accent }
+        return .green
+    }
+
+    private var statusText: String {
+        if !app.pendingApprovals.isEmpty { return L10n.f("等待确认 · %@ 项", "\(app.pendingApprovals.count)") }
+        if running { return app.currentPolicy == "auto" ? L10n.t("运行中 · 免确认") : L10n.t("运行中") }
+        if app.events.isEmpty && app.streamingText.isEmpty { return app.currentPolicy == "auto" ? L10n.t("空闲 · 免确认") : L10n.t("空闲") }
+        return app.currentPolicy == "auto" ? L10n.t("已完成 · 免确认") : L10n.t("已完成")
+    }
+
+    private var isArchived: Bool { app.session?.isArchived ?? false }
+
+    // MARK: - body
+
+    var body: some View {
+        VStack(spacing: 0) {
+            topBar
+            GeometryReader { geo in
+                ScrollViewReader { proxy in
+                    ZStack(alignment: .bottom) {
+                        ScrollView {
+                            // Plain VStack (not LazyVStack): opening a keyboard while appending
+                            // streamed rows repeatedly hit a LazyStack placement loop in SwiftUI.
+                            VStack(alignment: .leading, spacing: 12) {
+                                historyHeader
+                                timelineContent
+                                Color.clear
+                                    .frame(height: 1)
+                                    .id("bottom")
+                                    .background(
+                                        GeometryReader { g in
+                                            Color.clear.preference(key: BottomMarkerKey.self, value: g.frame(in: .named("timelineScroll")).minY)
+                                        }
+                                    )
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.top, 8)
+                            .padding(.bottom, 16)
+                        }
+                        .coordinateSpace(name: "timelineScroll")
+                        .scrollDismissesKeyboard(.interactively)
+                        .onPreferenceChange(BottomMarkerKey.self) { y in
+                            let threshold = geo.size.height + (inputFocused ? 340 : 56)
+                            let near = y <= threshold
+                            if near != atBottom { atBottom = near }
+                        }
+                        .onChange(of: app.timeline) { _, items in
+                            let grew = items.count > lastSeenCount
+                            if atBottom || followOnce {
+                                followOnce = false
+                                scrollToBottom(proxy, animated: grew && !app.streamActive)
+                            } else if grew {
+                                hasNewBelow = true
+                            }
+                            lastSeenCount = items.count
+                        }
+                        .onChange(of: app.streamingText) { _, _ in
+                            if atBottom { scrollToBottom(proxy, animated: false) }
+                        }
+                        .onChange(of: atBottom) { _, near in
+                            if near { hasNewBelow = false }
+                        }
+                        .onAppear {
+                            lastSeenCount = app.timeline.count
+                            DispatchQueue.main.async {
+                                proxy.scrollTo("bottom", anchor: .bottom)
+                            }
+                        }
+
+                        floatingPill(proxy: proxy)
+                    }
+                }
+            }
+            composerArea
+                .padding(.bottom, keyboardLift)
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { rootBottomGlobal = g.frame(in: .global).maxY }
+                .onChange(of: g.frame(in: .global).maxY) { _, y in
+                    // The background geometry is evaluated inside the keyboard-reduced safe area,
+                    // so only ever remember the largest (resting, keyboard-hidden) bottom.
+                    if y > rootBottomGlobal {
+                        rootBottomGlobal = y
+                        recomputeKeyboardLift()
+                    }
+                }
+        })
+        .background(Palette.bg.ignoresSafeArea())
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let visible = frame.minY < UIScreen.main.bounds.height - 1
+            keyboardTopGlobal = visible ? frame.minY : 0
+            recomputeKeyboardLift()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardTopGlobal = 0
+            keyboardLift = 0
+        }
+        .onChange(of: draft) { _, v in
+            if !v.hasPrefix("/") || v.count <= 1 { paletteDismissed = false }
+        }
+        .sheet(isPresented: $showRename) {
+            if let sid = app.sessionId {
+                TimelineRenameSheet(sid: sid, initial: app.session?.title ?? "").environmentObject(app)
+            }
+        }
+        .sheet(isPresented: $showShare) {
+            ActivityView(items: [shareText])
+        }
+    }
+
+    /// iOS 26 sometimes reports only a partial keyboard safe-area inset (the predictive bar is
+    /// excluded), leaving the composer behind the keyboard. We ignore the system keyboard inset on
+    /// this screen and lift the composer by the exact overlap between the root bottom and the keyboard top.
+    private func recomputeKeyboardLift() {
+        guard keyboardTopGlobal > 0, rootBottomGlobal > 0 else {
+            if keyboardLift != 0 { keyboardLift = 0 }
+            return
+        }
+        let lift = max(0, rootBottomGlobal - keyboardTopGlobal)
+        if abs(lift - keyboardLift) > 0.5 { keyboardLift = lift }
+    }
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool) {
+        if animated {
+            withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
+        } else {
+            proxy.scrollTo("bottom", anchor: .bottom)
+        }
+    }
+
+    // MARK: - top bar
+
+    private var topBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                inputFocused = false
+                app.closeSession()
+            } label: {
+                HStack(spacing: 2) {
+                    Image(systemName: "chevron.left").font(Font.dshScaled(size: 15, weight: .semibold))
+                    Text(L10n.t("会话")).font(Font.dshScaled(size: 15))
+                }
+                .foregroundStyle(Palette.accentInk)
+                .padding(.vertical, 6)
+                .padding(.trailing, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t("返回会话列表"))
+            .accessibilityIdentifier("timeline.back")
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titleText)
+                    .font(Font.dshScaled(size: 15.5, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    StatusDot(color: dotTone.color, pulsing: running && app.pendingApprovals.isEmpty)
+                    Text(statusText)
+                        .font(Font.dshScaled(size: 11.5, weight: .medium))
+                        .foregroundStyle(dotTone == .amber || dotTone == .accent ? dotTone.color : Palette.muted)
+                        .lineLimit(1)
+                    if let ws = workspaceLabel {
+                        Text("· \(ws)").font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint).lineLimit(1)
+                    }
+                }
+            }
+            Spacer(minLength: 4)
+            ModeCapsule(compact: true)
+            sessionMenu
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+    }
+
+    private var sessionMenu: some View {
+        Menu {
+            Button { app.openRoute(.changes) } label: { Label(L10n.t("结果文件与变更"), systemImage: "doc.on.doc") }
+            Button { app.openRoute(.jobs) } label: { Label(L10n.t("任务与终端"), systemImage: "terminal") }
+            Button { Task { await app.loadSession(mode: .replace) } } label: { Label(L10n.t("刷新时间线"), systemImage: "arrow.clockwise") }
+            Button { Task { await app.refreshCommands() } } label: { Label(L10n.t("刷新命令与技能"), systemImage: "arrow.triangle.2.circlepath") }
+            Divider()
+            Button { showRename = true } label: { Label(L10n.t("重命名"), systemImage: "pencil") }
+            Button { exportShare() } label: { Label(exporting ? L10n.t("正在导出…") : L10n.t("导出 Markdown"), systemImage: "square.and.arrow.up") }
+            if let sid = app.sessionId {
+                Divider()
+                Button(role: .destructive) {
+                    Task {
+                        await app.archiveSession(sid, archived: true)
+                        app.closeSession()
+                    }
+                } label: { Label(L10n.t("归档并返回"), systemImage: "archivebox") }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(Font.dshScaled(size: 14, weight: .semibold))
+                .foregroundStyle(Palette.muted)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(Palette.surface2))
+                .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+        }
+        .accessibilityLabel(L10n.t("会话菜单"))
+    }
+
+    private func exportShare() {
+        guard let sid = app.sessionId, !exporting else { return }
+        exporting = true
+        Task {
+            defer { exporting = false }
+            do {
+                let md = try await app.api.exportMarkdown(sid)
+                shareText = md.isEmpty ? L10n.t("(空会话)") : md
+                showShare = true
+            } catch {
+                if !app.handleUnauthorizedIfNeeded(error) {
+                    app.toast(L10n.f("导出失败 · %@", "\(app.errorText(error, action: L10n.t("导出")))"), tone: .red)
+                }
+            }
+        }
+    }
+
+    // MARK: - timeline content
+
+    @ViewBuilder
+    private var historyHeader: some View {
+        if app.hasMoreEvents {
+            Button {
+                Task { await app.loadOlderEvents() }
+            } label: {
+                HStack(spacing: 6) {
+                    if app.loadingOlder { ProgressView().controlSize(.mini).tint(Palette.accentInk) }
+                    Text(app.loadingOlder ? L10n.t("正在加载更早的消息…") : L10n.t("加载更早的消息"))
+                        .font(Font.dshScaled(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.accentInk)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.surface))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+            }
+            .buttonStyle(PressableStyle())
+            .disabled(app.loadingOlder)
+        }
+        if isArchived {
+            HStack(spacing: 6) {
+                Image(systemName: "archivebox").font(Font.dshScaled(size: 11, weight: .semibold))
+                Text(L10n.t("已归档 · 只读查看，发送消息会自动恢复")).font(Font.dshScaled(size: 11.5, weight: .medium))
+            }
+            .foregroundStyle(Palette.amber)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.amber.opacity(0.1)))
+        }
+    }
+
+    @ViewBuilder
+    private var timelineContent: some View {
+        if app.loadingEvents && app.events.isEmpty && app.timeline.isEmpty {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small).tint(Palette.accentInk)
+                Text(L10n.t("正在加载时间线…")).font(Font.dshScaled(size: 13)).foregroundStyle(Palette.muted)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 34)
+        } else if let err = app.timelineError, app.events.isEmpty, app.timeline.isEmpty {
+            ErrorBanner(text: err) {
+                Task { await app.loadSession(mode: .replace) }
+            }
+            .padding(.top, 8)
+        } else if app.timeline.isEmpty {
+            EmptyHint(icon: "text.bubble", title: L10n.t("还没有消息"), detail: L10n.t("在下方输入第一条指令开始对话"))
+        } else {
+            ForEach(app.timeline) { item in
+                TimelineRow(item: item)
+            }
+        }
+    }
+
+    // MARK: - floating pill
+
+    @ViewBuilder
+    private func floatingPill(proxy: ScrollViewProxy) -> some View {
+        if !atBottom && !app.timeline.isEmpty {
+            let pending = app.pendingApprovals.count
+            Button {
+                followOnce = false
+                hasNewBelow = false
+                scrollToBottom(proxy, animated: true)
+            } label: {
+                HStack(spacing: 6) {
+                    if pending > 0 {
+                        Image(systemName: "shield.fill").font(Font.dshScaled(size: 11, weight: .semibold))
+                        Text(L10n.f("%@ 项待确认 · 点此查看", "\(pending)")).font(Font.dshScaled(size: 12.5, weight: .semibold))
+                    } else if app.streamActive || hasNewBelow {
+                        Image(systemName: "arrow.down").font(Font.dshScaled(size: 11, weight: .bold))
+                        Text(L10n.t("有新内容 · 回到底部")).font(Font.dshScaled(size: 12.5, weight: .semibold))
+                    } else {
+                        Image(systemName: "arrow.down").font(Font.dshScaled(size: 11, weight: .bold))
+                        Text(L10n.t("回到底部")).font(Font.dshScaled(size: 12.5, weight: .semibold))
+                    }
+                    Image(systemName: "chevron.down").font(Font.dshScaled(size: 9, weight: .bold)).opacity(0.65)
+                }
+                .foregroundStyle(pending > 0 ? Palette.amber : Palette.accentInk)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
+                .background(Capsule(style: .continuous).fill(Palette.surface3).shadow(color: .black.opacity(0.45), radius: 12, y: 4))
+                .overlay(Capsule(style: .continuous).stroke((pending > 0 ? Palette.amber : Palette.accent).opacity(0.45), lineWidth: 0.9))
+            }
+            .buttonStyle(PressableStyle())
+            .padding(.bottom, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .accessibilityIdentifier("timeline.floatingPill")
+        }
+    }
+
+    // MARK: - composer
+
+    @ViewBuilder
+    private var composerArea: some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Palette.line).frame(height: 1)
+            if paletteActive {
+                CommandPalette(
+                    query: draft,
+                    onPick: { pick in pickPalette(pick) },
+                    onClose: {
+                        paletteDismissed = true
+                        inputFocused = false
+                    }
+                )
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+            composerContextBar
+            composerRow
+        }
+        .background(Palette.bg)
+        .animation(.easeOut(duration: 0.15), value: paletteActive)
+    }
+
+    private var composerContextBar: some View {
+        HStack(spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: "cpu").font(Font.dshScaled(size: 9, weight: .semibold))
+                Text(app.currentModelLabel).font(Font.dshScaled(size: 11, weight: .semibold)).lineLimit(1)
+            }
+            .foregroundStyle(Palette.muted)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(Palette.surface2))
+            .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
+
+            ModeCapsule(compact: true)
+
+            if running {
+                Text(L10n.t("运行中 · 发送即插话"))
+                    .font(Font.dshScaled(size: 10.5, weight: .medium))
+                    .foregroundStyle(Palette.faint)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if readOnlyInput {
+                Pill(text: L10n.t("只读"), tone: .amber, icon: "lock.fill")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 6)
+    }
+
+    private var composerRow: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            Button {
+                togglePalette()
+            } label: {
+                Image(systemName: paletteActive ? "xmark" : "plus")
+                    .font(Font.dshScaled(size: 14, weight: .semibold))
+                    .foregroundStyle(paletteActive ? Palette.muted : Palette.accentInk)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.surface2))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+            }
+            .buttonStyle(PressableStyle())
+            .disabled(readOnlyInput)
+            .accessibilityLabel(L10n.t("命令面板"))
+            .accessibilityIdentifier("composer.paletteButton")
+
+            TextField("", text: $draft, prompt: Text(placeholder).foregroundStyle(Palette.faint), axis: .vertical)
+                .lineLimit(1...5)
+                .font(Font.dshScaled(size: 15))
+                .foregroundStyle(Palette.text)
+                .focused($inputFocused)
+                .disabled(readOnlyInput)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface2))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+                .accessibilityIdentifier("composer.input")
+
+            if running {
+                Button {
+                    Task { await app.stopTurn() }
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(Font.dshScaled(size: 12, weight: .bold))
+                        .foregroundStyle(Palette.red)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Palette.red.opacity(0.16)))
+                        .overlay(Circle().stroke(Palette.red.opacity(0.4), lineWidth: 0.8))
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(L10n.t("停止任务"))
+                .accessibilityIdentifier("composer.stop")
+            }
+
+            sendButton
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 2)
+        .padding(.bottom, 8)
+    }
+
+    private var placeholder: String {
+        if readOnlyInput { return L10n.t("只读模式 · 仅可查看") }
+        return running ? L10n.t("插话，或输入新指令…") : L10n.t("输入指令，/ 唤起命令…")
+    }
+
+    @ViewBuilder
+    private var sendButton: some View {
+        if running {
+            Button {
+                sendFromComposer()
+            } label: {
+                HStack(spacing: 4) {
+                    if app.sending {
+                        ProgressView().controlSize(.mini).tint(.white)
+                    } else {
+                        Image(systemName: "arrow.up").font(Font.dshScaled(size: 12, weight: .bold))
+                    }
+                    Text(L10n.t("插话")).font(Font.dshScaled(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(canSend ? Color.white : Palette.faint)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
+                .background(Capsule().fill(canSend ? Palette.accent : Palette.surface3))
+            }
+            .buttonStyle(PressableStyle())
+            .disabled(!canSend)
+            .accessibilityIdentifier("composer.send")
+        } else {
+            Button {
+                sendFromComposer()
+            } label: {
+                ZStack {
+                    Circle().fill(canSend ? Palette.accent : Palette.surface3)
+                    if app.sending {
+                        ProgressView().controlSize(.mini).tint(.white)
+                    } else {
+                        Image(systemName: readOnlyInput ? "lock.fill" : "arrow.up")
+                            .font(Font.dshScaled(size: 14, weight: .bold))
+                            .foregroundStyle(canSend ? Color.white : Palette.faint)
+                    }
+                }
+                .frame(width: 34, height: 34)
+            }
+            .buttonStyle(PressableStyle())
+            .disabled(!canSend && !readOnlyInput)
+            .accessibilityLabel(L10n.t("发送"))
+            .accessibilityIdentifier("composer.send")
+        }
+    }
+
+    private func togglePalette() {
+        guard !readOnlyInput else {
+            app.toast(L10n.t("只读模式 · 仅可查看"), tone: .amber)
+            return
+        }
+        if paletteActive {
+            paletteDismissed = true
+            inputFocused = false
+        } else {
+            paletteDismissed = false
+            if !draft.hasPrefix("/") {
+                draft = "/"
+            }
+            inputFocused = true
+        }
+    }
+
+    private func pickPalette(_ pick: PalettePick) {
+        switch pick {
+        case .command(let c):
+            let hint = c.argHint ?? ""
+            if !hint.isEmpty {
+                draft = "/" + c.name + " "
+                paletteDismissed = false
+                inputFocused = true
+            } else {
+                draft = "/" + c.name
+                paletteDismissed = true
+                inputFocused = true
+            }
+        case .skill(let s):
+            draft = "/" + s.name + " "
+            paletteDismissed = false
+            inputFocused = true
+        }
+    }
+
+    private func sendFromComposer() {
+        guard !app.sending else { return }
+        guard !readOnlyInput else {
+            app.toast(L10n.t("只读模式 · 仅可查看"), tone: .amber)
+            return
+        }
+        let text = trimmedDraft
+        guard !text.isEmpty else { return }
+        draft = ""
+        paletteDismissed = false
+        followOnce = true
+        Task { await app.send(text: text) }
+    }
+}
+
+// MARK: - Timeline row
+
+struct TimelineRow: View {
+    let item: TimelineItem
+
+    var body: some View {
+        switch item {
+        case .user(_, let text):
+            UserBubble(text: text)
+        case .assistant(_, let text, let streaming):
+            AssistantBlock(text: text, streaming: streaming)
+        case .thinking(_, let text, let streaming):
+            ThinkingBlock(text: text, streaming: streaming)
+        case .tool(let t):
+            ToolCard(item: t)
+        case .approval(let a):
+            InlineApprovalCard(approval: a)
+        case .divider(_, let text, let tone):
+            TurnDivider(text: text, tone: tone)
+        case .files(_, let chips):
+            ResultsChipsCard(chips: chips)
+        }
+    }
+}
+
+struct UserBubble: View {
+    let text: String
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 44)
+            Text(text)
+                .font(Font.dshScaled(size: 15))
+                .foregroundStyle(Palette.text)
+                .lineSpacing(3)
+                .multilineTextAlignment(.leading)
+                .textSelection(.enabled)
+                .padding(.horizontal, 13)
+                .padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.accent.opacity(0.22)))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.accent.opacity(0.4), lineWidth: 0.8))
+        }
+        .accessibilityIdentifier("timeline.userBubble")
+    }
+}
+
+struct AssistantBlock: View {
+    let text: String
+    let streaming: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            ZStack {
+                Circle().fill(Palette.accent.opacity(0.18)).frame(width: 24, height: 24)
+                Image(systemName: "sparkles").font(Font.dshScaled(size: 10, weight: .semibold)).foregroundStyle(Palette.accentInk)
+            }
+            .padding(.top, 1)
+
+            VStack(alignment: .leading, spacing: 6) {
+                if text.isEmpty && streaming {
+                    HStack(spacing: 5) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            Circle().fill(Palette.muted).frame(width: 5, height: 5).opacity(0.6)
+                        }
+                        Text(L10n.t("正在生成…")).font(Font.dshScaled(size: 12.5)).foregroundStyle(Palette.muted)
+                    }
+                    .padding(.vertical, 4)
+                } else if !text.isEmpty {
+                    MarkdownText(text: text, baseSize: 15)
+                    if streaming {
+                        BlinkingCursor()
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct TurnDivider: View {
+    let text: String
+    let tone: Tone
+
+    private var icon: String {
+        switch tone {
+        case .amber: return "stop.fill"
+        case .red: return "exclamationmark.triangle.fill"
+        default: return "checkmark"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(Palette.line).frame(height: 1)
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(Font.dshScaled(size: 8.5, weight: .bold))
+                Text(text).font(Font.dshScaled(size: 11, weight: .medium)).lineLimit(1)
+            }
+            .foregroundStyle(tone == .neutral ? Palette.faint : tone.color)
+            .fixedSize()
+            Rectangle().fill(Palette.line).frame(height: 1)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: - Rename sheet for a session id (used from timeline menu)
+
+struct TimelineRenameSheet: View {
+    @EnvironmentObject var app: AppState
+    @Environment(\.dismiss) private var dismiss
+    let sid: String
+    @State private var title: String
+    @State private var saving = false
+
+    init(sid: String, initial: String) {
+        self.sid = sid
+        _title = State(initialValue: initial)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Palette.bg.ignoresSafeArea()
+                VStack(alignment: .leading, spacing: 14) {
+                    TextField("", text: $title, prompt: Text(L10n.t("会话标题")).foregroundStyle(Palette.faint))
+                        .font(Font.dshScaled(size: 15))
+                        .foregroundStyle(Palette.text)
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.surface2))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.line2, lineWidth: 0.8))
+                        .submitLabel(.done)
+                        .onSubmit { save() }
+                    Text(L10n.t("仅修改标题，不会影响会话内容")).font(Font.dshScaled(size: 12)).foregroundStyle(Palette.faint)
+                    PrimaryButton(title: L10n.t("保存"), icon: "checkmark", enabled: !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, loading: saving) {
+                        save()
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(18)
+            }
+            .navigationTitle(L10n.t("重命名会话"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("取消")) { dismiss() }.foregroundStyle(Palette.muted)
+                }
+            }
+            .toolbarBackground(Palette.bg, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+        }
+        .presentationDetents([.height(230)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Palette.bg)
+    }
+
+    private func save() {
+        guard !saving else { return }
+        saving = true
+        let t = title
+        let id = sid
+        Task {
+            let ok = await app.renameSession(id, title: t)
+            saving = false
+            if ok { dismiss() }
+        }
+    }
+}

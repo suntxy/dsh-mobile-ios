@@ -1,0 +1,283 @@
+import Foundation
+
+// MARK: - Timeline view models
+
+struct FileChip: Identifiable, Equatable {
+    var path: String
+    var title: String
+    var additions: Int?
+    var deletions: Int?
+    var isImage: Bool
+
+    var id: String { path }
+
+    var badge: String? {
+        guard let additions else { return nil }
+        let del = deletions ?? 0
+        if additions == 0 && del == 0 { return nil }
+        if del > 0 { return "+\(additions) −\(del)" }
+        return "+\(additions)"
+    }
+}
+
+struct ToolItem: Identifiable, Equatable {
+    enum Status: Equatable { case waitingApproval, running, done, failed, denied, cancelled }
+
+    var id: String
+    var seq: Int
+    var callId: String?
+    var name: String
+    var command: String?
+    var resultText: String?
+    var resultId: String?
+    var isError: Bool = false
+    var exitCode: Int?
+    var durationMs: Int?
+    var files: [String] = []
+    var truncated: Bool = false
+    var approval: Approval?
+    var resolved: ResolvedApproval?
+    var autoAllowed: Bool = false
+
+    var status: Status {
+        if approval != nil { return .waitingApproval }
+        if let r = resolved {
+            if r.decision == "deny" { return .denied }
+            if r.decision == "cancelled" || r.decision == "delegated" {
+                if resultText == nil && resultId == nil { return .cancelled }
+            }
+        }
+        if resultText == nil && resultId == nil { return .running }
+        if isError || (exitCode ?? 0) != 0 { return .failed }
+        return .done
+    }
+
+    /// True when the tool ran without any prompt because the session is in auto mode.
+    var showAutoBadge: Bool {
+        guard autoAllowed, approval == nil else { return false }
+        if let r = resolved { return r.decision == "allow_session" }
+        return true
+    }
+
+    var hasResult: Bool { resultId != nil || resultText != nil }
+}
+
+enum TimelineItem: Identifiable, Equatable {
+    case user(id: String, text: String)
+    case assistant(id: String, text: String, streaming: Bool)
+    case thinking(id: String, text: String, streaming: Bool)
+    case tool(ToolItem)
+    case approval(Approval)
+    case divider(id: String, text: String, tone: Tone)
+    case files(id: String, chips: [FileChip])
+
+    var id: String {
+        switch self {
+        case .user(let id, _): return "u-\(id)"
+        case .assistant(let id, _, _): return "a-\(id)"
+        case .thinking(let id, _, _): return "t-\(id)"
+        case .tool(let item): return "tool-\(item.id)"
+        case .approval(let a): return "approval-\(a.aid)"
+        case .divider(let id, _, _): return "d-\(id)"
+        case .files(let id, _): return "f-\(id)"
+        }
+    }
+}
+
+enum SessionPhase: Equatable {
+    case idle
+    case running
+    case waitingApproval
+    case done
+}
+
+// MARK: - Builder
+
+enum TimelineBuilder {
+    static func build(events: [SessionEvent],
+                      pending: [Approval],
+                      resolved: [String: ResolvedApproval],
+                      policy: String,
+                      streamingText: String,
+                      streamingReasoning: String,
+                      streamActive: Bool,
+                      diffMap: [String: DiffFileItem]) -> [TimelineItem] {
+        var items: [TimelineItem] = []
+        var toolIndexByCallId: [String: Int] = [:]
+        var usedAids = Set<String>()
+
+        // Pending approvals indexed by callId; orphan ones are appended at the end.
+        var pendingByCallId: [String: Approval] = [:]
+        var pendingOrphans: [Approval] = []
+        for a in pending {
+            if let cid = a.callId, !cid.isEmpty { pendingByCallId[cid] = a }
+            else { pendingOrphans.append(a) }
+        }
+        // Resolved decisions indexed by callId (latest wins).
+        var resolvedByCallId: [String: ResolvedApproval] = [:]
+        for (_, r) in resolved {
+            if let cid = r.callId, !cid.isEmpty, let old = resolvedByCallId[cid] {
+                if r.at >= old.at { resolvedByCallId[cid] = r }
+            } else if let cid = r.callId, !cid.isEmpty {
+                resolvedByCallId[cid] = r
+            }
+        }
+
+        var fileOrder: [String] = []
+        var filesByPath: [String: FileChip] = [:]
+
+        for ev in events {
+            let d = ev.data
+            switch ev.type {
+            case "user/message":
+                let text = (textOf(d?["content"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { items.append(.user(id: "\(ev.seq)", text: text)) }
+
+            case "assistant/message":
+                let blocks = d?["message"]?["content"]?.array ?? []
+                let reasoning = blocks.filter { $0["type"]?.string == "reasoning" }
+                    .compactMap { $0["text"]?.string }.joined(separator: "\n\n")
+                let text = blocks.filter { $0["type"]?.string == "text" }
+                    .compactMap { $0["text"]?.string }.joined(separator: "\n\n")
+                if !reasoning.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    items.append(.thinking(id: "\(ev.seq)-r", text: reasoning, streaming: false))
+                }
+                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    items.append(.assistant(id: "\(ev.seq)", text: text, streaming: false))
+                }
+
+            case "tool/call":
+                let callId = d?["callId"]?.string ?? d?["id"]?.string
+                let name = d?["name"]?.string ?? "tool"
+                let command = d?["command"]?.string ?? commandFromArguments(d?["arguments"]?.string)
+                let key = callId ?? "seq\(ev.seq)"
+                var item = ToolItem(id: key, seq: ev.seq, callId: callId, name: name, command: command)
+                if let cid = callId {
+                    if let a = pendingByCallId[cid] {
+                        item.approval = a
+                        usedAids.insert(a.aid)
+                    } else if let r = resolvedByCallId[cid] {
+                        item.resolved = r
+                    }
+                    if policy == "auto" {
+                        item.autoAllowed = true
+                    }
+                    toolIndexByCallId[cid] = items.count
+                } else if policy == "auto" {
+                    item.autoAllowed = true
+                }
+                items.append(.tool(item))
+
+            case "tool/result":
+                let msg = d?["message"]
+                let callId = msg?["toolCallId"]?.string
+                let isError = (msg?["isError"]?.bool ?? false) || (d?["error"] != nil && !(d?["error"]?.isNull ?? true))
+                let text = textOf(msg?["content"]) ?? (d?["error"]?["reason"]?.string ?? "")
+                let meta = d?["meta"]
+                let exitCode = meta?["exitCode"]?.int
+                let durationMs = meta?["durationMs"]?.int
+                let files = meta?["files"]?.array?.compactMap { $0.string } ?? []
+                let rid = d?["resultId"]?.string ?? "r_\(ev.seq)"
+                let truncated = d?["wsTruncated"]?.bool ?? false
+                if let cid = callId, let idx = toolIndexByCallId[cid], case .tool(var t) = items[idx] {
+                    t.resultText = text
+                    t.resultId = rid
+                    t.isError = isError
+                    t.exitCode = exitCode
+                    t.durationMs = durationMs
+                    t.files = files
+                    t.truncated = truncated
+                    items[idx] = .tool(t)
+                } else {
+                    // Orphan tool result (no matching call event in this window).
+                    var t = ToolItem(id: "orphan-\(ev.seq)", seq: ev.seq, callId: callId, name: d?["tool"]?.string ?? "tool", command: nil)
+                    t.resultText = text
+                    t.resultId = rid
+                    t.isError = isError
+                    t.exitCode = exitCode
+                    t.durationMs = durationMs
+                    t.files = files
+                    t.truncated = truncated
+                    items.append(.tool(t))
+                }
+                for f in files where filesByPath[f] == nil {
+                    let diff = diffMap[f]
+                    filesByPath[f] = FileChip(path: f, title: PathUtil.baseName(f), additions: diff?.additions, deletions: diff?.deletions, isImage: PathUtil.isImage(f))
+                    fileOrder.append(f)
+                }
+
+            case "turn/end":
+                let kind = d?["reason"]?["kind"]?.string ?? "completed"
+                let turn = d?["turn"]?.int
+                let label: String
+                let tone: Tone
+                switch kind {
+                case "completed": label = turn.map { L10n.f("第 %@ 轮完成", "\($0)") } ?? L10n.t("本轮完成"); tone = .neutral
+                case "cancelled": label = L10n.t("已停止"); tone = .amber
+                case "error": label = L10n.t("出错结束") + ((d?["reason"]?["message"]?.string).map { "：\($0)" } ?? ""); tone = .red
+                default: label = L10n.t("本轮结束"); tone = .neutral
+                }
+                items.append(.divider(id: "\(ev.seq)", text: label, tone: tone))
+
+            default:
+                break
+            }
+        }
+
+        // Live streaming tail.
+        let trimmedReasoning = streamingReasoning.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedText = streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedReasoning.isEmpty {
+            items.append(.thinking(id: "live-r", text: streamingReasoning, streaming: streamActive || trimmedText.isEmpty))
+        }
+        if !trimmedText.isEmpty || streamActive {
+            items.append(.assistant(id: "live", text: streamingText, streaming: true))
+        }
+
+        // Approvals that do not map to a rendered tool card (e.g. history window trimmed).
+        for a in pendingOrphans {
+            items.append(.approval(a))
+        }
+        for (_, a) in pendingByCallId where !usedAids.contains(a.aid) {
+            // Also render approval whose tool/call event is outside the loaded window.
+            if !pendingOrphans.contains(where: { $0.aid == a.aid }) {
+                items.append(.approval(a))
+            }
+        }
+
+        // Result file chips card.
+        if !fileOrder.isEmpty {
+            let chips = fileOrder.compactMap { filesByPath[$0] }
+            items.append(.files(id: "files-\(fileOrder.count)-\(fileOrder.last ?? "")", chips: chips))
+        }
+        return items
+    }
+
+    // MARK: - text helpers
+
+    static func textOf(_ value: JSONValue?) -> String? {
+        guard let value else { return nil }
+        if let s = value.string { return s }
+        if let arr = value.array {
+            let parts: [String] = arr.compactMap { block in
+                if let s = block.string { return s }
+                if let text = block["text"]?.string { return text }
+                return nil
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: "\n")
+        }
+        return nil
+    }
+
+    static func commandFromArguments(_ raw: String?) -> String? {
+        guard let raw, let v = JSONValue.from(raw), let obj = v.object else { return nil }
+        for key in ["command", "cmd", "script", "file_path", "path", "pattern", "query", "url"] {
+            if let s = obj[key]?.string, !s.isEmpty { return String(s.prefix(300)) }
+            if let arr = obj[key]?.array {
+                let joined = arr.compactMap { $0.string }.joined(separator: " ")
+                if !joined.isEmpty { return String(joined.prefix(300)) }
+            }
+        }
+        return nil
+    }
+}

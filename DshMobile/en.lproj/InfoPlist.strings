@@ -1,0 +1,5 @@
+/* English InfoPlist localization */
+"CFBundleDisplayName" = "dsh mobile";
+"CFBundleName" = "dsh mobile";
+"NSCameraUsageDescription" = "Used to scan the pairing QR code shown on the desktop \"Mobile connection\" page.";
+"NSLocalNetworkUsageDescription" = "Used to discover and connect to your dsh host on the same Wi‑Fi network (Bonjour), or connect remotely through Tailscale.";

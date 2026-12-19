@@ -1,0 +1,159 @@
+<p align="center">
+  <img src="docs/screenshots/05-app-icon.png" width="128" alt="dsh mobile app icon">
+</p>
+
+<h1 align="center">dsh mobile</h1>
+
+<p align="center">
+  非官方 DeepSeek Harness（dsh）iOS 客户端 —— 在 iPhone / iPad 上远程查看并操控 Mac 上的 dsh 会话与工作区。
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
+  <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
+  <img src="https://img.shields.io/badge/version-0.4.3%20(3)-lightgrey" alt="0.4.3 (3)">
+</p>
+
+---
+
+## 简介
+
+**dsh mobile** 是一个用 SwiftUI 编写的原生 iOS 客户端，用来连接运行在 Mac 上的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）桌面端。
+
+它不直接连接 dsh，而是通过一个配套的 dsh 网关插件（`dsh-mobile-gateway`，单独维护，不在本仓库）把会话、工具调用审批、工作区文件与结果以 HTTP / WebSocket 暴露给手机：
+
+- **同 Wi‑Fi 局域网**：Bonjour / mDNS 自动发现 `_dsh-mobile._tcp.local`，明文直连，无需手动填 IP；
+- **异地远程**：自动复用 Tailscale 已开放端口（`tailscale serve`），不新增端口；
+- **网络自动切换**：出门/回家时在局域网与 Tailscale 之间自动切换并保持连接，主页胶囊与设置页实时展示两条链路状态与操作提示；
+- **配对**：扫描桌面端「手机连接」二维码（`dshmobile://` URL Scheme）即可完成配对，令牌保存在系统钥匙串。
+
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前版本 `0.4.3 (3)`，处于测试阶段。
+
+## 功能
+
+### 会话与交互
+- 会话列表、发起新会话、继续历史会话、归档/搜索会话标题与内容
+- 实时时间线（WebSocket 流式）：思考过程、Markdown 正文、工具调用卡片、运行状态与耗时
+- 工具调用审批：内联「确认 / 本次会话允许 / 拒绝」卡片；支持与桌面端一致的免确认策略（Auto-approve）
+- 模式与模型切换（Ask / Auto / Locked 等）、命令面板、Worktree / 工作区切换
+- 后台与前台任务（Jobs）列表、中断/继续、结果查看
+
+### 工作区与文件
+- 工作区文件树、只读查看代码 / 文本 / 图片 / PDF / HTML / 音视频
+- **代码语法高亮**：C 系、Swift、Python、JS/TS、Go、Rust、Java、Kotlin、Ruby、ObjC、CSS、HTML/XML、JSON、YAML、TOML、SQL、Shell、Lua、Markdown 等，纯 Swift 实现、无第三方依赖
+- **媒体播放**：App 内 AVKit 视频/音频播放器，支持 Range 流式与拖动，不受预览大小限制
+- **大文件与大图**：下载进度、大小上限提示（超出预览上限时给出分享/保存建议）；HTML/PDF/图片快速预览
+- **分享与复制**：文本分段读取完整文件后复制；文件落盘后通过系统分享面板发送到其他 App
+
+### 设置与体验
+- 字体大小三档（小 / 中 / 大，默认跟随系统），全局即时生效
+- 语言设置：跟随系统 / 简体中文 / English
+- 自动深色主题（`Theme.swift` 统一色彩系统），连接状态胶囊实时显示在线延迟
+- 完整无障碍标识与覆盖主要流程的 XCUITest 验收测试
+
+## 截图
+
+> 以下截图来自内置 mock 网关环境（界面中的 `MOCK` 标签即表示演示模式）。
+
+| 主页 · 会话列表 | 时间线与工具审批 |
+| :---: | :---: |
+| <img src="docs/screenshots/01-home.png" width="280"> | <img src="docs/screenshots/02-timeline.png" width="280"> |
+| **代码语法高亮预览** | **设置 · 字体大小 / 语言 / 连接状态** |
+| <img src="docs/screenshots/03-code-preview.png" width="280"> | <img src="docs/screenshots/04-settings.png" width="280"> |
+
+## 环境要求
+
+- iOS 17.0 及以上（iPhone / iPad）
+- Xcode 16 及以上（本项目在 Xcode 27.1 上开发与验证）
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.46+（仅在修改 `project.yml` 后需要重新生成工程）
+- Mac 端：DeepSeek Harness 桌面端 + `dsh-mobile-gateway` 网关插件（本仓库不包含）
+
+## 快速开始
+
+```bash
+git clone https://github.com/suntxy/dsh-mobile-ios.git
+cd dsh-mobile-ios
+
+# 直接用 Xcode 打开（已提交生成的工程文件）
+open DshMobile.xcodeproj
+
+# 可选：修改 project.yml 后重新生成工程
+brew install xcodegen
+xcodegen generate
+```
+
+1. 在 Xcode 中选择 target **DshMobile** → Signing & Capabilities：
+   - 将 **Team** 改为你自己的 Apple Developer 团队（免费个人团队也可用于模拟器 / 真机调试，但无法上传 TestFlight）；
+   - 如 Bundle ID `com.adriansunny.dshmobile` 与你的账号冲突，改为你自己的反向域名标识（同步修改 `project.yml` 中的 `PRODUCT_BUNDLE_IDENTIFIER` 后重新生成）。
+2. 选择模拟器或真机运行。
+3. 在 Mac 桌面端 dsh 的「手机连接」页生成二维码，用 App 扫码配对即可开始使用。
+
+### 命令行构建与归档
+
+```bash
+# 模拟器构建
+xcodebuild build -project DshMobile.xcodeproj -scheme DshMobile \
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
+  -derivedDataPath build/DerivedData
+
+# Release 归档（上传 App Store Connect / TestFlight 需付费开发者团队与分发证书）
+xcodebuild archive -project DshMobile.xcodeproj -scheme DshMobile \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath build/DshMobile.xcarchive -allowProvisioningUpdates
+```
+
+> 若本机沙箱导致 Swift 宏插件（`swift-plugin-server`）报 `malformed response`，可在命令后追加 `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'`。
+
+## 目录结构
+
+```
+.
+├── DshMobile.xcodeproj/       # Xcode 工程（由 XcodeGen 生成并提交）
+├── DshMobile/
+│   ├── App/                   # 入口、主题、全局组件、Markdown 渲染、设置、英文文案表
+│   ├── Models/                # 会话、时间线、文件、主机等数据模型与 JSONValue
+│   ├── Networking/            # APIClient、StreamClient(WebSocket)、LanDiscovery(Bonjour)
+│   │                          # FileDownload（流式/落盘下载、进度与上限）、KeychainStore
+│   ├── State/                 # AppState（全局状态与连接编排）、TimelineBuilder
+│   ├── Views/                 # Home / Timeline / ResultViewer / FileViewer / MediaPlayer /
+│   │                          # SyntaxHighlight / Settings / Pairing / QRScanner / Jobs / ...
+│   ├── Assets.xcassets/       # AppIcon（浅色 / 深色 / 着色）、AccentColor、LaunchBackground
+│   ├── en.lproj/, zh-Hans.lproj/  # InfoPlist 本地化
+│   ├── PrivacyInfo.xcprivacy  # 隐私清单（不追踪、不收集数据、UserDefaults CA92.1）
+│   └── Info.plist
+├── DshMobileUITests/          # XCUITest 验收测试
+├── tools/make_app_icon.py     # App 图标生成脚本（PIL + numpy，可复现）
+├── docs/screenshots/          # README 截图
+└── project.yml                # XcodeGen 工程定义
+```
+
+## 连接与安全说明
+
+- **配对与令牌**：配对后桌面端网关下发设备令牌，App 将其保存在 iOS 钥匙串（`KeychainStore`），后续 REST 请求使用 `Authorization: Bearer`，`GET /files/raw` 与 WebSocket 握手沿用现有鉴权约定；可在桌面端随时吊销设备。
+- **局域网明文**：为降低家庭局域网使用门槛，局域网直连使用明文 HTTP / WS（`NSAllowsArbitraryLoads`），请仅在可信网络中使用；远程访问建议走 Tailscale（WireGuard 加密）。
+- **最小化数据**：App 不接入任何统计、广告或第三方 SDK，不向开发者收集任何数据；所有会话与文件数据只在你的 iPhone 与你的 dsh 主机之间传输。详见 `DshMobile/PrivacyInfo.xcprivacy`。
+- **权限用途**：相机仅用于扫描配对二维码；本地网络仅用于 Bonjour 发现与连接你的 dsh 主机。
+
+## 测试
+
+`DshMobileUITests` 是一套端到端 XCUITest 验收测试（配对、会话、审批、文件预览、语法高亮、媒体播放、下载上限、设置持久化等），运行时依赖 mock 网关环境与启动参数（`-uitest-*`），mock 网关不在本仓库内，因此克隆后需接入你自己的网关或 mock 才能跑通全部用例。
+
+```bash
+xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
+```
+
+## 路线图
+
+- [x] 局域网 Bonjour 自动发现 + Tailscale 远程 + 自动切换
+- [x] 文件树与代码 / 图片 / PDF / HTML / 音视频预览
+- [x] 语法高亮、流式媒体播放、大文件进度与上限
+- [x] 字体三档与中英文切换
+- [x] App 图标（含深色 / 着色）、隐私清单、TestFlight 准备
+- [ ] 上架 TestFlight 公测
+- [ ] 配套网关插件开源
+
+## 许可
+
+本项目基于 [MIT License](LICENSE) 开源。

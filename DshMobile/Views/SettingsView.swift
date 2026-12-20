@@ -1042,7 +1042,7 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        Text("dsh mobile 0.4.5 · API v\(app.me?.apiVersion ?? 1)")
+        Text("dsh mobile 0.4.6 · API v\(app.me?.apiVersion ?? 1)")
             .font(Typo.mono(10.5))
             .foregroundStyle(Palette.faint)
             .frame(maxWidth: .infinity)

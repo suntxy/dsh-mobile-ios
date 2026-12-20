@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.5%20(5)-lightgrey" alt="0.4.4 (4)">
+  <img src="https://img.shields.io/badge/version-0.4.6%20(6)-lightgrey" alt="0.4.6 (6)">
 </p>
 
 ---
@@ -32,7 +32,7 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
 - **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.5 (5)`, in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.6 (6)`, in beta.
 
 ## Features
 
@@ -40,6 +40,7 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - Opens straight into the most recent session; bottom banner switches between Sessions / Schedules / Settings
 - Top-left groups button: browse dsh workspace groups and their sessions, tap a session to open it
 - Live timeline over WebSocket: focused on your input and the model's final answer; thinking, intermediate text and tool calls fold into tappable "Key steps"
+- Only valuable content is shown: harness-injected `user/message` context (`<system-reminder>` time/runtime context, skill catalog, model-switch notices, background job / subagent notices…) never appears in the session window, user-bubble count or exports
 - Tool-call approvals: inline "Approve / Allow for this session / Deny" cards, plus auto-approve modes matching the desktop app (Ask / Auto / Locked)
 - Model picker in the composer reads the live dsh model catalog; the choice applies to the next turn and sticks with the session
 - Approval mode switching, command palette, worktree / workspace switching

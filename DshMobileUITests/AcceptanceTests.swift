@@ -281,6 +281,13 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(text(containing: "报告已写入").waitForExistence(timeout: 20), "② 流式输出应完成并出现最终文案")
         attach("05-auto-or-approved-done")
 
+        // Host-injected context (e.g. `<system-reminder>` time context that the mock records on
+        // every turn) is model-facing only: exactly one user bubble (the instruction above) and
+        // none of the reminder payload ever shows up in the session window.
+        XCTAssertFalse(text(containing: "system-reminder").exists, "系统注入的 system-reminder 不应显示")
+        XCTAssertFalse(text(containing: "Time sampled while preparing").exists, "宿主注入的时间上下文不应显示")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "timeline.userBubble").count, 1, "会话窗口只应显示 1 条用户输入气泡")
+
         // Thinking / intermediate text / tool calls are folded into a compact key-steps card;
         // tapping a step reveals its detail (decision trace, exit code, output).
         XCTAssertTrue(button("timeline.steps").waitForExistence(timeout: 8), "过程应折叠为关键步骤")
@@ -984,6 +991,10 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(reasoner.waitForExistence(timeout: 8), "再次展开模型清单")
         reasoner.tap()
         XCTAssertTrue(waitValue(button("composer.modelMenu"), "DeepSeek Reasoner", 12), "模型标签更新为 DeepSeek Reasoner，实际：\((button("composer.modelMenu").value as? String) ?? "nil")")
+
+        // The host records `model-selection` notices as user/message context; they must stay hidden.
+        XCTAssertFalse(text(containing: "model changed").exists, "模型切换提示属于系统上下文，不应显示")
+        XCTAssertFalse(text(containing: "system-reminder").exists, "系统注入的 system-reminder 不应显示")
 
         // Re-enter the session: the chosen model persists on the host side.
         ensureHome()

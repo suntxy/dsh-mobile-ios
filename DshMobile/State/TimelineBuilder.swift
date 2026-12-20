@@ -179,8 +179,9 @@ enum TimelineBuilder {
             let d = ev.data
             switch ev.type {
             case "user/message":
-                let text = (textOf(d?["content"]) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty { items.append(.user(id: "\(ev.seq)", text: text)) }
+                if let text = visibleUserMessageText(d) {
+                    items.append(.user(id: "\(ev.seq)", text: text))
+                }
 
             case "assistant/message":
                 let blocks = d?["message"]?["content"]?.array ?? []
@@ -365,6 +366,44 @@ enum TimelineBuilder {
         }
         flush()
         return out
+    }
+
+    // MARK: - user message visibility
+
+    /// `source.kind` values produced by a person talking to the agent. Everything else stored as
+    /// `user/message` is harness-injected context (time/runtime context, skill catalog, PTC resets,
+    /// model switches, background job/subagent notices, goal rounds…) and stays out of the window.
+    private static let userMessageSourceKinds: Set<String> = ["user", "user-rpc", "user-question-reply"]
+
+    private static let systemReminderRegex = try? NSRegularExpression(
+        pattern: "<system-reminder\\b[^>]*>[\\s\\S]*?</system-reminder>",
+        options: [.caseInsensitive]
+    )
+
+    static func stripSystemReminders(_ text: String) -> String {
+        guard text.contains("system-reminder"), let regex = systemReminderRegex else { return text }
+        let range = NSRange(text.startIndex..., in: text)
+        let stripped = regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: "")
+        return stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Text to render as a user bubble for a `user/message` event, or nil for host-injected
+    /// context / empty messages. Messages without a source kind are treated as user input.
+    static func visibleUserMessageText(_ data: JSONValue?) -> String? {
+        if let kind = data?["source"]?["kind"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !kind.isEmpty, !userMessageSourceKinds.contains(kind) {
+            return nil
+        }
+        guard let raw = textOf(data?["content"]) else { return nil }
+        let text = stripSystemReminders(raw).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    /// Whether an event can appear in the session timeline at all (used when ingesting pages so
+    /// injected context never leaks into `events`, status or bubble counts).
+    static func isRenderableEvent(_ ev: SessionEvent) -> Bool {
+        if ev.type == "user/message" { return visibleUserMessageText(ev.data) != nil }
+        return true
     }
 
     // MARK: - text helpers

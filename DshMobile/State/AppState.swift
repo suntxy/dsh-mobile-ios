@@ -579,7 +579,7 @@ final class AppState: ObservableObject {
             let activeKind = ChannelKind.of(host: activeHost)
             let body: JSONValue = .object([
                 "current": .string(activeKind.rawValue),
-                "appVersion": .string("0.4.5"),
+                "appVersion": .string("0.4.6"),
                 "platform": .string("iOS"),
                 "probes": .array(probeList),
             ])
@@ -1377,6 +1377,7 @@ final class AppState: ObservableObject {
     }
 
     private func appendEvent(_ ev: SessionEvent) {
+        guard TimelineBuilder.isRenderableEvent(ev) else { return }
         if events.contains(where: { $0.seq == ev.seq }) { return }
         events.append(ev)
         events.sort { $0.seq < $1.seq }
@@ -1585,11 +1586,12 @@ final class AppState: ObservableObject {
     }
 
     private func applyEventsPage(_ page: EventsPage, replace: Bool) {
+        let visible = page.events.filter(TimelineBuilder.isRenderableEvent)
         if replace {
-            events = page.events.sorted { $0.seq < $1.seq }
+            events = visible.sorted { $0.seq < $1.seq }
         } else {
             let existing = Set(events.map { $0.seq })
-            let incoming = page.events.filter { !existing.contains($0.seq) }
+            let incoming = visible.filter { !existing.contains($0.seq) }
             if !incoming.isEmpty {
                 events.append(contentsOf: incoming)
                 events.sort { $0.seq < $1.seq }
@@ -1607,7 +1609,7 @@ final class AppState: ObservableObject {
             let page = try await api.events(sid, beforeSeq: before, limit: 200)
             guard sid == sessionId else { return }
             let existing = Set(events.map { $0.seq })
-            let merged = events + page.events.filter { !existing.contains($0.seq) }
+            let merged = events + page.events.filter { TimelineBuilder.isRenderableEvent($0) && !existing.contains($0.seq) }
             events = merged.sorted { $0.seq < $1.seq }
             hasMoreEvents = page.hasMore ?? false
             nextBeforeSeq = page.nextBeforeSeq

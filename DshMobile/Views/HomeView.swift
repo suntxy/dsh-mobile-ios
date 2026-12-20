@@ -169,7 +169,7 @@ struct HomeView: View {
             HStack(spacing: 8) {
                 Menu { workspaceMenu } label: { contextChip(icon: "folder", text: workspaceTitle) }
                     .disabled(app.workspaces.isEmpty)
-                Menu { modelMenu } label: { contextChip(icon: "cpu", text: selectedModel?.model ?? L10n.t("默认模型")) }
+                Menu { modelMenu } label: { contextChip(icon: "cpu", text: selectedModel.map { app.modelDisplayName(provider: $0.provider, model: $0.model) } ?? L10n.t("默认模型")) }
                 Spacer(minLength: 4)
                 Button {
                     submit()
@@ -234,7 +234,7 @@ struct HomeView: View {
             Button {
                 app.store.lastModelKey = "\(d.provider)/\(d.model)"
             } label: {
-                Label(L10n.f("默认 · %@", "\(d.model)"), systemImage: "sparkles")
+                Label(L10n.f("默认 · %@", app.modelDisplayName(provider: d.provider, model: d.model)), systemImage: "sparkles")
             }
         }
         ForEach(app.models?.groups ?? []) { g in
@@ -244,9 +244,9 @@ struct HomeView: View {
                         app.store.lastModelKey = "\(g.id)/\(m.id)"
                     } label: {
                         if selectedModel?.provider == g.id && selectedModel?.model == m.id {
-                            Label(m.name ?? m.id, systemImage: "checkmark.circle.fill")
+                            Label(m.displayName, systemImage: "checkmark.circle.fill")
                         } else {
-                            Label(m.name ?? m.id, systemImage: "cpu")
+                            Label(m.displayName, systemImage: "cpu")
                         }
                     }
                 }

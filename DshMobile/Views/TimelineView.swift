@@ -211,23 +211,6 @@ struct TimelineView: View {
             .accessibilityLabel(L10n.t("分组与会话"))
             .accessibilityIdentifier("groups.open")
 
-            Button {
-                inputFocused = false
-                app.closeSession()
-            } label: {
-                HStack(spacing: 2) {
-                    Image(systemName: "chevron.left").font(Font.dshScaled(size: 15, weight: .semibold))
-                    Text(L10n.t("会话")).font(Font.dshScaled(size: 15))
-                }
-                .foregroundStyle(Palette.accentInk)
-                .padding(.vertical, 6)
-                .padding(.trailing, 4)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(L10n.t("返回会话列表"))
-            .accessibilityIdentifier("timeline.back")
-
             VStack(alignment: .leading, spacing: 2) {
                 Text(titleText)
                     .font(Font.dshScaled(size: 15.5, weight: .semibold))
@@ -255,6 +238,8 @@ struct TimelineView: View {
 
     private var sessionMenu: some View {
         Menu {
+            Button { inputFocused = false; app.closeSession() } label: { Label(L10n.t("新建会话"), systemImage: "square.and.pencil") }
+            Divider()
             Button { app.openRoute(.changes) } label: { Label(L10n.t("结果文件与变更"), systemImage: "doc.on.doc") }
             Button { app.openRoute(.jobs) } label: { Label(L10n.t("任务与终端"), systemImage: "terminal") }
             Button { Task { await app.loadSession(mode: .replace) } } label: { Label(L10n.t("刷新时间线"), systemImage: "arrow.clockwise") }
@@ -419,14 +404,8 @@ struct TimelineView: View {
         .animation(.easeOut(duration: 0.15), value: paletteActive)
     }
 
-    private var currentModelSelection: SessionModel? {
-        if let m = app.session?.model, !m.model.isEmpty { return m }
-        if let d = app.models?.default { return d }
-        return nil
-    }
-
     private func isCurrentModel(provider: String, model: String) -> Bool {
-        guard let cur = currentModelSelection else { return false }
+        guard let cur = app.currentModel else { return false }
         return cur.provider == provider && cur.model == model
     }
 
@@ -440,7 +419,7 @@ struct TimelineView: View {
             Button {
                 pickModel(provider: d.provider, model: d.model)
             } label: {
-                Label(L10n.f("默认 · %@", "\(d.model)"), systemImage: isCurrentModel(provider: d.provider, model: d.model) ? "checkmark.circle.fill" : "sparkles")
+                Label(L10n.f("默认 · %@", app.modelDisplayName(provider: d.provider, model: d.model)), systemImage: isCurrentModel(provider: d.provider, model: d.model) ? "checkmark.circle.fill" : "sparkles")
             }
         }
         ForEach(app.models?.groups ?? []) { g in
@@ -449,7 +428,7 @@ struct TimelineView: View {
                     Button {
                         pickModel(provider: g.id, model: m.id)
                     } label: {
-                        Label(m.name ?? m.id, systemImage: isCurrentModel(provider: g.id, model: m.id) ? "checkmark.circle.fill" : "cpu")
+                        Label(m.displayName, systemImage: isCurrentModel(provider: g.id, model: m.id) ? "checkmark.circle.fill" : "cpu")
                     }
                 }
             }

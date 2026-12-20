@@ -712,6 +712,9 @@ extension L10n {
         "周四": "Thu",
         "周五": "Fri",
         "周六": "Sat",
+        "权限与审批": "Permissions & Approval",
+        "未连接": "Not connected",
+        "Cron": "Cron",
         "周日": "Sun",
     ]
 }

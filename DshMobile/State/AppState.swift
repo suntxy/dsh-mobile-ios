@@ -125,6 +125,8 @@ final class AppState: ObservableObject {
     @Published var mainTab: MainTab = .chat
     /// Left-side groups & sessions drawer.
     @Published var showGroups = false
+    /// Currently open secondary page inside Settings (persists across `settings.revision` rebuilds).
+    @Published var settingsSubpage: String?
 
     // schedules (dsh-schedule service)
     @Published var schedules: [ScheduleEntry] = []
@@ -212,9 +214,25 @@ final class AppState: ObservableObject {
         return .neutral
     }
 
+    /// Resolves a provider/model id pair to the catalog's readable name, falling back to the id.
+    func modelDisplayName(provider: String, model: String) -> String {
+        if let g = models?.groups?.first(where: { $0.id == provider }),
+           let m = g.models?.first(where: { $0.id == model }) {
+            return m.displayName
+        }
+        return model
+    }
+
+    /// Effective model for the current session: the model recorded on the session first
+    /// (`next`/`lastUsed` from the host), then the host catalog default.
+    var currentModel: SessionModel? {
+        if let m = session?.model, !m.model.isEmpty { return m }
+        if let d = models?.default, !d.model.isEmpty { return d }
+        return nil
+    }
+
     var currentModelLabel: String {
-        if let m = session?.model?.model, !m.isEmpty { return m }
-        if let m = models?.default?.model, !m.isEmpty { return m }
+        if let m = currentModel, !m.model.isEmpty { return modelDisplayName(provider: m.provider, model: m.model) }
         return L10n.t("默认模型")
     }
 
@@ -561,7 +579,7 @@ final class AppState: ObservableObject {
             let activeKind = ChannelKind.of(host: activeHost)
             let body: JSONValue = .object([
                 "current": .string(activeKind.rawValue),
-                "appVersion": .string("0.4.4"),
+                "appVersion": .string("0.4.5"),
                 "platform": .string("iOS"),
                 "probes": .array(probeList),
             ])
@@ -1790,7 +1808,7 @@ final class AppState: ObservableObject {
                 session = cur
             }
             store.lastModelKey = "\(provider)/\(model)"
-            toast(L10n.f("已切换模型 · %@", "\(selected.model)"), tone: .green)
+            toast(L10n.f("已切换模型 · %@", modelDisplayName(provider: selected.provider, model: selected.model)), tone: .green)
             return true
         } catch let e as APIError {
             if e.isUnauthorized {

@@ -139,9 +139,12 @@ final class AcceptanceTests: XCTestCase {
         waitFor(hostField, 15, "主机地址输入框")
         hostField.tap()
         hostField.typeText(host)
+        dismissKeyboardIfNeeded()
 
         let codeField = field("pair.code")
+        _ = scrollToHittable(codeField, maxSwipes: 5)
         codeField.tap()
+        waitFor(codeField, 4, "配对码获得焦点")
         codeField.typeText(code)
         dismissKeyboardIfNeeded()
 
@@ -151,7 +154,7 @@ final class AcceptanceTests: XCTestCase {
         submit.tap()
 
         // Pairing lands either on Home (no history) or directly on the most recent session.
-        let arrived = waitForAny([app.buttons["timeline.back"], field("home.input")], 25)
+        let arrived = waitForAny([field("composer.input"), field("home.input")], 25)
         XCTAssertTrue(arrived, "配对后进入主界面")
         return Date().timeIntervalSince(start)
     }
@@ -166,11 +169,18 @@ final class AcceptanceTests: XCTestCase {
         return els.contains { $0.exists }
     }
 
-    /// The app opens the most recent session on launch; go back to Home when a test needs it.
+    /// The app opens the most recent session on launch; return to Home via the groups drawer.
     func ensureHome() {
-        if !field("home.input").exists, app.buttons["timeline.back"].waitForExistence(timeout: 2) {
-            app.buttons["timeline.back"].tap()
-            _ = field("home.input").waitForExistence(timeout: 8)
+        if !field("home.input").exists, field("composer.input").waitForExistence(timeout: 2) {
+            let groups = button("groups.open")
+            if groups.waitForExistence(timeout: 3) {
+                groups.tap()
+                let newBtn = button("groups.newSession")
+                if newBtn.waitForExistence(timeout: 4) {
+                    newBtn.tap()
+                }
+                _ = field("home.input").waitForExistence(timeout: 8)
+            }
         }
         waitFor(field("home.input"), 10, "主页输入框")
     }
@@ -218,7 +228,7 @@ final class AcceptanceTests: XCTestCase {
         waitFor(row, 12, "主页会话行 \(title)")
         if !row.isHittable { _ = scrollToHittable(row) }
         row.tap()
-        waitFor(button("timeline.back"), 12, "时间线")
+        waitFor(field("composer.input"), 12, "时间线")
         waitFor(field("composer.input"), 8, "时间线输入框")
     }
 
@@ -244,8 +254,7 @@ final class AcceptanceTests: XCTestCase {
         // wait for sessions / workspace / models to arrive
         sleep(1)
         // A host with existing history opens the latest session straight away; return to Home to start a fresh one.
-        if app.buttons["timeline.back"].exists {
-            waitFor(field("composer.input"), 8, "最近会话时间线")
+        if field("composer.input").waitForExistence(timeout: 2) {
             attach("02-latest-session")
             ensureHome()
         }
@@ -256,7 +265,7 @@ final class AcceptanceTests: XCTestCase {
         input.tap()
         input.typeText(defaultTitle)
         button("home.send").tap()
-        waitFor(button("timeline.back"), 10, "② 新建会话后进入时间线")
+        waitFor(field("composer.input"), 10, "② 新建会话后进入时间线")
         attach("03-timeline-running")
 
         // ④ inline approval card, no modal
@@ -428,7 +437,7 @@ final class AcceptanceTests: XCTestCase {
         homeInput.tap()
         homeInput.typeText("hello")
         button("home.send").tap()
-        waitFor(button("timeline.back"), 10, "新建会话后进入时间线")
+        waitFor(field("composer.input"), 10, "新建会话后进入时间线")
         sleep(1)
 
         // ⑥ toggle to auto
@@ -493,14 +502,18 @@ final class AcceptanceTests: XCTestCase {
         launchAndPair()
         ensureHome()
 
-        // Settings
+        // Settings: main list (icon + title + value) → secondary pages
         button("home.settings").tap()
         waitFor(button("settings.back"), 10, "设置页")
-        XCTAssertTrue(text(containing: "已配对设备").waitForExistence(timeout: 8), "设置页设备列表")
-        XCTAssertTrue(text(containing: "免确认模式跟随桌面端").exists, "设置页审批说明")
+        XCTAssertTrue(button("settings.row.appearance").waitForExistence(timeout: 8), "设置入口 · 外观")
+        XCTAssertTrue(button("settings.row.channels").exists, "设置入口 · 连接通道")
+        XCTAssertTrue(button("settings.row.devices").exists, "设置入口 · 已配对设备")
+        attach("10-settings-main")
 
-        // 0.4.1 connection channels: LAN / Tailscale status + actionable hints
-        XCTAssertTrue(text(containing: "连接通道").waitForExistence(timeout: 8), "设置页连接通道卡片")
+        // Secondary page: connection channels (LAN / Tailscale status + actionable hints)
+        button("settings.row.channels").tap()
+        waitFor(button("settings.channels.back"), 8, "连接通道二级页")
+        XCTAssertTrue(text(containing: "连接通道").waitForExistence(timeout: 8), "连接通道页面标题")
         let lanStatus = field("settings.channel.lan.status")
         XCTAssertTrue(lanStatus.waitForExistence(timeout: 10), "局域网通道状态")
         XCTAssertTrue(lanStatus.label.contains("已关闭"), "mock（DSH_MOBILE_LAN=0）下局域网应显示已关闭，实际：\(lanStatus.label)")
@@ -518,10 +531,30 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(tsHints.waitForExistence(timeout: 8), "Tailscale 待连接提示")
         XCTAssertTrue(tsHints.label.contains("Tailscale") || tsHints.label.contains("tailnet"), "Tailscale 提示应给出操作指引：\(tsHints.label)")
         attach("10-settings-channels")
+        button("settings.channels.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
 
-        // rename this device (card sits below the channel card in the slimmer layout)
+        // Secondary page: permissions & policy
+        button("settings.row.permissions").tap()
+        waitFor(button("settings.permissions.back"), 8, "权限与审批二级页")
+        XCTAssertTrue(text(containing: "免确认模式跟随桌面端").waitForExistence(timeout: 5), "审批说明")
+        attach("10b-settings-permissions")
+        button("settings.permissions.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
+
+        // Secondary page: paired devices
+        button("settings.row.devices").tap()
+        waitFor(button("settings.devices.back"), 8, "已配对设备二级页")
+        XCTAssertTrue(text(containing: "已配对设备").waitForExistence(timeout: 5), "已配对设备页面标题")
+        attach("10b-settings-devices")
+        button("settings.devices.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
+
+        // Secondary page: this device — rename
+        button("settings.row.device").tap()
+        waitFor(button("settings.device.back"), 8, "这台手机二级页")
         let rename = button("settings.renameDevice")
-        XCTAssertTrue(scrollToHittable(rename, maxSwipes: 12), "滚动到「这台手机」卡片")
+        XCTAssertTrue(scrollToHittable(rename, maxSwipes: 4), "「这台手机」改名按钮")
         rename.tap()
         let nameField = field("settings.nameField")
         waitFor(nameField, 5, "设备名输入框")
@@ -536,13 +569,14 @@ final class AcceptanceTests: XCTestCase {
         }
         XCTAssertTrue(text(containing: "设备名称已更新").waitForExistence(timeout: 8), "设备改名成功")
         sleep(1)
-        attach("10b-settings-renamed")
+        attach("10c-settings-renamed")
 
-        // scroll to bottom for danger zone
-        app.scrollViews.firstMatch.swipeUp()
-        app.scrollViews.firstMatch.swipeUp()
-        sleep(1)
-        attach("10c-settings-bottom")
+        // back to main settings, scroll to the danger zone (unpair)
+        button("settings.device.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
+        let unpair = button("settings.unpair")
+        XCTAssertTrue(scrollToHittable(unpair, maxSwipes: 6), "滚动到解除配对入口")
+        attach("10d-settings-bottom")
         button("settings.back").tap()
         waitFor(field("home.input"), 8, "返回主页")
 
@@ -553,7 +587,7 @@ final class AcceptanceTests: XCTestCase {
         homeInput.tap()
         homeInput.typeText("hello")
         button("home.send").tap()
-        waitFor(button("timeline.back"), 10, "新建会话后进入时间线")
+        waitFor(field("composer.input"), 10, "新建会话后进入时间线")
         let cin = field("composer.input")
         waitFor(cin, 6, "时间线输入框")
         cin.tap()
@@ -578,8 +612,7 @@ final class AcceptanceTests: XCTestCase {
         attach("12-jobs")
         button("jobs.back").tap()
         waitFor(field("composer.input"), 8, "回到时间线")
-        button("timeline.back").tap()
-        waitFor(field("home.input"), 8, "回到主页")
+        ensureHome()
 
         // background → foreground resync
         XCUIDevice.shared.press(.home)
@@ -605,7 +638,7 @@ final class AcceptanceTests: XCTestCase {
             input.tap()
             input.typeText(defaultTitle)
             button("home.send").tap()
-            waitFor(button("timeline.back"), 12, "新建会话后进入时间线")
+            waitFor(field("composer.input"), 12, "新建会话后进入时间线")
             waitFor(field("composer.input"), 8, "时间线输入框")
         }
         let menu = app.buttons["会话菜单"]
@@ -814,22 +847,27 @@ final class AcceptanceTests: XCTestCase {
         hi.tap()
         hi.typeText("分组入口")
         button("home.send").tap()
-        waitFor(button("timeline.back"), 10, "新建会话后进入时间线")
+        waitFor(field("composer.input"), 10, "新建会话后进入时间线")
         waitFor(field("composer.input"), 8, "时间线输入框")
-        button("timeline.back").tap()
-        waitFor(field("home.input"), 8, "回到主页")
+        ensureHome()
 
         button("home.groups").tap()
         XCTAssertTrue(text(containing: "分组与会话").waitForExistence(timeout: 10), "左上角打开分组抽屉")
         XCTAssertTrue(field("group.ws:ws_mock").waitForExistence(timeout: 10), "抽屉应显示 dsh 工作区分组")
         XCTAssertTrue(text(containing: "个分组").exists, "抽屉显示分组/会话数量")
         attach("21b-groups-drawer")
+        let groupRow = button("group.ws:ws_mock")
+        XCTAssertTrue(waitValue(groupRow, "collapsed"), "分组默认折叠，实际：\((groupRow.value as? String) ?? "nil")")
+        XCTAssertFalse(button("group.session.分组入口").exists, "折叠状态下不展示分组下的会话")
+        groupRow.tap()
+        XCTAssertTrue(waitValue(groupRow, "expanded"), "点按分组展开，实际：\((groupRow.value as? String) ?? "nil")")
+        attach("21b-groups-expanded")
         let srow = button("group.session.分组入口")
         waitFor(srow, 8, "分组会话行")
         var k = 0
         while !srow.isHittable && k < 4 { app.swipeUp(); usleep(250_000); k += 1 }
         srow.tap()
-        waitFor(button("timeline.back"), 10, "点击分组下的会话进入时间线")
+        waitFor(field("composer.input"), 10, "点击分组下的会话进入时间线")
         XCTAssertTrue(text(containing: "分组入口").waitForExistence(timeout: 8), "进入的会话显示历史用户输入")
         waitFor(button("approve.allow"), 18, "该会话待确认卡")
         button("approve.allow").tap()
@@ -872,10 +910,12 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertFalse(field("schedule.row.sch_weekly_review").exists, "删除后任务行移除")
         attach("22d-schedules-after")
 
-        // Settings tab + theme switch
+        // Settings tab + theme switch (appearance is now a secondary page)
         tabSet.tap()
         waitFor(button("settings.back"), 10, "设置 tab 进入设置页")
         XCTAssertTrue(tabSet.isSelected, "设置 tab 选中")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "外观二级页")
         let light = button("settings.theme.light")
         XCTAssertTrue(light.waitForExistence(timeout: 8), "主题选项 · 浅色")
         XCTAssertTrue(button("settings.theme.dark").exists, "主题选项 · 深色")
@@ -889,19 +929,22 @@ final class AcceptanceTests: XCTestCase {
         // Cold relaunch: opens the most recent session automatically and keeps the light theme.
         app.terminate()
         launch(reset: false)
-        XCTAssertTrue(button("timeline.back").waitForExistence(timeout: 25), "冷启动应直接进入最近一次会话")
-        waitFor(field("composer.input"), 8, "最近会话输入框")
+        XCTAssertTrue(field("composer.input").waitForExistence(timeout: 25), "冷启动应直接进入最近一次会话")
         attach("23c-light-latest-session")
         ensureHome()
         XCTAssertTrue(tabChat.isSelected, "冷启动后仍在会话任务 tab")
         attach("23d-light-home")
         button("home.settings").tap()
         waitFor(button("settings.back"), 10, "重启后设置页")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "重启后外观二级页")
         XCTAssertTrue(waitValue(button("settings.theme.light"), "已选择"), "重启后主题保持浅色")
         button("settings.theme.dark").tap()
         XCTAssertTrue(waitValue(button("settings.theme.dark"), "已选择"), "恢复深色主题")
         sleep(1)
         attach("23e-theme-dark-restored")
+        button("settings.appearance.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
         button("settings.back").tap()
         ensureHome()
     }
@@ -915,14 +958,14 @@ final class AcceptanceTests: XCTestCase {
         input.tap()
         input.typeText("模型测试")
         button("home.send").tap()
-        waitFor(button("timeline.back"), 10, "新建会话后进入时间线")
+        waitFor(field("composer.input"), 10, "新建会话后进入时间线")
         waitFor(button("approve.allow"), 18, "首轮确认卡")
         button("approve.allow").tap()
         XCTAssertTrue(text(containing: "执行完成").waitForExistence(timeout: 20), "首轮完成")
 
         let chip = button("composer.modelMenu")
         XCTAssertTrue(chip.waitForExistence(timeout: 8), "输入区模型下拉入口")
-        XCTAssertTrue(waitValue(chip, "deepseek-chat"), "默认模型应为 deepseek-chat，实际：\((chip.value as? String) ?? "nil")")
+        XCTAssertTrue(waitValue(chip, "DeepSeek Chat"), "默认模型应显示 DeepSeek Chat，实际：\((chip.value as? String) ?? "nil")")
 
         chip.tap()
         let gpt = app.buttons["GPT-5"].firstMatch
@@ -932,7 +975,7 @@ final class AcceptanceTests: XCTestCase {
         gpt.tap()
         // The switch toast is transient and can be swallowed by the menu dismissal animation,
         // so rely on the persistent model chip value as the source of truth.
-        XCTAssertTrue(waitValue(button("composer.modelMenu"), "gpt-5", 12), "模型标签更新为 gpt-5，实际：\((button("composer.modelMenu").value as? String) ?? "nil")")
+        XCTAssertTrue(waitValue(button("composer.modelMenu"), "GPT-5", 12), "模型标签更新为 GPT-5，实际：\((button("composer.modelMenu").value as? String) ?? "nil")")
         sleep(1)
         attach("24b-model-gpt5")
 
@@ -940,19 +983,19 @@ final class AcceptanceTests: XCTestCase {
         let reasoner = app.buttons["DeepSeek Reasoner"].firstMatch
         XCTAssertTrue(reasoner.waitForExistence(timeout: 8), "再次展开模型清单")
         reasoner.tap()
-        XCTAssertTrue(waitValue(button("composer.modelMenu"), "deepseek-reasoner", 12), "模型标签更新为 deepseek-reasoner，实际：\((button("composer.modelMenu").value as? String) ?? "nil")")
+        XCTAssertTrue(waitValue(button("composer.modelMenu"), "DeepSeek Reasoner", 12), "模型标签更新为 DeepSeek Reasoner，实际：\((button("composer.modelMenu").value as? String) ?? "nil")")
 
         // Re-enter the session: the chosen model persists on the host side.
         ensureHome()
         openSessionFromHome("模型测试")
-        XCTAssertTrue(waitValue(button("composer.modelMenu"), "deepseek-reasoner"), "重新进入会话后仍为所选模型")
+        XCTAssertTrue(waitValue(button("composer.modelMenu"), "DeepSeek Reasoner"), "重新进入会话后仍为所选模型")
 
         // The next turn runs under the newly selected model.
         sendInTimeline("hello")
         waitFor(button("approve.allow"), 18, "切换模型后下一轮确认卡")
         button("approve.allow").tap()
         XCTAssertTrue(text(containing: "执行完成").waitForExistence(timeout: 20), "切换模型后下一轮对话可用")
-        XCTAssertTrue(waitValue(button("composer.modelMenu"), "deepseek-reasoner"), "完成一轮后模型保持 deepseek-reasoner")
+        XCTAssertTrue(waitValue(button("composer.modelMenu"), "DeepSeek Reasoner"), "完成一轮后模型保持 DeepSeek Reasoner")
     }
 
     // MARK: - ⑭ revocation (destructive: wipes devices)
@@ -982,7 +1025,7 @@ final class AcceptanceTests: XCTestCase {
         input.tap()
         input.typeText("hello")
         button("home.send").tap()
-        waitFor(button("timeline.back"), 10, "新建会话后进入时间线")
+        waitFor(field("composer.input"), 10, "新建会话后进入时间线")
         let capsule = button("mode.capsule")
         waitFor(capsule, 6, "模式胶囊")
         sleep(1)
@@ -994,7 +1037,7 @@ final class AcceptanceTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(305)
         app.activate()
-        waitFor(button("timeline.back"), 15, "回前台仍停留时间线")
+        waitFor(field("composer.input"), 15, "回前台仍停留时间线")
         XCTAssertTrue(text(containing: "执行完成").waitForExistence(timeout: 20), "⑬ 回前台后补齐后台期间完成的回复")
         XCTAssertNotNil(expandLastStep(), "⑬ 展开关键步骤中的工具")
         XCTAssertTrue(text(containing: "自动通过 · 未提醒").waitForExistence(timeout: 8), "免确认工具卡保留自动通过标签")
@@ -1018,7 +1061,7 @@ final class AcceptanceTests: XCTestCase {
         input.tap()
         input.typeText("hello")
         button("home.send").tap()
-        waitFor(button("timeline.back"), 10, "新建会话后进入时间线")
+        waitFor(field("composer.input"), 10, "新建会话后进入时间线")
         let capsule = button("mode.capsule")
         waitFor(capsule, 6, "模式胶囊")
         XCTAssertTrue(capsule.label.contains("逐次确认"), "初始逐次确认，实际：\(capsule.label)")
@@ -1066,7 +1109,10 @@ final class AcceptanceTests: XCTestCase {
 
         button("home.settings").tap()
         waitFor(button("settings.back"), 10, "设置页")
-        XCTAssertTrue(text(containing: "显示与语言").waitForExistence(timeout: 8), "设置页显示与语言卡片")
+        XCTAssertTrue(button("settings.row.appearance").waitForExistence(timeout: 8), "设置入口 · 外观")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "外观二级页")
+        XCTAssertTrue(text(containing: "显示与语言").waitForExistence(timeout: 8), "显示与语言页面标题")
 
         // Font size: 小 / 中 / 大, default 中
         let small = button("settings.fontSize.small")
@@ -1113,11 +1159,14 @@ final class AcceptanceTests: XCTestCase {
         let currentEn = field("settings.language.current")
         XCTAssertTrue(currentEn.waitForExistence(timeout: 5), "English 当前语言说明")
         XCTAssertTrue(currentEn.label.contains("Current language") && currentEn.label.contains("English"), "English 生效，实际：\(currentEn.label)")
-        XCTAssertTrue(button("settings.back").exists, "English 下返回按钮仍可用")
+        XCTAssertTrue(button("settings.appearance.back").exists, "English 下返回按钮仍可用")
         sleep(1)
         attach("12-language-english")
 
         // Whole app follows the language: Home flips to English too
+        button("settings.appearance.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页（英文）")
+        XCTAssertTrue(text(containing: "Settings").waitForExistence(timeout: 8), "English 下设置主页标题变英文")
         button("settings.back").tap()
         waitFor(field("home.input"), 8, "返回主页")
         XCTAssertTrue(text(containing: "Sessions").waitForExistence(timeout: 8), "English 下主页标题变英文")
@@ -1125,6 +1174,8 @@ final class AcceptanceTests: XCTestCase {
         attach("12-language-english-home")
         button("home.settings").tap()
         waitFor(button("settings.back"), 10, "回到设置页")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "重新进入外观二级页")
         XCTAssertTrue(text(containing: "Display & Language").waitForExistence(timeout: 8), "重新进入设置页仍为 English")
 
         // Switch to 简体中文 explicitly
@@ -1155,12 +1206,14 @@ final class AcceptanceTests: XCTestCase {
         sleep(1)
         app.terminate()
         launch(reset: false)
-        let relaunched = waitForAny([app.buttons["timeline.back"], field("home.input")], 25)
+        let relaunched = waitForAny([field("composer.input"), field("home.input")], 25)
         XCTAssertTrue(relaunched, "重启后进入主界面")
         ensureHome()
         waitFor(text(containing: "Sessions"), 10, "重启后进入英文主页")
         button("home.settings").tap()
         waitFor(button("settings.back"), 10, "重启后设置页")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "重启后外观二级页")
         XCTAssertTrue(waitValue(button("settings.fontSize.large"), "Selected"), "重启后字号仍为大档")
         XCTAssertTrue(waitValue(button("settings.language.en"), "Selected"), "重启后语言仍为 English")
         let currentPersisted = field("settings.language.current")
@@ -1178,6 +1231,8 @@ final class AcceptanceTests: XCTestCase {
         let currentFinal = field("settings.language.current")
         XCTAssertTrue(currentFinal.waitForExistence(timeout: 5), "最终语言说明")
         XCTAssertTrue(currentFinal.label.contains("简体中文（跟随系统）"), "最终恢复默认，实际：\(currentFinal.label)")
+        button("settings.appearance.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
         button("settings.back").tap()
         waitFor(field("home.input"), 8, "返回主页")
     }

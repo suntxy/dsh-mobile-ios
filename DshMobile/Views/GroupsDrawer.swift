@@ -4,6 +4,8 @@ import SwiftUI
 /// belonging to each group. Tapping a session opens it and closes the drawer.
 struct GroupsDrawer: View {
     @EnvironmentObject var app: AppState
+    /// Groups start collapsed so a long session list doesn't bury the group headers.
+    @State private var expanded: Set<String> = []
 
     private struct SessionGroup: Identifiable {
         var id: String
@@ -131,6 +133,22 @@ struct GroupsDrawer: View {
             Spacer(minLength: 4)
             Button {
                 app.showGroups = false
+                app.mainTab = .chat
+                app.closeSession()
+            } label: {
+                Image(systemName: "square.and.pencil")
+                    .font(Font.dshScaled(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.accentInk)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Palette.accent.opacity(0.14)))
+                    .overlay(Circle().stroke(Palette.accent.opacity(0.3), lineWidth: 0.8))
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t("新建会话"))
+            .accessibilityIdentifier("groups.newSession")
+
+            Button {
+                app.showGroups = false
             } label: {
                 Image(systemName: "xmark")
                     .font(Font.dshScaled(size: 11, weight: .bold))
@@ -151,60 +169,79 @@ struct GroupsDrawer: View {
     // MARK: - group block
 
     private func groupBlock(_ g: SessionGroup) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill((g.path == nil ? Palette.muted : Palette.accent).opacity(0.14))
-                        .frame(width: 30, height: 30)
-                    Image(systemName: g.path == nil ? "tray.fill" : "folder.fill")
-                        .font(Font.dshScaled(size: 12, weight: .semibold))
-                        .foregroundStyle(g.path == nil ? Palette.muted : Palette.accentInk)
+        let isOpen = expanded.contains(g.id)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    if isOpen { expanded.remove(g.id) } else { expanded.insert(g.id) }
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
-                        Text(g.title)
-                            .font(Font.dshScaled(size: 14, weight: .semibold))
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
-                        Text("\(g.sessions.count)")
-                            .font(Font.dshScaled(size: 10.5, weight: .bold))
-                            .foregroundStyle(Palette.muted)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(Palette.surface2))
+            } label: {
+                HStack(alignment: .center, spacing: 8) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill((g.path == nil ? Palette.muted : Palette.accent).opacity(0.14))
+                            .frame(width: 30, height: 30)
+                        Image(systemName: g.path == nil ? "tray.fill" : "folder.fill")
+                            .font(Font.dshScaled(size: 12, weight: .semibold))
+                            .foregroundStyle(g.path == nil ? Palette.muted : Palette.accentInk)
                     }
-                    if let p = g.path, !p.isEmpty {
-                        Text(p)
-                            .font(Typo.mono(10.5))
-                            .foregroundStyle(Palette.faint)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 5) {
+                            Text(g.title)
+                                .font(Font.dshScaled(size: 14, weight: .semibold))
+                                .foregroundStyle(Palette.text)
+                                .lineLimit(1)
+                            Text("\(g.sessions.count)")
+                                .font(Font.dshScaled(size: 10.5, weight: .bold))
+                                .foregroundStyle(Palette.muted)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Palette.surface2))
+                        }
+                        if let p = g.path, !p.isEmpty {
+                            Text(p)
+                                .font(Typo.mono(10.5))
+                                .foregroundStyle(Palette.faint)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
                     }
+                    Spacer(minLength: 4)
+                    if let u = g.updatedAt {
+                        Text(Fmt.relative(u)).font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(Font.dshScaled(size: 10, weight: .bold))
+                        .foregroundStyle(Palette.faint)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
                 }
-                Spacer(minLength: 4)
-                if let u = g.updatedAt {
-                    Text(Fmt.relative(u)).font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint)
-                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 9)
-            // Identifier lives on the header only: the outer card used to carry it, which
+            .buttonStyle(PressableStyle())
+            // Identifier lives on the header button only: the outer card used to carry it, which
             // propagated down and replaced every child's own identifier (e.g. session rows).
             .accessibilityIdentifier("group.\(g.id)")
+            .accessibilityLabel(g.title)
+            .accessibilityValue(isOpen ? "expanded" : "collapsed")
 
-            if g.sessions.isEmpty {
-                Text(L10n.t("这个分组下还没有会话"))
-                    .font(Font.dshScaled(size: 11.5))
-                    .foregroundStyle(Palette.faint)
-                    .padding(.horizontal, 13)
-                    .padding(.bottom, 10)
-            } else {
-                Rectangle().fill(Palette.line).frame(height: 0.7).padding(.horizontal, 11)
-                ForEach(Array(g.sessions.enumerated()), id: \.element.sessionId) { idx, s in
-                    sessionRow(s)
-                    if idx < g.sessions.count - 1 {
-                        Rectangle().fill(Palette.line.opacity(0.6)).frame(height: 0.6).padding(.leading, 30).padding(.trailing, 11)
+            if isOpen {
+                if g.sessions.isEmpty {
+                    Rectangle().fill(Palette.line).frame(height: 0.7).padding(.horizontal, 11)
+                    Text(L10n.t("这个分组下还没有会话"))
+                        .font(Font.dshScaled(size: 11.5))
+                        .foregroundStyle(Palette.faint)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Rectangle().fill(Palette.line).frame(height: 0.7).padding(.horizontal, 11)
+                    ForEach(Array(g.sessions.enumerated()), id: \.element.sessionId) { idx, s in
+                        sessionRow(s)
+                        if idx < g.sessions.count - 1 {
+                            Rectangle().fill(Palette.line.opacity(0.6)).frame(height: 0.6).padding(.leading, 30).padding(.trailing, 11)
+                        }
                     }
                 }
             }

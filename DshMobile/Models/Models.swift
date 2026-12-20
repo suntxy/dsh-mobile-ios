@@ -317,12 +317,76 @@ struct WorkspacesResponse: Codable, Equatable {
     var recent: [Workspace]?
 }
 
+struct ModelReasoningEffort: Codable, Equatable, Identifiable {
+    var id: String
+    var name: String?
+    var description: String?
+}
+
+/// Reasoning capability advertised by the host catalog. The real dsh host sends an object
+/// `{ efforts: [...], defaultEffort: "high" }`; older fixtures used a plain boolean.
+struct ModelReasoning: Codable, Equatable {
+    var efforts: [ModelReasoningEffort]?
+    var defaultEffort: String?
+}
+
+/// Host catalog badge (`{ text: "1214", tone: "info" }`); older fixtures used a plain string.
+struct ModelBadge: Codable, Equatable {
+    var text: String?
+    var tone: String?
+}
+
 struct ModelInfo: Codable, Identifiable, Equatable {
     var id: String
     var name: String?
     var description: String?
-    var reasoning: Bool?
-    var badge: String?
+    var reasoning: ModelReasoning?
+    var badge: ModelBadge?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, description, reasoning, badge
+    }
+
+    init(id: String, name: String? = nil, description: String? = nil, reasoning: ModelReasoning? = nil, badge: ModelBadge? = nil) {
+        self.id = id
+        self.name = name
+        self.description = description
+        self.reasoning = reasoning
+        self.badge = badge
+    }
+
+    /// Tolerant decoding: a single mismatched field used to fail the whole `/models`
+    /// response and leave the model picker empty on real hosts.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = (try? c.decodeIfPresent(String.self, forKey: .name)) ?? nil
+        description = (try? c.decodeIfPresent(String.self, forKey: .description)) ?? nil
+        if let obj = (try? c.decodeIfPresent(ModelReasoning.self, forKey: .reasoning)) ?? nil {
+            reasoning = obj
+        } else if let flag = (try? c.decodeIfPresent(Bool.self, forKey: .reasoning)) ?? nil {
+            reasoning = flag ? ModelReasoning(efforts: nil, defaultEffort: nil) : nil
+        } else {
+            reasoning = nil
+        }
+        if let obj = (try? c.decodeIfPresent(ModelBadge.self, forKey: .badge)) ?? nil {
+            badge = obj
+        } else if let text = (try? c.decodeIfPresent(String.self, forKey: .badge)) ?? nil {
+            badge = ModelBadge(text: text, tone: nil)
+        } else {
+            badge = nil
+        }
+    }
+
+    var displayName: String {
+        if let n = name, !n.isEmpty { return n }
+        return id
+    }
+
+    var badgeText: String? {
+        if let t = badge?.text, !t.isEmpty { return t }
+        return nil
+    }
 }
 
 struct ModelGroup: Codable, Identifiable, Equatable {

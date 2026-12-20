@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - App appearance settings (font size + language)
 
-/// Font size preset for the whole app. "medium" is the default (system scale 1.0).
+/// Font size preset for the whole app. "medium" is the default.
 enum AppFontSize: String, CaseIterable, Identifiable {
     case small
     case medium
@@ -13,9 +13,9 @@ enum AppFontSize: String, CaseIterable, Identifiable {
     /// Multiplier applied to every font size in the app.
     var scale: CGFloat {
         switch self {
-        case .small: return 0.9
-        case .medium: return 1.0
-        case .large: return 1.16
+        case .small: return 1.06
+        case .medium: return 1.16
+        case .large: return 1.28
         }
     }
 

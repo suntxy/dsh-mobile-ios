@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.6%20(6)-lightgrey" alt="0.4.6 (6)">
+  <img src="https://img.shields.io/badge/version-0.4.7%20(7)-lightgrey" alt="0.4.7 (7)">
 </p>
 
 ---
@@ -32,7 +32,7 @@
 - **网络自动切换**：出门/回家时在局域网与 Tailscale 之间自动切换并保持连接，主页胶囊与设置页实时展示两条链路状态与操作提示；
 - **配对**：扫描桌面端「手机连接」二维码（`dshmobile://` URL Scheme）即可完成配对，令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前版本 `0.4.6 (6)`，处于测试阶段。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前版本 `0.4.7 (7)`，处于测试阶段。
 
 ## 功能
 
@@ -124,7 +124,8 @@ xcodebuild archive -project DshMobile.xcodeproj -scheme DshMobile \
 │   ├── Models/                # 会话、时间线、文件、主机等数据模型与 JSONValue
 │   ├── Networking/            # APIClient、StreamClient(WebSocket)、LanDiscovery(Bonjour)
 │   │                          # FileDownload（流式/落盘下载、进度与上限）、KeychainStore
-│   ├── State/                 # AppState（全局状态与连接编排）、TimelineBuilder
+│   ├── State/                 # AppState（核心状态）+ AppState+Connection/WebSocket/Sessions/
+│   │                          # Pairing/Schedules/Devices（领域扩展）、TimelineBuilder
 │   ├── Views/                 # Home / Timeline / ResultViewer / FileViewer / MediaPlayer /
 │   │                          # SyntaxHighlight / Settings / Pairing / QRScanner / Jobs / ...
 │   ├── Assets.xcassets/       # AppIcon（浅色 / 深色 / 着色）、AccentColor、LaunchBackground
@@ -132,10 +133,13 @@ xcodebuild archive -project DshMobile.xcodeproj -scheme DshMobile \
 │   ├── PrivacyInfo.xcprivacy  # 隐私清单（不追踪、不收集数据、UserDefaults CA92.1）
 │   └── Info.plist
 ├── DshMobileUITests/          # XCUITest 验收测试
+├── ARCHITECTURE.md            # 架构设计：分层、状态流、连接通道、审批与测试策略
 ├── tools/make_app_icon.py     # App 图标生成脚本（PIL + numpy，可复现）
 ├── docs/screenshots/          # README 截图
 └── project.yml                # XcodeGen 工程定义
 ```
+
+架构设计见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
 ## 连接与安全说明
 

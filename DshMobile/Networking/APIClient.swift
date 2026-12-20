@@ -68,9 +68,12 @@ final class APIClient {
         self.session = URLSession(configuration: cfg)
     }
 
+    /// Updates the active host and/or device token. When `host` is omitted the current host is
+    /// kept. `token` is always applied: `nil` or an empty string clears the stored credential so
+    /// a signed-out client can never reuse a stale token.
     func update(host: String? = nil, token: String? = nil) {
         if let host { self.host = APIClient.normalizeHost(host) }
-        if let token { self.token = token }
+        self.token = (token?.isEmpty == false) ? token : nil
     }
 
     /// Accepts "host:port", "https://host", "http://127.0.0.1:30800" and strips trailing slashes.
@@ -99,7 +102,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.6", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.7", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }

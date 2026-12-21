@@ -33,8 +33,8 @@ targets:
       path: DshMobile/Info.plist
       properties:
         CFBundleDisplayName: dsh mobile
-        CFBundleShortVersionString: "0.4.7"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "0.4.8"
+        CFBundleVersion: "8"
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.developer-tools
         UILaunchScreen:
@@ -71,8 +71,8 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: DshMobile/Info.plist
         ENABLE_PREVIEWS: NO
-        MARKETING_VERSION: "0.4.7"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "0.4.8"
+        CURRENT_PROJECT_VERSION: "8"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: NO
@@ -86,6 +86,21 @@ targets:
           VALIDATE_PRODUCT: YES
           COPY_PHASE_STRIP: YES
           STRIP_INSTALLED_PRODUCT: YES
+
+
+  DshMobileTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: DshMobileTests
+    dependencies:
+      - target: DshMobile
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.adriansunny.dshmobile.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: NO
 
   DshMobileUITests:
     type: bundle.ui-testing
@@ -112,6 +127,7 @@ schemes:
     test:
       config: Debug
       targets:
+        - DshMobileTests
         - DshMobileUITests
     archive:
       config: Release

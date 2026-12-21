@@ -58,6 +58,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "1C4DB3A336E5DD9D73AC3152"
+               BuildableName = "DshMobileTests.xctest"
+               BlueprintName = "DshMobileTests"
+               ReferencedContainer = "container:DshMobile.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "772354EC9FE5F812486E72E8"
                BuildableName = "DshMobileUITests.xctest"
                BlueprintName = "DshMobileUITests"

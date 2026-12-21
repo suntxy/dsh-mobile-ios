@@ -33,7 +33,7 @@ extension AppState {
                     session = cur
                 }
             }
-            if let ws: [Workspace] = d["workspaces"]?.decode([Workspace].self), !ws.isEmpty {
+            if let ws: [Workspace] = d["workspaces"]?.decode([Workspace].self) {
                 workspaces = ws
             }
             if let pending: [Approval] = d["pendingApprovals"]?.decode([Approval].self) {
@@ -48,6 +48,12 @@ extension AppState {
                     cur.pendingApprovalCount = pendingApprovals.count
                     session = cur
                 }
+            }
+        case "workspaces":
+            // dsh attached/detached/reordered sessions or changed workspace order.
+            // The gateway pushes the same authoritative view as GET /workspaces.
+            if let ws: [Workspace] = v["data"]?["workspaces"]?.decode([Workspace].self) {
+                workspaces = ws
             }
         case "session":
             if let s: Session = v["data"]?["session"]?.decode(Session.self) {

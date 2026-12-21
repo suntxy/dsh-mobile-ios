@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.7%20(7)-lightgrey" alt="0.4.7 (7)">
+  <img src="https://img.shields.io/badge/version-0.4.8%20(8)-lightgrey" alt="0.4.8 (8)">
 </p>
 
 ---
@@ -32,13 +32,13 @@
 - **网络自动切换**：出门/回家时在局域网与 Tailscale 之间自动切换并保持连接，主页胶囊与设置页实时展示两条链路状态与操作提示；
 - **配对**：扫描桌面端「手机连接」二维码（`dshmobile://` URL Scheme）即可完成配对，令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前版本 `0.4.7 (7)`，处于测试阶段。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前版本 `0.4.8 (8)`，处于测试阶段。
 
 ## 功能
 
 ### 会话与交互
 - 打开 App 默认进入最近一次会话；底部导航栏切换「会话任务 / 定时任务 / 设置」
-- 左上角分组入口：查看 dsh 上的工作区分组及其会话，点按会话直接进入
+- 左上角分组入口：与 dsh 工作区浏览器一致 —— 每个工作区按权威 `sessionIds` 账本列出会话，所有不属于任何工作区的独立会话汇入末尾唯一的「未分组」（不再按 cwd 拆成多个伪工作区），工作区归属变化经 WebSocket 实时同步；点按会话直接进入
 - 实时时间线（WebSocket 流式）：只突出用户输入与模型最终总结，思考过程 / 中间文本 / 工具调用折叠为可点开的「关键步骤」
 - 只显示对用户有价值的内容：宿主以 `user/message` 注入的 `<system-reminder>` 时间/运行时上下文、技能目录、模型切换提示、后台任务 / 子代理通知等系统信息不会出现在会话窗口，也不会计入用户气泡或导出内容
 - 工具调用审批：内联「确认 / 本次会话允许 / 拒绝」卡片；支持与桌面端一致的免确认策略（Auto-approve）

@@ -33,6 +33,7 @@
 		85D5E56A8111984193EFFDD5 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6753C486EEA24E38003A18E3 /* Models.swift */; };
 		8F1BA3531027E9BB38ED02B6 /* AppState+Schedules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7897E854FA555F96266C0B51 /* AppState+Schedules.swift */; };
 		951EDDE79436BE29E81A7998 /* LanDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BBBC6F5000C0715D9F2E4C /* LanDiscovery.swift */; };
+		97173D2C8478DBE40181EF1C /* WorkspaceGroupingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0D93262AEA8490889E591F /* WorkspaceGroupingTests.swift */; };
 		9A8E52F974555AF9C83D8AC2 /* AppState+WebSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04393BE4014B7BEFC2B10B56 /* AppState+WebSocket.swift */; };
 		B609708F5B1279F5D035BDE6 /* MarkdownText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06478C43455BE20F1547E98D /* MarkdownText.swift */; };
 		BF302BCA48F22E94E3CA2DF1 /* GroupsDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 552E10A5E8A4E829950ECF8A /* GroupsDrawer.swift */; };
@@ -49,10 +50,18 @@
 		EF9561319238320538326FEA /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA6F568B947987D3440D8D54 /* AppSettings.swift */; };
 		F2BE161C697E905BFD790275 /* JobsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0F94B3731783E097A245AE5 /* JobsView.swift */; };
 		F389403BC7D61D322FC661B6 /* StreamClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6698EF369F17B5C2048707E1 /* StreamClient.swift */; };
+		FB7F046E20CF3CA2B3323FA8 /* WorkspaceGrouping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 376973B6903ED3EABB0C6E22 /* WorkspaceGrouping.swift */; };
 		FC5C0DA1AC62F094AAB0FE85 /* TimelineCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A57971D95759A84A12904D0 /* TimelineCards.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		7B284CC2CCB40927C71556DB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8FE48562BF47241F41866456 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3595B7447F695E82365002D0;
+			remoteInfo = DshMobile;
+		};
 		D4FB96DB99154B1428247BE7 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8FE48562BF47241F41866456 /* Project object */;
@@ -72,6 +81,7 @@
 		1B767708AEFDFF8F91AE7183 /* DshMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DshMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1E58D69BC5B88A59B8CFC66C /* SchedulesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchedulesView.swift; sourceTree = "<group>"; };
 		2FC0C03C7DF948130005890F /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		376973B6903ED3EABB0C6E22 /* WorkspaceGrouping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceGrouping.swift; sourceTree = "<group>"; };
 		384F8B71A9D2BAFDC042950A /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		3CE47D24A83B5B6B39952336 /* OfflineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineView.swift; sourceTree = "<group>"; };
 		3E1FE6AF2A7FF06C34C8CEC5 /* DshMobileUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DshMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -81,6 +91,7 @@
 		518705F33A53B5D9A09DB6E2 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		552E10A5E8A4E829950ECF8A /* GroupsDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupsDrawer.swift; sourceTree = "<group>"; };
 		55A89F542425473205CC8A06 /* LocalizationEnglish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationEnglish.swift; sourceTree = "<group>"; };
+		575BB69A985B69D1F4D54940 /* DshMobileTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DshMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		57AB0A19592DEFA7FFD1A692 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		58110B267501FA9B03CCA1CE /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
 		5BC4B135CD64D036515DFD09 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -107,6 +118,7 @@
 		D15F091DD17C7C2AF869AD17 /* SyntaxHighlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntaxHighlight.swift; sourceTree = "<group>"; };
 		D526BFB5145D3FA48AD05576 /* AppState+Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Connection.swift"; sourceTree = "<group>"; };
 		DA6F568B947987D3440D8D54 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		DC0D93262AEA8490889E591F /* WorkspaceGroupingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceGroupingTests.swift; sourceTree = "<group>"; };
 		E708C2C8E148BE6691F6BE3F /* ChannelStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelStatus.swift; sourceTree = "<group>"; };
 		FA62AB9ABC058E61965BD57F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -124,10 +136,19 @@
 			path = Networking;
 			sourceTree = "<group>";
 		};
+		506861D88FB7211AC9C0A1FD /* DshMobileTests */ = {
+			isa = PBXGroup;
+			children = (
+				DC0D93262AEA8490889E591F /* WorkspaceGroupingTests.swift */,
+			);
+			path = DshMobileTests;
+			sourceTree = "<group>";
+		};
 		5B02C88EEE8C345EFF4BA940 = {
 			isa = PBXGroup;
 			children = (
 				83E92FA1F7239DE990B0521F /* DshMobile */,
+				506861D88FB7211AC9C0A1FD /* DshMobileTests */,
 				675B18A1566A41ABEE4C0C46 /* DshMobileUITests */,
 				91A00150D7340B128C808A95 /* Products */,
 			);
@@ -147,6 +168,7 @@
 				E708C2C8E148BE6691F6BE3F /* ChannelStatus.swift */,
 				58110B267501FA9B03CCA1CE /* JSONValue.swift */,
 				6753C486EEA24E38003A18E3 /* Models.swift */,
+				376973B6903ED3EABB0C6E22 /* WorkspaceGrouping.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -170,6 +192,7 @@
 			isa = PBXGroup;
 			children = (
 				1B767708AEFDFF8F91AE7183 /* DshMobile.app */,
+				575BB69A985B69D1F4D54940 /* DshMobileTests.xctest */,
 				3E1FE6AF2A7FF06C34C8CEC5 /* DshMobileUITests.xctest */,
 			);
 			name = Products;
@@ -230,6 +253,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		1C4DB3A336E5DD9D73AC3152 /* DshMobileTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B8E7A2DA2294CEC1712D69EF /* Build configuration list for PBXNativeTarget "DshMobileTests" */;
+			buildPhases = (
+				80000D23B1BA9172F71A794B /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7FD3EFB64C7158B76C8C7D96 /* PBXTargetDependency */,
+			);
+			name = DshMobileTests;
+			packageProductDependencies = (
+			);
+			productName = DshMobileTests;
+			productReference = 575BB69A985B69D1F4D54940 /* DshMobileTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		3595B7447F695E82365002D0 /* DshMobile */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C9AFF2C81AEEF0FBC722D03E /* Build configuration list for PBXNativeTarget "DshMobile" */;
@@ -275,6 +316,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					1C4DB3A336E5DD9D73AC3152 = {
+						DevelopmentTeam = 7ZMX4Q865K;
+						ProvisioningStyle = Automatic;
+					};
 					3595B7447F695E82365002D0 = {
 						DevelopmentTeam = 7ZMX4Q865K;
 						ProvisioningStyle = Automatic;
@@ -302,6 +347,7 @@
 			projectRoot = "";
 			targets = (
 				3595B7447F695E82365002D0 /* DshMobile */,
+				1C4DB3A336E5DD9D73AC3152 /* DshMobileTests */,
 				772354EC9FE5F812486E72E8 /* DshMobileUITests */,
 			);
 		};
@@ -326,6 +372,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D97C8C9CBB76D87286FAB0E /* AcceptanceTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		80000D23B1BA9172F71A794B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				97173D2C8478DBE40181EF1C /* WorkspaceGroupingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -372,6 +426,7 @@
 				D921B22287B2C9BDFA001496 /* TimelineBuilder.swift in Sources */,
 				FC5C0DA1AC62F094AAB0FE85 /* TimelineCards.swift in Sources */,
 				4BA355E9355BE4180C002637 /* TimelineView.swift in Sources */,
+				FB7F046E20CF3CA2B3323FA8 /* WorkspaceGrouping.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -382,6 +437,11 @@
 			isa = PBXTargetDependency;
 			target = 3595B7447F695E82365002D0 /* DshMobile */;
 			targetProxy = D4FB96DB99154B1428247BE7 /* PBXContainerItemProxy */;
+		};
+		7FD3EFB64C7158B76C8C7D96 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3595B7447F695E82365002D0 /* DshMobile */;
+			targetProxy = 7B284CC2CCB40927C71556DB /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -407,7 +467,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = YES;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_PREVIEWS = NO;
@@ -417,7 +477,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.7;
+				MARKETING_VERSION = 0.4.8;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;
@@ -430,6 +490,25 @@
 			};
 			name = Release;
 		};
+		44B216BE14DC10E35E31AF0F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DshMobile.app/DshMobile";
+			};
+			name = Release;
+		};
 		90DA63C129A0350EB7561FAC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -438,7 +517,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DshMobile/Info.plist;
@@ -446,13 +525,32 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.7;
+				MARKETING_VERSION = 0.4.8;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C41C1F6881EC8DBCA9F9842A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile.tests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DshMobile.app/DshMobile";
 			};
 			name = Debug;
 		};
@@ -624,6 +722,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		B8E7A2DA2294CEC1712D69EF /* Build configuration list for PBXNativeTarget "DshMobileTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C41C1F6881EC8DBCA9F9842A /* Debug */,
+				44B216BE14DC10E35E31AF0F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		C7EBD19297EF6501D08015E9 /* Build configuration list for PBXProject "DshMobile" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

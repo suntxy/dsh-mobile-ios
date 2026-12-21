@@ -6,7 +6,7 @@ import XCTest
 /// (`/mobile-api/v1/admin/...`), which the simulator can reach directly.
 final class AcceptanceTests: XCTestCase {
     let app = XCUIApplication()
-    let base = "http://127.0.0.1:30800/mobile-api/v1"
+    let base = ProcessInfo.processInfo.environment["DSH_UITEST_BASE"] ?? "http://127.0.0.1:30800/mobile-api/v1"
     let defaultTitle = "write report"
 
     override func setUpWithError() throws {
@@ -1114,6 +1114,187 @@ final class AcceptanceTests: XCTestCase {
         return ((el.value as? String) ?? "") == expected
     }
 
+    func waitGone(_ el: XCUIElement, _ timeout: TimeInterval = 8) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if !el.exists { return true }
+            usleep(150_000)
+        }
+        return !el.exists
+    }
+
+    // MARK: - 0.4.8 workspace drawer mirrors dsh's workspace browser
+
+    func test13_workspaceDrawerMatchesDshUngroupedAndLiveMembership() {
+        launchAndPair()
+        ensureHome()
+
+        // 1) A normal workspace member, created through the app (default workspace = ws_mock).
+        let composer = field("home.input")
+        composer.tap()
+        composer.typeText("分组内成员")
+        button("home.send").tap()
+        XCTAssertTrue(field("composer.input").waitForExistence(timeout: 10), "新建成员会话")
+        ensureHome()
+
+        // 2) Two independent sessions with DIFFERENT cwds, created like dsh's cwd-only sessions:
+        //    they are in no workspace sessionIds ledger.
+        let a = call("POST", "/admin/mock/standalone-session", ["cwd": "/tmp/dsh-mock-indep-alpha", "title": "独立会话甲", "text": "甲"])
+        XCTAssertEqual(a.status, 200, "mock standalone A: \(a.text)")
+        let b = call("POST", "/admin/mock/standalone-session", ["cwd": "/tmp/dsh-mock-indep-beta", "title": "独立会话乙", "text": "乙"])
+        XCTAssertEqual(b.status, 200, "mock standalone B: \(b.text)")
+        let aid = ((a.json?["session"] as? [String: Any])?["sessionId"] as? String) ?? ""
+        XCTAssertFalse(aid.isEmpty, "独立会话 A 的 id")
+
+        button("home.groups").tap()
+        XCTAssertTrue(text(containing: "分组与会话").waitForExistence(timeout: 10), "打开分组抽屉")
+        XCTAssertTrue(button("group.ws:ws_mock").waitForExistence(timeout: 10), "工作区分组")
+        let ungrouped = button("group.ungrouped")
+        XCTAssertTrue(ungrouped.waitForExistence(timeout: 10), "独立会话应归入唯一的「未分组」")
+        XCTAssertEqual(ungrouped.label, "未分组")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group.cwd:")).count, 0,
+                       "不得再按 cwd 拆出分组（独立会话不应当作工作区列出）")
+
+        button("group.ws:ws_mock").tap()
+        XCTAssertTrue(waitValue(button("group.ws:ws_mock"), "expanded"), "展开工作区")
+        ungrouped.tap()
+        XCTAssertTrue(waitValue(ungrouped, "expanded"), "展开未分组")
+        XCTAssertTrue(button("group.session.分组内成员").waitForExistence(timeout: 8), "工作区成员在其工作区分组内")
+        XCTAssertTrue(button("group.session.独立会话甲").waitForExistence(timeout: 8), "独立会话甲在未分组内")
+        XCTAssertTrue(button("group.session.独立会话乙").waitForExistence(timeout: 8), "独立会话乙在未分组内")
+        attach("24a-dsh-ungrouped-bucket")
+
+        // Collapse the workspace so the ungrouped rows are the only ones on screen; the
+        // upcoming WS-driven regroup is then observable by 甲 disappearing.
+        button("group.ws:ws_mock").tap()
+        XCTAssertTrue(waitValue(button("group.ws:ws_mock"), "collapsed"), "折叠工作区")
+        XCTAssertTrue(button("group.session.独立会话甲").exists && button("group.session.独立会话乙").exists,
+                      "折叠工作区不影响未分组中的独立会话")
+
+        // 3) dsh attaches 甲 to ws_mock: gateway pushes the workspace ledger over WS and the
+        //    open drawer regroups immediately (no pull-to-refresh, no reopen).
+        let attachRes = call("POST", "/admin/mock/workspace-attach", ["workspaceId": "ws_mock", "sessionId": aid])
+        XCTAssertEqual(attachRes.status, 200, "mock attach: \(attachRes.text)")
+        XCTAssertTrue(waitGone(button("group.session.独立会话甲")), "WS frame 到达后甲移出未分组（工作区折叠中）")
+        XCTAssertTrue(button("group.session.独立会话乙").exists, "未分组的乙仍保留")
+        attach("24b-live-membership-moved-out")
+
+        button("group.ws:ws_mock").tap()
+        XCTAssertTrue(waitValue(button("group.ws:ws_mock"), "expanded"), "再展开工作区")
+        XCTAssertTrue(button("group.session.独立会话甲").waitForExistence(timeout: 8), "甲已出现在工作区分组内")
+        ungrouped.tap()
+        XCTAssertTrue(waitValue(ungrouped, "collapsed"), "折叠未分组以验证甲不在其中")
+        XCTAssertTrue(waitGone(button("group.session.独立会话乙")), "乙随折叠的未分组隐藏")
+        XCTAssertTrue(button("group.session.独立会话甲").exists, "甲属于已展开的工作区，仍在屏幕上")
+        attach("24c-live-membership-in-workspace")
+    }
+
+    // MARK: - 0.4.8 optional real-host check (skipped unless DSH_UITEST_LIVE=1)
+
+    /// Runs against the real desktop host (not the mock): requires the loopback gateway on
+    /// 127.0.0.1:30800, DSH_UITEST_LIVE=1 and DSH_UITEST_TOKEN for the read-only expectations.
+    /// It pairs a fresh simulator device and asserts the drawer equals the host's own ledger:
+    /// one group per workspace + exactly one 未分组 bucket, with dsh's visible session count.
+    func test14_liveHostWorkspaceDrawerMatchesDsh() throws {
+        guard ProcessInfo.processInfo.environment["DSH_UITEST_LIVE"] == "1" else {
+            throw XCTSkip("set DSH_UITEST_LIVE=1 and DSH_UITEST_TOKEN to run against the real dsh host")
+        }
+        let token = ProcessInfo.processInfo.environment["DSH_UITEST_TOKEN"] ?? ""
+        XCTAssertFalse(token.isEmpty, "需要只读探测设备的 token")
+
+        func liveGet(_ path: String) -> [String: Any]? {
+            var req = URLRequest(url: URL(string: base + path)!)
+            req.timeoutInterval = 8
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            var out: [String: Any]?
+            let sem = DispatchSemaphore(value: 0)
+            URLSession.shared.dataTask(with: req) { data, _, _ in
+                if let data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] { out = obj }
+                sem.signal()
+            }.resume()
+            _ = sem.wait(timeout: .now() + 10)
+            return out
+        }
+
+        let workspaces = (liveGet("/workspaces")?["workspaces"] as? [[String: Any]]) ?? []
+        let sessions = (liveGet("/sessions?archived=false")?["sessions"] as? [[String: Any]]) ?? []
+        XCTAssertGreaterThan(workspaces.count, 0, "real host should have workspaces")
+        let accounted = Set(workspaces.flatMap { ($0["sessionIds"] as? [String]) ?? [] })
+        let visible = sessions.filter { ($0["blank"] as? Bool) != true && ($0["archived"] as? Bool) != true }
+        let stray = visible.filter { !accounted.contains(($0["sessionId"] as? String) ?? "") }
+        XCTAssertGreaterThan(stray.count, 0, "real host should have independent sessions")
+        let expectedGroups = workspaces.count + 1
+        let expectedSummary = "\(expectedGroups) 个分组 · \(visible.count) 个会话"
+
+        launch(reset: true)
+        waitFor(field("pair.host"), 15, "配对页")
+        let begin = call("POST", "/admin/pair/begin", [:])
+        let code = begin.json?["code"] as? String ?? ""
+        XCTAssertEqual(code.count, 6, "真实宿主配对码：\(begin.text)")
+        let host = begin.json?["loopbackOrigin"] as? String ?? "http://127.0.0.1:30800"
+        let hostField = field("pair.host")
+        hostField.tap()
+        hostField.typeText(host)
+        dismissKeyboardIfNeeded()
+        let codeField = field("pair.code")
+        _ = scrollToHittable(codeField, maxSwipes: 5)
+        codeField.tap()
+        codeField.typeText(code)
+        dismissKeyboardIfNeeded()
+        let submit = button("pair.submit")
+        if !submit.isHittable { app.swipeUp() }
+        submit.tap()
+        XCTAssertTrue(waitForAny([field("composer.input"), field("home.input")], 25), "配对后进入主界面")
+        // The post-pair refresh briefly shows Home before auto-opening the newest session;
+        // let that transition settle so ensureHome sees the final screen.
+        sleep(2)
+        ensureHome()
+
+        button("home.groups").tap()
+        XCTAssertTrue(text(containing: "分组与会话").waitForExistence(timeout: 15), "打开分组抽屉")
+        XCTAssertTrue(button("group.ungrouped").waitForExistence(timeout: 20), "真实宿主存在唯一的未分组")
+        XCTAssertTrue(text(containing: expectedSummary).waitForExistence(timeout: 20),
+                      "分组/会话汇总应与 dsh 账本一致：期望 \(expectedSummary)")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group.cwd:")).count, 0,
+                       "0.4.8 起不再按 cwd 拆组")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group.ws:")).count, workspaces.count,
+                       "每个 dsh 工作区一组")
+        XCTAssertEqual(button("group.ungrouped").label, "未分组")
+
+        // Expand the first host workspace: its ledger members (and only members) show there.
+        let firstWs = workspaces[0]
+        let firstWsId = firstWs["workspaceId"] as? String ?? ""
+        let firstWsTitle = firstWs["title"] as? String ?? ""
+        let firstMember = visible.first { s in
+            let sid = s["sessionId"] as? String ?? ""
+            return ((firstWs["sessionIds"] as? [String]) ?? []).contains(sid)
+        }
+        let firstMemberTitle = firstMember?["title"] as? String ?? ""
+        let firstHeader = button("group.ws:\(firstWsId)")
+        XCTAssertTrue(firstHeader.exists, "工作区 \(firstWsTitle) 应显示")
+        firstHeader.tap()
+        XCTAssertTrue(waitValue(firstHeader, "expanded"), "展开第一个工作区")
+        if !firstMemberTitle.isEmpty {
+            XCTAssertTrue(button("group.session.\(firstMemberTitle)").waitForExistence(timeout: 8),
+                          "账本成员 \(firstMemberTitle) 应在其工作区分组内")
+        }
+
+        // Expand 未分组: independent sessions (many distinct cwds) all live in this one bucket.
+        let ungrouped = button("group.ungrouped")
+        ungrouped.tap()
+        XCTAssertTrue(waitValue(ungrouped, "expanded"), "展开未分组")
+        var checked = 0
+        for s in stray.prefix(4) {
+            let title = s["title"] as? String ?? ""
+            if title.isEmpty { continue }
+            XCTAssertTrue(button("group.session.\(title)").waitForExistence(timeout: 8),
+                          "未分组应列出独立会话 \(title)（cwd=\(s["cwd"] ?? "")）")
+            checked += 1
+        }
+        XCTAssertGreaterThan(checked, 1, "应验证多个 cwd 不同的独立会话同属未分组")
+        attach("25-live-dsh-workspace-drawer")
+    }
+
     func test05_appearanceSettings() {
         launchAndPair()
         ensureHome()
@@ -1247,4 +1428,5 @@ final class AcceptanceTests: XCTestCase {
         button("settings.back").tap()
         waitFor(field("home.input"), 8, "返回主页")
     }
+
 }

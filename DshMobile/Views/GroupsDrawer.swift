@@ -7,47 +7,12 @@ struct GroupsDrawer: View {
     /// Groups start collapsed so a long session list doesn't bury the group headers.
     @State private var expanded: Set<String> = []
 
-    private struct SessionGroup: Identifiable {
-        var id: String
-        var title: String
-        var path: String?
-        var updatedAt: Double?
-        var sessions: [Session]
-    }
-
-    private var groups: [SessionGroup] {
-        let live = app.sessions.filter { !$0.isArchived }
-        var used = Set<String>()
-        var out: [SessionGroup] = []
-        for w in app.workspaces {
-            let ss = live.filter { s in
-                if s.workspaceId == w.workspaceId { return true }
-                if s.workspaceId == nil, let cwd = s.cwd, !cwd.isEmpty, cwd == w.path { return true }
-                return false
-            }
-            ss.forEach { used.insert($0.sessionId) }
-            out.append(SessionGroup(id: "ws:\(w.workspaceId)",
-                                    title: w.displayTitle,
-                                    path: w.path,
-                                    updatedAt: w.updatedAt,
-                                    sessions: ss.sorted { $0.updatedAt > $1.updatedAt }))
-        }
-        let rest = live.filter { !used.contains($0.sessionId) }
-        if !rest.isEmpty {
-            let byCwd = Dictionary(grouping: rest) { s in
-                (s.cwd?.isEmpty == false) ? (s.cwd ?? "") : ""
-            }
-            let sorted = byCwd.sorted { ($0.value.map(\.updatedAt).max() ?? 0) > ($1.value.map(\.updatedAt).max() ?? 0) }
-            for (cwd, list) in sorted {
-                let title = cwd.isEmpty ? L10n.t("未分组") : PathUtil.baseName(cwd)
-                out.append(SessionGroup(id: "cwd:\(cwd)",
-                                        title: title,
-                                        path: cwd.isEmpty ? nil : cwd,
-                                        updatedAt: list.map(\.updatedAt).max(),
-                                        sessions: list.sorted { $0.updatedAt > $1.updatedAt }))
-            }
-        }
-        return out
+    /// Same derivation as dsh's Workspace browser: one group per workspace ledger,
+    /// then the single 「未分组」 bucket for sessions outside every ledger. No cwd guessing.
+    private var groups: [WorkspaceSessionGroup] {
+        WorkspaceGrouping.groups(workspaces: app.workspaces,
+                                 sessions: app.sessions,
+                                 currentSessionId: app.sessionId)
     }
 
     private var totalSessions: Int {
@@ -104,7 +69,9 @@ struct GroupsDrawer: View {
             .transition(.move(edge: .leading))
         }
         .task {
-            if app.workspaces.isEmpty { await app.refreshMeta() }
+            // Workspace membership is dsh's sessionIds ledger; reload both sides every
+            // time the drawer opens so the grouping matches the host right now.
+            await app.refreshMeta()
             await app.refreshSessions()
         }
     }
@@ -168,7 +135,7 @@ struct GroupsDrawer: View {
 
     // MARK: - group block
 
-    private func groupBlock(_ g: SessionGroup) -> some View {
+    private func groupBlock(_ g: WorkspaceSessionGroup) -> some View {
         let isOpen = expanded.contains(g.id)
         return VStack(alignment: .leading, spacing: 0) {
             Button {

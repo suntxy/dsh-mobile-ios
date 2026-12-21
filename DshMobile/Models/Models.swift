@@ -307,6 +307,9 @@ struct Workspace: Codable, Identifiable, Equatable {
     var path: String
     var title: String?
     var updatedAt: Double?
+    /// dsh's authoritative membership ledger (gateway 0.4.8+). `nil` only means
+    /// the gateway predates the ledger field; membership is never inferred from cwd.
+    var sessionIds: [String]?
 
     var id: String { workspaceId }
     var displayTitle: String { title ?? (path as NSString).lastPathComponent }

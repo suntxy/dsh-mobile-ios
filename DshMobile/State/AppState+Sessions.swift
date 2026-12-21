@@ -29,10 +29,9 @@ extension AppState {
         async let overviewTask: Overview? = try? api.overview()
         let (m, w, o) = await (modelsTask, workspacesTask, overviewTask)
         if let m { models = m }
-        if let w {
-            let list = w.workspaces ?? []
-            if !list.isEmpty || workspaces.isEmpty { workspaces = list }
-        }
+        // A successful response is authoritative — including an empty list (the last
+        // workspace was deleted on dsh, so its sessions now belong to 未分组).
+        if let w, let list = w.workspaces { workspaces = list }
         if let o { overview = o; if o.hostName != nil || o.dshVersion != nil {
             var h = hostInfo ?? HostInfo()
             if let n = o.hostName, !n.isEmpty { h.name = n }

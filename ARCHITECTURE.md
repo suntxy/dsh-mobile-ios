@@ -164,7 +164,7 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 
 ## 7. 测试策略
 
-- **单元测试（`DshMobileTests`）**：14 条。`WorkspaceGroupingTests` 6 条；`StepGroupSummaryTests` 6 条（工具分类、计数排名、dsh 标题合成、实时标题）；`TimelineBuilderGroupingTests` 2 条（阶段回复断组、`workspace/changes` 卡片按 seq 插入）。
+- **单元测试（`DshMobileTests`）**：15 条。`WorkspaceGroupingTests` 6 条；`StepGroupSummaryTests` 6 条（工具分类、计数排名、dsh 标题合成、实时标题）；`TimelineBuilderGroupingTests` 3 条（阶段回复断组、`workspace/changes` 卡片按 seq 插入、turn/end 之后宣告仍排在分隔线前）。
 - **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/停止、审批与免确认切换、模型切换、分组抽屉（含 0.4.8 未分组与 WS 实时改归属）、文件预览与上限、媒体播放、离线回滚等 15 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.9 关键步骤分组、本轮改动卡片 diff 与会话面板）。0.4.9 起关键步骤默认折叠，`expandLastStep()` 会先点最新 `timeline.steps` 组标题。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生）。

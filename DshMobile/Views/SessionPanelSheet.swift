@@ -13,6 +13,7 @@ struct SessionPanelSheet: View {
     @State private var error: String?
     @State private var cancelling: Set<String> = []
     @State private var showAllJobs = false
+    @State private var showAllTerminals = false
 
     private var workspace: Workspace? {
         guard let wid = app.session?.workspaceId else { return nil }
@@ -187,7 +188,7 @@ struct SessionPanelSheet: View {
                     }
                 }
             }
-            if jobs.count > 0 {
+            if jobs.count > 0 || terminals.count > 0 {
                 Button {
                     dismiss()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { app.openRoute(.jobs) }
@@ -269,6 +270,10 @@ struct SessionPanelSheet: View {
 
     // MARK: - terminals
 
+    private var visibleTerminals: [PanelTerminal] {
+        showAllTerminals ? terminals : Array(terminals.prefix(5))
+    }
+
     private var terminalsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: L10n.t("终端会话"), trailing: L10n.f("%@ 个", "\(terminals.count)"))
@@ -281,7 +286,7 @@ struct SessionPanelSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(terminals.prefix(5).enumerated()), id: \.element.id) { idx, t in
+                        ForEach(Array(visibleTerminals.enumerated()), id: \.element.id) { idx, t in
                             HStack(spacing: 7) {
                                 Circle().fill(t.running ? Palette.green : Palette.faint).frame(width: 7, height: 7)
                                 VStack(alignment: .leading, spacing: 1) {
@@ -294,7 +299,20 @@ struct SessionPanelSheet: View {
                                 Pill(text: t.running ? L10n.t("运行中") : L10n.t("已结束"), tone: t.running ? .green : .neutral)
                             }
                             .padding(.horizontal, 12).padding(.vertical, 8)
-                            if idx < min(terminals.count, 5) - 1 { divider }
+                            if idx < visibleTerminals.count - 1 { divider }
+                        }
+                        if terminals.count > 5 {
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.18)) { showAllTerminals.toggle() }
+                            } label: {
+                                Text(showAllTerminals ? L10n.t("收起") : L10n.f("展开全部 %@ 个终端", "\(terminals.count)"))
+                                    .font(Font.dshScaled(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(Palette.accentInk)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                            }
+                            .buttonStyle(PressableStyle())
+                            .accessibilityIdentifier("panel.terminals.toggle")
                         }
                     }
                 }
@@ -355,7 +373,8 @@ struct SessionPanelSheet: View {
     private func parseTerminal(_ v: JSONValue) -> PanelTerminal {
         let id: String = firstString([v["terminalId"], v["terminal_id"], v["tid"], v["id"]]) ?? UUID().uuidString
         let title: String = firstString([v["title"], v["name"], v["command"]]) ?? L10n.f("终端 %@", "\(id.prefix(8))")
-        let status: String = firstString([v["status"]]) ?? ""
+        // HostBridge.terminals normalises dsh's terminal `state` (not `status` / `running`).
+        let status: String = firstString([v["status"], v["state"]]) ?? ""
         var running = status.lowercased() == "running"
         if let b = v["running"]?.bool { running = b }
         return PanelTerminal(id: id, title: title, cwd: firstString([v["cwd"], v["path"]]), running: running)
@@ -371,7 +390,7 @@ struct PanelJob: Identifiable, Equatable {
     var exitCode: Int?
     var isRunning: Bool {
         let s = status.lowercased()
-        return s == "running" || s == "queued" || s == "pending"
+        return s == "running" || s == "queued" || s == "pending" || s == "stopping"
     }
 }
 

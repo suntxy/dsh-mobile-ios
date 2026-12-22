@@ -90,4 +90,25 @@ final class TimelineBuilderGroupingTests: XCTestCase {
         XCTAssertEqual(seq, 3)
         XCTAssertEqual(decoded, summary)
     }
+
+    func testWorkspaceChangesAnnouncedAfterTurnEndStillSitsBeforeItsDivider() {
+        // dsh's fallback recorder can append workspace/changes after turn/end. The card must
+        // stay attached to the completed turn instead of appearing below its divider.
+        let events: [SessionEvent] = [
+            event(1, "user/message", ["content": [["type": "text", "text": "写报告"]]]),
+            assistant(2, text: "最终答复"),
+            event(3, "turn/end", ["turn": 1, "reason": ["kind": "completed"]]),
+            event(4, "workspace/changes", ["turn": 1]),
+        ]
+        let summary = WorkspaceChangesSummary(
+            seq: 4, turn: 1, cwd: "/tmp/work",
+            files: [WorkspaceChangedFile(path: "report.md", display: "report.md", added: 7, deleted: 2, binary: nil, oversized: nil)],
+            total: 1, added: 7, deleted: 2)
+        let items = build(events, changes: [4: summary])
+        let cardIndex = items.firstIndex { if case .turnChanges = $0 { return true }; return false }
+        let dividerIndex = items.firstIndex { if case .divider = $0 { return true }; return false }
+        XCTAssertNotNil(cardIndex)
+        XCTAssertNotNil(dividerIndex)
+        if let cardIndex, let dividerIndex { XCTAssertLessThan(cardIndex, dividerIndex) }
+    }
 }

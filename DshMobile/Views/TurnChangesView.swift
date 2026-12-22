@@ -200,7 +200,7 @@ struct TurnChangesSheet: View {
                     .font(Font.dshScaled(size: 13.5, weight: .semibold))
                     .foregroundStyle(Palette.text)
                 if let cwd = summary.cwd, !cwd.isEmpty {
-                    Text(shortPath(cwd))
+                    Text(cwd)
                         .font(Typo.mono(10.5))
                         .foregroundStyle(Palette.faint)
                         .lineLimit(1)
@@ -331,13 +331,6 @@ struct TurnChangesSheet: View {
         if d.before == false, d.after == true { return L10n.t("新建文件") }
         if d.before == true, d.after == false { return L10n.t("删除文件") }
         return L10n.t("修改文件")
-    }
-
-    private func shortPath(_ path: String) -> String {
-        let home = NSHomeDirectory()
-        if path == home { return "~" }
-        if path.hasPrefix(home + "/") { return "~" + path.dropFirst(home.count) }
-        return path
     }
 
     private func load() async {

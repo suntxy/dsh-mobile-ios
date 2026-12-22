@@ -777,5 +777,6 @@ extension L10n {
         "查看全部任务与终端": "View all jobs & terminals",
         "正在读取终端…": "Loading terminals…",
         "加载会话面板": "load session panel",
+        "展开全部 %@ 个终端": "Show all %@ terminals",
     ]
 }

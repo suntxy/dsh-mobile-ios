@@ -22,7 +22,7 @@ struct JobsView: View {
         var startedAt: Double?
         var endedAt: Double?
         var exitCode: Int?
-        var isRunning: Bool { status.lowercased() == "running" || status.lowercased() == "queued" || status.lowercased() == "pending" }
+        var isRunning: Bool { ["running", "queued", "pending", "stopping"].contains(status.lowercased()) }
     }
 
     struct TerminalRow: Identifiable, Equatable {
@@ -350,7 +350,8 @@ struct JobsView: View {
     private func parseTerminal(_ v: JSONValue) -> TerminalRow {
         let id: String = firstString([v["terminalId"], v["terminal_id"], v["tid"], v["id"]]) ?? UUID().uuidString
         let title: String = firstString([v["title"], v["name"], v["command"]]) ?? L10n.f("终端 %@", "\(id.prefix(8))")
-        let status: String = firstString([v["status"]]) ?? ""
+        // HostBridge.terminals normalises dsh's terminal `state` (not `status` / `running`).
+        let status: String = firstString([v["status"], v["state"]]) ?? ""
         var running: Bool = status.lowercased() == "running"
         if let b = v["running"]?.bool { running = b }
         return TerminalRow(id: id,

@@ -178,6 +178,10 @@ enum TimelineBuilder {
 
         var fileOrder: [String] = []
         var filesByPath: [String: FileChip] = [:]
+        // Used to keep a turn's deliverables before its "本轮完成" divider even when dsh's
+        // fallback recorder appends workspace/changes right after turn/end.
+        var lastTurnEndDividerIndex: Int?
+        var lastTurnEndTurn: Int?
 
         for ev in events {
             let d = ev.data
@@ -264,7 +268,14 @@ enum TimelineBuilder {
                 // The event only names its turn; the host-side summary is fetched separately
                 // and keyed by the announcing event's seq. Missing summary -> no card.
                 if let summary = changes[ev.seq] {
-                    items.append(.turnChanges(id: "\(ev.seq)", seq: ev.seq, summary: summary))
+                    let card = TimelineItem.turnChanges(id: "\(ev.seq)", seq: ev.seq, summary: summary)
+                    if let divider = lastTurnEndDividerIndex, lastTurnEndTurn == summary.turn,
+                       divider == items.count - 1 {
+                        items.insert(card, at: divider)
+                        lastTurnEndDividerIndex = divider + 1
+                    } else {
+                        items.append(card)
+                    }
                 }
 
             case "turn/end":
@@ -279,6 +290,8 @@ enum TimelineBuilder {
                 default: label = L10n.t("本轮结束"); tone = .neutral
                 }
                 items.append(.divider(id: "\(ev.seq)", text: label, tone: tone))
+                lastTurnEndDividerIndex = items.count - 1
+                lastTurnEndTurn = turn
 
             default:
                 break

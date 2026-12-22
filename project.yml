@@ -34,7 +34,7 @@ targets:
       properties:
         CFBundleDisplayName: dsh mobile
         CFBundleShortVersionString: "0.4.9"
-        CFBundleVersion: "9"
+        CFBundleVersion: "10"
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.developer-tools
         UILaunchScreen:
@@ -72,7 +72,7 @@ targets:
         INFOPLIST_FILE: DshMobile/Info.plist
         ENABLE_PREVIEWS: NO
         MARKETING_VERSION: "0.4.9"
-        CURRENT_PROJECT_VERSION: "9"
+        CURRENT_PROJECT_VERSION: "10"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: NO

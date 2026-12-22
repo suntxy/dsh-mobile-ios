@@ -319,7 +319,7 @@ extension AppState {
             let activeKind = ChannelKind.of(host: activeHost)
             let body: JSONValue = .object([
                 "current": .string(activeKind.rawValue),
-                "appVersion": .string("0.4.8"),
+                "appVersion": .string("0.4.9"),
                 "platform": .string("iOS"),
                 "probes": .array(probeList),
             ])

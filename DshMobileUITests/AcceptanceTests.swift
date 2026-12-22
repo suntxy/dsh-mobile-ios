@@ -203,6 +203,19 @@ final class AcceptanceTests: XCTestCase {
     @discardableResult
     func expandLastStep(_ prefix: String = "step.tool.", timeout: TimeInterval = 12) -> XCUIElement? {
         dismissKeyboardIfNeeded()
+        // 0.4.9: dsh-style key-step groups start collapsed; tapping the group header reveals
+        // its step rows. Always target the last group (the one holding the latest tool call) —
+        // older groups may still be expanded from an earlier assertion in the same test.
+        let headers = app.buttons.matching(identifier: "timeline.steps")
+        let headerDeadline = Date().addingTimeInterval(timeout)
+        while headers.count == 0 && Date() < headerDeadline { usleep(200_000) }
+        if headers.count > 0 {
+            let header = headers.element(boundBy: headers.count - 1)
+            if (header.value as? String) == "collapsed" {
+                if !(header.exists && header.isHittable) { _ = scrollToHittable(header, maxSwipes: 5) }
+                if header.exists && header.isHittable { header.tap(); usleep(350_000) }
+            }
+        }
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
         let deadline = Date().addingTimeInterval(timeout)
         while rows.count == 0 && Date() < deadline { usleep(200_000) }
@@ -1427,6 +1440,94 @@ final class AcceptanceTests: XCTestCase {
         waitFor(button("settings.back"), 8, "返回设置主页")
         button("settings.back").tap()
         waitFor(field("home.input"), 8, "返回主页")
+    }
+
+    // MARK: - 0.4.9 · dsh key-step groups / turn changes / session panel
+
+    func test15_keyStepsTurnChangesAndSessionPanel() {
+        launchAndPair()
+        ensureHome()
+
+        let input = field("home.input")
+        input.tap()
+        input.typeText("写一份报告")
+        button("home.send").tap()
+        waitFor(field("composer.input"), 10, "进入新会话")
+        waitFor(button("approve.allow"), 18, "写文件审批")
+        button("approve.allow").tap()
+        XCTAssertTrue(text(containing: "报告已写入").waitForExistence(timeout: 20), "本轮完成")
+
+        // Key-step groups: dsh splits a turn at stage replies. The mock turn has an intro reply
+        // (with its thinking) and then the write_file step, so there should be two groups.
+        let headers = app.buttons.matching(identifier: "timeline.steps")
+        let hDeadline = Date().addingTimeInterval(12)
+        while headers.count < 2 && Date() < hDeadline { usleep(200_000) }
+        XCTAssertGreaterThanOrEqual(headers.count, 2, "dsh 关键步骤应按阶段分成多组")
+        for i in 0..<headers.count {
+            XCTAssertEqual(headers.element(boundBy: i).value as? String, "collapsed",
+                           "关键步骤组 \(i) 应默认折叠")
+        }
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.'")).count, 0,
+                       "折叠时不应暴露步骤行")
+        XCTAssertFalse(text(containing: "用户希望生成报告文件").exists, "思考过程应默认隐藏")
+        XCTAssertFalse(text(containing: "好的，我来整理一份报告").exists, "阶段回复作为折叠 note 默认隐藏")
+        XCTAssertTrue(headers.element(boundBy: headers.count - 1).label.contains("已写入文件"),
+                      "关键步骤标题应使用 dsh 的活动摘要：\(headers.element(boundBy: headers.count - 1).label)")
+        XCTAssertTrue(headers.element(boundBy: 0).label.contains("已完成分析"), "纯思考组标题")
+        attach("27a-key-step-groups-collapsed")
+
+        let lastHeader = headers.element(boundBy: headers.count - 1)
+        XCTAssertTrue(scrollToHittable(lastHeader, maxSwipes: 8), "滚到最后的关键步骤组")
+        lastHeader.tap()
+        XCTAssertTrue(waitValue(lastHeader, "expanded"), "点击关键步骤组才展开")
+        let toolRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.tool.'"))
+        XCTAssertGreaterThan(toolRows.count, 0, "展开后显示工具步骤")
+        attach("27b-key-step-groups-expanded")
+
+        // 0.4.9 turn changes: dsh presents the files changed by this turn + line counts at the end.
+        let cards = app.buttons.matching(NSPredicate(format:
+            "identifier BEGINSWITH %@ AND NOT identifier CONTAINS %@ AND NOT identifier CONTAINS %@",
+            "turn.changes.", ".file.", ".toggle"))
+        let card = cards.firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "轮末应出现本轮改动卡片")
+        XCTAssertTrue(card.label.contains("本轮改动"), "改动卡片标题：\(card.label)")
+        XCTAssertTrue(card.label.contains("已编辑 report.md"), "改动卡片应列出文件：\(card.label)")
+        XCTAssertTrue(button("turn.changes.file.0").exists, "改动文件行应可点")
+        XCTAssertTrue(scrollToHittable(card, maxSwipes: 10), "滚动到改动卡片")
+        attach("27c-turn-changes-card")
+        card.tap()
+        XCTAssertTrue(text(containing: "第 1 轮 · 1 个文件").waitForExistence(timeout: 10), "打开本轮改动对比")
+        let fileChip = button("changes.file.0")
+        XCTAssertTrue(fileChip.waitForExistence(timeout: 6), "改动的文件选择 chip")
+        XCTAssertTrue(waitValue(fileChip, "selected"), "默认选中改动的文件")
+        XCTAssertTrue(text(containing: "任务报告").waitForExistence(timeout: 15), "本轮 diff 文本")
+        attach("27d-turn-changes-diff")
+        button("changes.close").tap()
+        waitFor(field("composer.input"), 8, "关闭本轮改动")
+
+        // 0.4.9 session panel: environment + background job + cancel.
+        let seeded = call("POST", "/admin/mock/session-job", [
+            "jobId": "job_ui_1", "title": "UI 测试后台任务", "command": "npm run dev", "status": "running",
+        ])
+        XCTAssertEqual(seeded.status, 200, "seed mock job: \(seeded.text)")
+        XCTAssertTrue(button("timeline.panel").waitForExistence(timeout: 8), "会话面板入口")
+        button("timeline.panel").tap()
+        XCTAssertTrue(field("panel.environment").waitForExistence(timeout: 10), "会话面板 · 运行环境")
+        for t in ["工作目录", "工作区", "模型", "审批模式", "宿主"] {
+            XCTAssertTrue(text(containing: t).exists, "会话面板应有 \(t)")
+        }
+        XCTAssertTrue(text(containing: "后台任务").exists, "会话面板 · 后台任务")
+        XCTAssertTrue(text(containing: "UI 测试后台任务").waitForExistence(timeout: 10), "后台任务行/名称")
+        XCTAssertTrue(text(containing: "终端会话").exists, "会话面板 · 终端")
+        attach("27e-session-panel-environment-jobs")
+        button("panel.job.cancel.job_ui_1").tap()
+        let cancelGone = Date().addingTimeInterval(8)
+        while button("panel.job.cancel.job_ui_1").exists && Date() < cancelGone { usleep(200_000) }
+        XCTAssertFalse(button("panel.job.cancel.job_ui_1").exists, "取消后 running 状态消失")
+        XCTAssertTrue(text(containing: "cancelled").waitForExistence(timeout: 4), "后台任务已取消")
+        attach("27f-session-panel-job-cancelled")
+        button("panel.close").tap()
+        waitFor(field("composer.input"), 8, "关闭会话面板")
     }
 
 }

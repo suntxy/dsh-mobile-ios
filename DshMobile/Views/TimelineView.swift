@@ -17,6 +17,7 @@ struct TimelineView: View {
     @State private var paletteDismissed = false
     @State private var showRename = false
     @State private var showShare = false
+    @State private var showPanel = false
     @State private var shareText = ""
     @State private var exporting = false
     @FocusState private var inputFocused: Bool
@@ -164,6 +165,9 @@ struct TimelineView: View {
         .sheet(isPresented: $showShare) {
             ActivityView(items: [shareText])
         }
+        .sheet(isPresented: $showPanel) {
+            SessionPanelSheet().environmentObject(app)
+        }
     }
 
     private func handleKeyboardFrame(_ note: Notification) {
@@ -228,6 +232,20 @@ struct TimelineView: View {
                 }
             }
             Spacer(minLength: 4)
+            Button {
+                inputFocused = false
+                showPanel = true
+            } label: {
+                Image(systemName: "sidebar.right")
+                    .font(Font.dshScaled(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Palette.surface2))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t("会话面板"))
+            .accessibilityIdentifier("timeline.panel")
             ModeCapsule(compact: true)
             sessionMenu
         }
@@ -240,6 +258,7 @@ struct TimelineView: View {
         Menu {
             Button { inputFocused = false; app.closeSession() } label: { Label(L10n.t("新建会话"), systemImage: "square.and.pencil") }
             Divider()
+            Button { inputFocused = false; showPanel = true } label: { Label(L10n.t("会话面板"), systemImage: "sidebar.right") }
             Button { app.openRoute(.changes) } label: { Label(L10n.t("结果文件与变更"), systemImage: "doc.on.doc") }
             Button { app.openRoute(.jobs) } label: { Label(L10n.t("任务与终端"), systemImage: "terminal") }
             Button { Task { await app.loadSession(mode: .replace) } } label: { Label(L10n.t("刷新时间线"), systemImage: "arrow.clockwise") }
@@ -656,6 +675,8 @@ struct TimelineRow: View {
             TurnDivider(text: text, tone: tone)
         case .files(_, let chips):
             ResultsChipsCard(chips: chips)
+        case .turnChanges(_, _, let summary):
+            TurnChangesCard(summary: summary)
         case .steps(_, let steps):
             KeyStepsBlock(steps: steps)
         }

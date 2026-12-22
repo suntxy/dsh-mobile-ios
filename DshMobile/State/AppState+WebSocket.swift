@@ -226,6 +226,9 @@ extension AppState {
             streamingText = ""
             streamingReasoning = ""
             streamActive = false
+        case "workspace/changes":
+            // The event names its turn only; pull the host's summary for this seq.
+            if let sid = sessionId { Task { await loadWorkspaceChanges(sid) } }
         case "turn/end":
             streamingText = ""
             streamingReasoning = ""
@@ -290,6 +293,7 @@ extension AppState {
                 for f in d.files { m[f.path] = f }
                 diffMap = m
             }
+            await loadWorkspaceChanges(sid)
         } catch let e as APIError where e.isUnauthorized {
             signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true)
         } catch { /* ignore */ }

@@ -529,11 +529,14 @@ struct ResultsChipsCard: View {
 /// (full thinking text, command/output preview, decision trace, open-result entry).
 struct KeyStepsBlock: View {
     let steps: [TimelineStep]
-    @State private var listExpanded = true
+    /// dsh's standard presentation: a process group starts collapsed; tapping its header reveals it.
+    @State private var listExpanded = false
     @State private var expandedStepId: String?
 
     private var liveCount: Int { steps.filter { $0.isLive }.count }
     private var failedCount: Int { steps.filter { $0.isFailed }.count }
+    private var groupTitle: String { StepGroupSummary.title(for: steps) }
+    private var leadingKind: StepActivityKind { StepGroupSummary.leadingKind(for: steps) }
 
     private var summary: (text: String, tone: Tone, icon: String) {
         if liveCount > 0 { return (L10n.t("进行中"), .accent, "ellipsis.circle.fill") }
@@ -566,12 +569,20 @@ struct KeyStepsBlock: View {
             withAnimation(.easeInOut(duration: 0.18)) { listExpanded.toggle() }
         } label: {
             HStack(spacing: 7) {
-                Image(systemName: "list.bullet.indent")
-                    .font(Font.dshScaled(size: 11, weight: .semibold))
+                Image(systemName: leadingKind.iconName)
+                    .font(Font.dshScaled(size: 11.5, weight: .semibold))
                     .foregroundStyle(Palette.accentInk)
-                Text(L10n.f("关键步骤 · %@ 步", "\(steps.count)"))
-                    .font(Font.dshScaled(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.muted)
+                    .frame(width: 16)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(groupTitle)
+                        .font(Font.dshScaled(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                    Text(L10n.f("关键步骤 · %@ 步", "\(steps.count)"))
+                        .font(Font.dshScaled(size: 10.5))
+                        .foregroundStyle(Palette.faint)
+                        .lineLimit(1)
+                }
                 Spacer(minLength: 4)
                 Pill(text: summary.text, tone: summary.tone, icon: summary.icon)
                 Image(systemName: listExpanded ? "chevron.down" : "chevron.right")
@@ -583,7 +594,8 @@ struct KeyStepsBlock: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel(L10n.f("关键步骤 · %@ 步 · %@", "\(steps.count)", "\(summary.text)"))
+        .accessibilityLabel(L10n.f("关键步骤 · %@ · %@ 步 · %@", groupTitle, "\(steps.count)", "\(summary.text)"))
+        .accessibilityValue(listExpanded ? "expanded" : "collapsed")
         .accessibilityIdentifier("timeline.steps")
     }
 

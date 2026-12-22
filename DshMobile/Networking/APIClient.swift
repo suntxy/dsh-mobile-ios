@@ -102,7 +102,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.8", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.9", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -347,6 +347,16 @@ final class APIClient {
 
     func diffFile(_ sid: String, path: String) async throws -> FileDiff {
         try await request("GET", "/sessions/\(escape(sid))/diffs/file", query: ["path": path])
+    }
+
+    /// Per-turn changed-file summaries announced by dsh's `workspace/changes` events.
+    func workspaceChanges(_ sid: String) async throws -> WorkspaceChangesResponse {
+        try await request("GET", "/sessions/\(escape(sid))/changes")
+    }
+
+    /// Turn-start vs turn-end diff for one file listed in a `workspace/changes` summary.
+    func workspaceChangeDiff(_ sid: String, seq: Int, index: Int) async throws -> WorkspaceFileDiff {
+        try await request("GET", "/sessions/\(escape(sid))/changes/\(seq)/file/\(index)")
     }
 
     func exportMarkdown(_ sid: String) async throws -> String {

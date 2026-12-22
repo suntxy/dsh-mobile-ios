@@ -178,6 +178,7 @@ extension AppState {
             streamActive = false
             diffMap = [:]
             diffsInfo = nil
+            workspaceChanges = [:]
             timelineError = nil
         }
         sessionId = id
@@ -203,6 +204,7 @@ extension AppState {
         resolved = [:]
         diffMap = [:]
         diffsInfo = nil
+        workspaceChanges = [:]
         streamingText = ""
         streamingReasoning = ""
         streamActive = false
@@ -246,6 +248,7 @@ extension AppState {
                 for f in d.files { m[f.path] = f }
                 diffMap = m
             }
+            await loadWorkspaceChanges(sid)
         } catch let e as APIError {
             if e.isUnauthorized {
                 signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true)
@@ -256,6 +259,22 @@ extension AppState {
         } catch {
             if sid == sessionId, mode == .replace { timelineError = error.localizedDescription }
         }
+    }
+
+    /// Fetch dsh's per-turn `workspace/changes` summaries for the loaded event window.
+    /// The visible event only carries its turn; the host-side summary is keyed by its seq.
+    func loadWorkspaceChanges(_ sid: String) async {
+        guard let res = try? await api.workspaceChanges(sid) else { return }
+        guard sid == sessionId else { return }
+        // dsh keeps the latest announcement per turn (earlier ones are superseded).
+        var latestByTurn: [Int: WorkspaceChangesSummary] = [:]
+        for c in res.changes ?? [] where c.files.count > 0 || (c.total ?? 0) > 0 {
+            if let old = latestByTurn[c.turn], old.seq > c.seq { continue }
+            latestByTurn[c.turn] = c
+        }
+        var bySeq: [Int: WorkspaceChangesSummary] = [:]
+        for c in latestByTurn.values { bySeq[c.seq] = c }
+        workspaceChanges = bySeq
     }
 
     func applyEventsPage(_ page: EventsPage, replace: Bool) {

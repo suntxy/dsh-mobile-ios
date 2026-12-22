@@ -161,6 +161,8 @@ final class AppState: ObservableObject {
     @Published var resolved: [String: ResolvedApproval] = [:]
     @Published var diffMap: [String: DiffFileItem] = [:]
     @Published var diffsInfo: DiffsResponse?
+    /// Per-turn changed-file summaries (dsh workspace/changes), keyed by the announcing event seq.
+    @Published var workspaceChanges: [Int: WorkspaceChangesSummary] = [:]
     @Published var streamingText = ""
     @Published var streamingReasoning = ""
     @Published var streamActive = false
@@ -197,7 +199,8 @@ final class AppState: ObservableObject {
                                      streamingText: streamingText,
                                      streamingReasoning: streamingReasoning,
                                      streamActive: streamActive,
-                                     diffMap: diffMap)
+                                     diffMap: diffMap,
+                                     changes: workspaceChanges)
     }
 
     var currentPolicy: String { effectivePolicy(for: session).policy }
@@ -316,6 +319,7 @@ final class AppState: ObservableObject {
         knownApprovalAids = []
         diffMap = [:]
         diffsInfo = nil
+        workspaceChanges = [:]
         streamingText = ""
         streamingReasoning = ""
         streamActive = false

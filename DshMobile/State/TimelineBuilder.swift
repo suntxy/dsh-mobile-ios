@@ -116,6 +116,8 @@ enum TimelineItem: Identifiable, Equatable {
     case approval(Approval)
     case divider(id: String, text: String, tone: Tone)
     case files(id: String, chips: [FileChip])
+    /// Completed-turn deliverables: the files this turn changed, with the host's line counts.
+    case turnChanges(id: String, seq: Int, summary: WorkspaceChangesSummary)
     /// Collapsed group of intermediate process steps between user input and the final answer.
     case steps(id: String, steps: [TimelineStep])
 
@@ -128,6 +130,7 @@ enum TimelineItem: Identifiable, Equatable {
         case .approval(let a): return "approval-\(a.aid)"
         case .divider(let id, _, _): return "d-\(id)"
         case .files(let id, _): return "f-\(id)"
+        case .turnChanges(let id, _, _): return "changes-\(id)"
         case .steps(let id, _): return "steps-\(id)"
         }
     }
@@ -150,7 +153,8 @@ enum TimelineBuilder {
                       streamingText: String,
                       streamingReasoning: String,
                       streamActive: Bool,
-                      diffMap: [String: DiffFileItem]) -> [TimelineItem] {
+                      diffMap: [String: DiffFileItem],
+                      changes: [Int: WorkspaceChangesSummary] = [:]) -> [TimelineItem] {
         var items: [TimelineItem] = []
         var toolIndexByCallId: [String: Int] = [:]
         var usedAids = Set<String>()
@@ -256,6 +260,13 @@ enum TimelineBuilder {
                     fileOrder.append(f)
                 }
 
+            case "workspace/changes":
+                // The event only names its turn; the host-side summary is fetched separately
+                // and keyed by the announcing event's seq. Missing summary -> no card.
+                if let summary = changes[ev.seq] {
+                    items.append(.turnChanges(id: "\(ev.seq)", seq: ev.seq, summary: summary))
+                }
+
             case "turn/end":
                 let kind = d?["reason"]?["kind"]?.string ?? "completed"
                 let turn = d?["turn"]?.int
@@ -305,10 +316,13 @@ enum TimelineBuilder {
 
     // MARK: - key steps folding
 
-    /// Hide thinking, completed tool calls and intermediate assistant notes inside compact
-    /// `.steps` groups. Only the user message and the final assistant answer of each turn
-    /// stay in the main flow. Tools waiting for approval always stay visible (so the inline
-    /// approval card is immediately actionable), as do orphan approvals and result chips.
+    /// Mirror dsh's Workspace/chat process grouping: consecutive process content (thinking +
+    /// tool calls) becomes one collapsible group, and an assistant reply ends that group.
+    /// A turn with stage replies therefore shows several separate key-step groups; the final
+    /// answer stays in the main flow while stage replies remain as collapsed notes inside
+    /// their preceding group (the app's existing "only the final answer" presentation).
+    /// Tools waiting for approval always stay visible so the inline approval card is
+    /// immediately actionable.
     private static func collapseSteps(_ flat: [TimelineItem]) -> [TimelineItem] {
         var out: [TimelineItem] = []
         var pending: [TimelineStep] = []
@@ -352,14 +366,16 @@ enum TimelineBuilder {
                     appendStep(.tool(t))
                 }
             case .assistant(let id, let text, let streaming):
-                // The last assistant text of a turn is the final answer; earlier ones are notes.
                 if isFinalAssistant(at: idx) {
                     flush()
                     out.append(item)
                 } else {
+                    // The reply is a group boundary in dsh: the note closes this group and
+                    // following process content starts a new key-step group.
                     appendStep(.note(id: id, text: text))
+                    flush()
                 }
-            case .user, .divider, .approval, .files, .steps:
+            case .user, .divider, .approval, .files, .steps, .turnChanges:
                 flush()
                 out.append(item)
             }

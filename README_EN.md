@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.11%20(12)-lightgrey" alt="0.4.11 (12)">
+  <img src="https://img.shields.io/badge/version-0.4.12%20(13)-lightgrey" alt="0.4.12 (13)">
 </p>
 
 ---
@@ -32,7 +32,7 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
 - **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.11 (12)`, in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.12 (13)`, in beta.
 
 ## Features
 
@@ -40,7 +40,9 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - Opens straight into the most recent session; bottom banner switches between Sessions / Schedules / Settings
 - Top-left groups button mirrors dsh's workspace browser: each workspace lists its sessions from its authoritative `sessionIds` ledger, and every independent session outside all workspaces goes into one “Ungrouped” bucket at the end (never split into fake workspaces by cwd); membership changes sync live over WebSocket; tap a session to open it
 - **Compact intermediate process** over WebSocket: the main transcript foregrounds your input and the model's final answer. Each turn's work settles into one quiet tertiary line with status and elapsed time, followed by at most three dsh activity summaries ("Ran commands", "Modified files", "Retried model request" — ranked by distinct call count). Tapping the status line or any key step opens a small bottom sheet with that turn's process details: thinking is a single-line preview until expanded, tool rows reuse the existing detail card, and interim replies, retry delays/failure reasons and full outputs stay on demand. Chain-of-thought, stage replies and tool cards no longer take over the transcript, and normal completed turns no longer add a "Turn N complete" rule
-- End-of-turn "Changes this turn": reads dsh's `workspace/changes` summary, lists the files changed in the turn with +/- line counts, and opens that turn's per-file diff on tap
+- **Full-width model answers**: the final answer is plain Markdown spanning the full transcript width with the same left edge as the compact process strip; the old avatar/sparkles gutter and its left indentation are gone, so paragraphs, lists, quotes and code blocks no longer sit shifted to the right
+- **History paged by whole user turns**: the first load fetches the latest 8 user rounds, each with its question, full process, final answer and end-of-turn changes. Even when a turn contains hundreds of tool events its question stays in the page. Scrolling up and tapping “Load earlier messages” fetches 8 more complete earlier rounds (repeatable back to the start); the button shows progress and disappears after the oldest round loads
+- End-of-turn "Changes this turn": reads dsh's `workspace/changes` summary and is **collapsed by default**, showing only the changed-file count and +/- totals; tap to reveal the file rows and line counts, then tap a file for that turn's diff
 - Top-bar "Session panel": environment (working directory, workspace, model, permission preset, host) plus background jobs (cancellable) and terminal sessions, refreshing while open
 - Only valuable content is shown: harness-injected `user/message` context (`<system-reminder>` time/runtime context, skill catalog, model-switch notices, background job / subagent notices…) never appears in the session window, user-bubble count or exports
 - Tool-call approvals: inline "Approve / Allow for this session / Deny" cards; permissions come from and stay live-synced with dsh `permissionPresets`, and approval behaviour follows the host preset

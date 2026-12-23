@@ -102,7 +102,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.11", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.12", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -339,9 +339,10 @@ final class APIClient {
         try await request("POST", "/sessions/\(escape(sid))/approvals/\(escape(aid))", body: ["decision": .string(decision)])
     }
 
-    func events(_ sid: String, beforeSeq: Int? = nil, limit: Int = 200) async throws -> EventsPage {
+    func events(_ sid: String, beforeSeq: Int? = nil, limit: Int = 200, turns: Int? = nil) async throws -> EventsPage {
         var q: [String: String] = ["limit": String(limit)]
         if let beforeSeq { q["beforeSeq"] = String(beforeSeq) }
+        if let turns { q["turns"] = String(turns) }
         return try await request("GET", "/sessions/\(escape(sid))/events", query: q)
     }
 

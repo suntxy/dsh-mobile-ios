@@ -217,6 +217,9 @@ extension AppState {
 
     enum LoadMode { case replace, merge }
 
+    /// Number of whole user turns requested per history page.
+    static let historyTurnsPerPage = 8
+
     func loadSession(mode: LoadMode) async {
         guard let sid = sessionId else { return }
         let started = Date().millisecondsSince1970
@@ -225,7 +228,10 @@ extension AppState {
         do {
             let detail = try await api.sessionDetail(sid)
             guard sid == sessionId else { return }
-            let page = try await api.events(sid, limit: mode == .replace ? 200 : 150)
+            // Page by complete user turns, not raw events: tool-heavy turns can contain
+            // hundreds of internal events and otherwise hide the user's question behind
+            // "load older" pages that only add process details.
+            let page = try await api.events(sid, limit: 200, turns: Self.historyTurnsPerPage)
             guard sid == sessionId else { return }
             applyEventsPage(page, replace: mode == .replace)
             let merged = normalizeIncoming(detail.session, existing: session)
@@ -292,7 +298,7 @@ extension AppState {
                 events.sort { $0.seq < $1.seq }
             }
         }
-        hasMoreEvents = page.hasMore ?? false
+        hasMoreEvents = (page.hasMore ?? false) && page.nextBeforeSeq != nil
         nextBeforeSeq = page.nextBeforeSeq
     }
 
@@ -301,13 +307,16 @@ extension AppState {
         loadingOlder = true
         defer { loadingOlder = false }
         do {
-            let page = try await api.events(sid, beforeSeq: before, limit: 200)
+            let page = try await api.events(sid, beforeSeq: before, limit: 200, turns: Self.historyTurnsPerPage)
             guard sid == sessionId else { return }
             let existing = Set(events.map { $0.seq })
             let merged = events + page.events.filter { TimelineBuilder.isRenderableEvent($0) && !existing.contains($0.seq) }
             events = merged.sorted { $0.seq < $1.seq }
-            hasMoreEvents = page.hasMore ?? false
+            hasMoreEvents = (page.hasMore ?? false) && page.nextBeforeSeq != nil
             nextBeforeSeq = page.nextBeforeSeq
+            // Older turns can carry their own workspace/changes cards; refresh the per-turn
+            // summaries so collapsed "本轮改动" rows are available after loading history.
+            await loadWorkspaceChanges(sid)
         } catch {
             toast(L10n.f("加载更早历史失败：%@", "\(errorText(error, action: L10n.t("加载历史")))"), tone: .red)
         }

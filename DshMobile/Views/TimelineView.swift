@@ -324,6 +324,7 @@ struct TimelineView: View {
             }
             .buttonStyle(PressableStyle())
             .disabled(app.loadingOlder)
+            .accessibilityIdentifier("timeline.loadOlder")
         }
         if isArchived {
             HStack(spacing: 6) {
@@ -715,31 +716,26 @@ struct AssistantBlock: View {
     let streaming: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            ZStack {
-                Circle().fill(Palette.accent.opacity(0.18)).frame(width: 24, height: 24)
-                Image(systemName: "sparkles").font(Font.dshScaled(size: 10, weight: .semibold)).foregroundStyle(Palette.accentInk)
-            }
-            .padding(.top, 1)
-
-            VStack(alignment: .leading, spacing: 6) {
-                if text.isEmpty && streaming {
-                    HStack(spacing: 5) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            Circle().fill(Palette.muted).frame(width: 5, height: 5).opacity(0.6)
-                        }
-                        Text(L10n.t("正在生成…")).font(Font.dshScaled(size: 12.5)).foregroundStyle(Palette.muted)
+        // Plain full-width Markdown: no avatar/sparkles gutter, so the answer starts at the
+        // same left edge as the compact process strip and uses the whole transcript width.
+        VStack(alignment: .leading, spacing: 6) {
+            if text.isEmpty && streaming {
+                HStack(spacing: 5) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Circle().fill(Palette.muted).frame(width: 5, height: 5).opacity(0.6)
                     }
-                    .padding(.vertical, 4)
-                } else if !text.isEmpty {
-                    MarkdownText(text: text, baseSize: 15)
-                    if streaming {
-                        BlinkingCursor()
-                    }
+                    Text(L10n.t("正在生成…")).font(Font.dshScaled(size: 12.5)).foregroundStyle(Palette.muted)
+                }
+                .padding(.vertical, 4)
+            } else if !text.isEmpty {
+                MarkdownText(text: text, baseSize: 15)
+                if streaming {
+                    BlinkingCursor()
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 1)
         .accessibilityIdentifier(streaming ? "timeline.assistant.live" : "timeline.assistant")
     }
 }

@@ -1629,11 +1629,15 @@ final class AcceptanceTests: XCTestCase {
         let card = cards.firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 20), "轮末应出现本轮改动卡片")
         XCTAssertTrue(card.label.contains("本轮改动"), "改动卡片标题：\(card.label)")
-        XCTAssertTrue(card.label.contains("已编辑 report.md"), "改动卡片应列出文件：\(card.label)")
-        XCTAssertTrue(button("turn.changes.file.0").exists, "改动文件行应可点")
+        XCTAssertTrue(card.label.contains("已编辑 1 个文件"), "改动卡片默认只显示文件数量：\(card.label)")
+        XCTAssertFalse(card.label.contains("report.md"), "默认收起时不显示已编辑文件名：\(card.label)")
+        XCTAssertFalse(button("turn.changes.file.0").exists, "默认收起时不展示文件行")
         XCTAssertTrue(scrollToHittable(card, maxSwipes: 10), "滚动到改动卡片")
-        attach("27c-turn-changes-card")
+        attach("27c-turn-changes-collapsed")
         card.tap()
+        XCTAssertTrue(button("turn.changes.file.0").waitForExistence(timeout: 6), "点开后才显示已编辑文件行")
+        attach("27c2-turn-changes-expanded")
+        button("turn.changes.file.0").tap()
         XCTAssertTrue(text(containing: "第 1 轮 · 1 个文件").waitForExistence(timeout: 10), "打开本轮改动对比")
         let fileChip = button("changes.file.0")
         XCTAssertTrue(fileChip.waitForExistence(timeout: 6), "改动的文件选择 chip")
@@ -1900,6 +1904,59 @@ final class AcceptanceTests: XCTestCase {
         waitFor(button("settings.back"), 8, "返回设置主页")
         button("settings.back").tap()
         waitFor(field("home.input"), 8, "返回主页")
+    }
+
+    // MARK: - 0.4.12 · turn-based history pagination + collapsed changes + plain answer layout
+
+    func test18_historyLoadMoreAndAnswerLayout() {
+        let title = "历史分页·12轮"
+        let seeded = call("POST", "/admin/mock/seed-turns", ["turns": 12, "noise": 130, "title": title])
+        XCTAssertEqual(seeded.status, 200, "seed multi-turn history: \(seeded.text)")
+
+        launchAndPair()
+        ensureHome()
+        let row = text(containing: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "主页出现多条历史记录的会话")
+        attach("31a-home-seeded-history")
+        row.firstMatch.tap()
+        waitFor(field("composer.input"), 12, "进入历史会话")
+
+        let bubbles = app.descendants(matching: .any).matching(identifier: "timeline.userBubble")
+        let firstPageDeadline = Date().addingTimeInterval(15)
+        while bubbles.count < 8 && Date() < firstPageDeadline { usleep(200_000) }
+        XCTAssertEqual(bubbles.count, 8, "初始按整轮加载最近 8 轮用户问题")
+        XCTAssertTrue(text(containing: "第 12 轮回答").waitForExistence(timeout: 10), "最新轮最终答复在主时间线")
+        XCTAssertTrue(text(containing: "第 12 轮问题").waitForExistence(timeout: 6), "即使最新轮有 260+ 条工具事件，也必须一并加载其用户问题")
+        attach("31b-history-initial-8-rounds")
+
+        // Answer layout: no sparkles/avatar gutter; Markdown starts at the transcript edge.
+        let answerBody = text(containing: "这是第 12 轮模型答复正文")
+        XCTAssertTrue(answerBody.waitForExistence(timeout: 8), "答复正文可见")
+        XCTAssertLessThan(answerBody.frame.minX, 32, "去掉星号图标后答复不再被左侧占位缩进：minX=\(answerBody.frame.minX)")
+        XCTAssertGreaterThan(answerBody.frame.width, 300, "答复正文使用整行可用宽度：width=\(answerBody.frame.width)")
+        attach("31c-answer-full-width")
+
+        // Load older: button is reachable after scrolling up; one tap adds the remaining 4 rounds.
+        let load = button("timeline.loadOlder")
+        XCTAssertTrue(load.waitForExistence(timeout: 8), "还有更早轮次时显示加载更早的消息")
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<12 where !load.isHittable { scroll.swipeDown() }
+        XCTAssertTrue(load.isHittable, "加载更早按钮可点按")
+        attach("31d-load-older-button")
+        let before = Date()
+        load.tap()
+        let allDeadline = Date().addingTimeInterval(25)
+        while bubbles.count < 12 && Date() < allDeadline { usleep(250_000) }
+        XCTAssertEqual(bubbles.count, 12, "点按后响应并加载完剩余 4 轮，共 12 轮用户问题")
+        XCTAssertLessThan(Date().timeIntervalSince(before), 25, "加载请求没有卡住")
+        XCTAssertTrue(text(containing: "第 1 轮问题").waitForExistence(timeout: 8), "更早轮次的用户问题出现")
+        XCTAssertTrue(text(containing: "第 1 轮回答").waitForExistence(timeout: 8), "更早轮次的答复出现")
+        XCTAssertFalse(button("timeline.loadOlder").exists, "全部历史加载完后不再显示加载按钮")
+        attach("31e-history-all-12-rounds")
+
+        // The newest rounds remain present and no answer is duplicated into the user columns.
+        XCTAssertTrue(text(containing: "第 12 轮回答").exists, "加载更早内容不会丢失最新答复")
+        XCTAssertTrue(text(containing: "第 12 轮问题").exists, "加载更早内容不会丢失最新问题")
     }
 
 }

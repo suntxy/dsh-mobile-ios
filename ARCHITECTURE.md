@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.11）
+# dsh mobile iOS — 架构设计（v0.4.12）
 
 > English summary at the end. 配套文档：仓库根目录 `dsh-mobile-ios-plan.md`（产品与交互方案）、`../dsh-mobile-gateway/README.md`（网关协议）。
 
@@ -141,6 +141,12 @@ streamActive ───────┘
 - **宿主默认写入**：网关新增 `routes/settings.js` 两个白名单 POST；`HostBridge` 通过 `settingsController.describe/mutate('permission', defaultPreset)` 与 `agentDefaultModel.saveSelection` 写宿主 profile；`MockBridge` 用 `defaultPermissionPreset` 驱动新会话、`defaultModel` 驱动 `createSession/model` 并暴露失败注入。`AppState+Settings` 更新本地 catalog/overview/models，清 `lastModelKey`；`HomeView` 的「默认」菜单项改为清除 pin，使后续新会话真正跟随宿主默认。默认权限菜单仅列 `defaultOptions`（不含 `auto`）；完全权限复用 `PermissionConfirmSheet(scope: .newSessionDefault)` 风险确认。
 - **发送行为**：`AppState.send` 运行中按 `AppSettings.shared.busyEnter` 发送 `steer`/`queue` 并给出对应 toast；输入区提示随设置切换（0.4.11 保留原有插话默认，不改老用户行为）。
 
+### 4.9 历史分页、改动收起与答复排版（0.4.12）
+- **整轮历史分页**：`APIClient.events(..., turns:)` 给 `/sessions/:id/events` 带 `turns=8`；网关 `eventsPageByTurns` 用 DSH `turnWindow` 从 `turn/start` 取最近 N 个完整 turn，并在超过 1500 条原始事件的软预算时只按 `turn/start` 边界裁成后缀（保证最新轮完整、每页有 `user/message` 与最终答复），`nextBeforeSeq`=当前页首条 seq；旧页用 `beforeSeq` 继续向更早轮取。`AppState.loadSession`/`loadOlderEvents` 使用 `historyTurnsPerPage = 8`；加载旧页后同时 `loadWorkspaceChanges`，为旧轮补上「本轮改动」摘要。`hasMoreEvents` 需同时有 `hasMore` 与非空 `nextBeforeSeq`，避免死按钮。`HostBridge.history` 修正为把 `maxMessages` / `beforeSeq` / `turnWindow` 放在 DSH `SessionPageRequest` 顶层并返回 `nextBeforeSeq`；`MockBridge.history` 同样实现 `turnWindow` 边界（旧的 `/events?limit=` 分页保留兼容）。
+- **「本轮改动」默认收起**：`TurnChangesCard` 初始 `expanded=false`，只显示「已编辑 N 个文件 / 本轮改动」+ 总增删行数 + 下箭头；点标题切换展开后才渲染 `turn.changes.file.*` 行与「展开全部/收起」，点文件再打开 `TurnChangesSheet`。无障碍标签同样不含文件名。
+- **答复全宽排版**：`AssistantBlock` 去掉左侧 24pt 圆形 sparkles 图标和 HStack 9pt 间距，直接是铺满可用宽度的 `MarkdownText`（与紧凑过程条共用 14pt 页面左右边距）；`timeline.assistant`/`timeline.assistant.live` 标识保留，流式空占位仍显示三点「正在生成…」。
+- **测试**：网关 **83** 项（新增宿主 `SessionPageRequest` 请求形状/游标、10 轮×130 对噪声的按轮分页/无重复/隐藏注入/预算裁剪）；`test15` 更新为验证改动卡片默认无文件名/文件行、点开后出现文件行再进 diff；新增 `test18_historyLoadMoreAndAnswerLayout`（mock seed 12 轮+最新轮 260 噪声事件：初始 8 个用户气泡含最新问题与回答、答复正文 `minX < 32` 且宽 >300、点加载更早后 12 个气泡含第 1 轮问答、按钮消失）。iOS 单测仍 29 项。
+
 ### 4.7 错误处理与登出
 - 统一错误映射：`APIError`（`transport` / `http(status, code, message)` / `decoding` / `unauthorized`）经 `errorText(_:action:)` 转为用户可读中文。
 - 401 集中处理：REST 调用捕获 `APIError.unauthorized` 时 `signOut(toPairing: true)`；`handleUnauthorizedIfNeeded` 提供通用入口。
@@ -173,7 +179,7 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 ## 7. 测试策略
 
 - **单元测试（`DshMobileTests`）**：29 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 2（0.4.11 system 主题解析、dsh enum 值）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 17 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 18 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 

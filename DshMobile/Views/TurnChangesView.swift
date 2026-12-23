@@ -2,17 +2,17 @@ import SwiftUI
 
 /// Bottom-of-turn deliverables card, mirroring dsh's changed-files card:
 /// the files this top-level turn changed (from the host's workspace/changes summary)
-/// with line additions/deletions. Tapping a file opens the turn-scoped diff.
+/// with line additions/deletions. Collapsed by default: only the changed-file count and
+/// totals show at the end of a turn; expanding reveals the file rows, and tapping a row
+/// then opens the turn-scoped diff.
 struct TurnChangesCard: View {
     @EnvironmentObject var app: AppState
     let summary: WorkspaceChangesSummary
+    @State private var expanded = false
     @State private var showAll = false
     @State private var selected: TurnChangeSelection?
 
     private var title: String {
-        if summary.fileCount == 1, let f = summary.files.first {
-            return L10n.f("已编辑 %@", PathUtil.baseName(f.label))
-        }
         return L10n.f("已编辑 %@ 个文件", "\(summary.fileCount)")
     }
 
@@ -23,7 +23,7 @@ struct TurnChangesCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                if !summary.files.isEmpty { selected = TurnChangeSelection(index: 0) }
+                withAnimation(.easeInOut(duration: 0.18)) { expanded.toggle() }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "doc.on.doc.fill")
@@ -42,7 +42,7 @@ struct TurnChangesCard: View {
                     }
                     Spacer(minLength: 4)
                     totals
-                    Image(systemName: "chevron.right")
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(Font.dshScaled(size: 9.5, weight: .bold))
                         .foregroundStyle(Palette.faint)
                 }
@@ -54,7 +54,7 @@ struct TurnChangesCard: View {
             .accessibilityLabel(L10n.f("本轮改动 · %@ · 新增 %@ 行 · 删除 %@ 行", title, "\(summary.additions)", "\(summary.deletions)"))
             .accessibilityIdentifier("turn.changes.\(summary.seq)")
 
-            if !summary.files.isEmpty {
+            if expanded, !summary.files.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleFiles.enumerated()), id: \.element.id) { idx, file in
                         fileRow(file, index: idx)
@@ -66,7 +66,7 @@ struct TurnChangesCard: View {
                 .padding(.bottom, 4)
             }
 
-            if summary.files.count > 4 || summary.omittedCount > 0 {
+            if expanded, summary.files.count > 4 || summary.omittedCount > 0 {
                 HStack(spacing: 6) {
                     if summary.files.count > 4 {
                         Button {

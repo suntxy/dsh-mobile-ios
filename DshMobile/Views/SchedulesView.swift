@@ -5,6 +5,7 @@ import SwiftUI
 struct SchedulesView: View {
     @EnvironmentObject var app: AppState
     @State private var deleteTarget: ScheduleEntry?
+    @State private var editorTarget: ScheduleEditorTarget?
 
     private var activeSchedules: [ScheduleEntry] { app.schedules.filter { $0.isActive } }
     private var pausedSchedules: [ScheduleEntry] { app.schedules.filter { $0.isPaused } }
@@ -24,7 +25,7 @@ struct SchedulesView: View {
                     } else if app.schedules.isEmpty {
                         EmptyHint(icon: "calendar.badge.clock",
                                   title: L10n.t("还没有定时任务"),
-                                  detail: L10n.t("在桌面端或对话中让 dsh 创建定时任务后，会出现在这里"))
+                                  detail: L10n.t("点右上角 + 新建，或在桌面端 / 对话中让 dsh 创建"))
                     } else {
                         if !activeSchedules.isEmpty { section(title: L10n.t("启用中"), tone: .green, items: activeSchedules) }
                         if !pausedSchedules.isEmpty { section(title: L10n.t("已暂停"), tone: .amber, items: pausedSchedules) }
@@ -43,6 +44,10 @@ struct SchedulesView: View {
         }
         .background(Palette.bg.ignoresSafeArea())
         .task { await app.refreshSchedules() }
+        .sheet(item: $editorTarget) { target in
+            ScheduleEditorSheet(existing: target.entry, workspaces: app.workspaces, currentSessionId: app.sessionId)
+                .environmentObject(app)
+        }
         .confirmationDialog(L10n.t("删除定时任务？"),
                             isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
                             titleVisibility: .visible) {
@@ -82,6 +87,21 @@ struct SchedulesView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
+            Button {
+                editorTarget = ScheduleEditorTarget(entry: nil)
+            } label: {
+                ZStack {
+                    Circle().fill(Palette.accent.opacity(0.16))
+                    Image(systemName: "plus")
+                        .font(Font.dshScaled(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.accentInk)
+                }
+                .frame(width: 34, height: 34)
+                .overlay(Circle().stroke(Palette.accent.opacity(0.5), lineWidth: 0.8))
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(L10n.t("新建定时任务"))
+            .accessibilityIdentifier("schedules.new")
             Button {
                 Task { await app.refreshSchedules() }
             } label: {
@@ -228,6 +248,10 @@ struct SchedulesView: View {
                              label: e.isActive ? L10n.t("暂停") : L10n.t("恢复"), id: "schedule.toggle.\(e.id)") {
                     Task { await app.toggleSchedule(e) }
                 }
+                actionButton(icon: "pencil", tone: .accent, busy: false, enabled: !busy,
+                             label: L10n.t("编辑"), id: "schedule.edit.\(e.id)") {
+                    editorTarget = ScheduleEditorTarget(entry: e)
+                }
                 actionButton(icon: "trash", tone: .red, busy: false, enabled: !busy,
                              label: L10n.t("删除"), id: "schedule.delete.\(e.id)") {
                     deleteTarget = e
@@ -290,4 +314,9 @@ struct SchedulesView: View {
         f.locale = Locale(identifier: "en_US_POSIX")
         return f
     }()
+}
+
+private struct ScheduleEditorTarget: Identifiable {
+    let id = UUID()
+    let entry: ScheduleEntry?
 }

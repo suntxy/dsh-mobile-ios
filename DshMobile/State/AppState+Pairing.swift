@@ -91,6 +91,7 @@ extension AppState {
                 hostInfo = res.host ?? res.me?.host
                 gatewayChannels = res.me?.channels
                 phase = .main
+                Task { await DSHNotifications.shared.requestAuthorizationIfNeeded() }
                 startStream(force: true)
                 startChannelMonitorIfNeeded()
                 await refreshAll()

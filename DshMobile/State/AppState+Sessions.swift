@@ -248,6 +248,10 @@ extension AppState {
                 knownApprovalAids = Set(pendingApprovals.map { $0.aid })
             }
             if var s = session, s.sessionId == sid { s.pendingApprovalCount = pendingApprovals.count; session = s }
+            if let serverQuestions = detail.pendingQuestions {
+                let ids = Set(serverQuestions.map { $0.qid })
+                pendingQuestions = pendingQuestions.filter { $0.sessionId != sid || (!ids.contains($0.qid) && questionsInFlight.contains($0.qid)) } + serverQuestions
+            }
             timelineError = nil
             if (me?.permissions?.allowFiles ?? true), let d = try? await api.diffs(sid) {
                 guard sid == sessionId else { return }
@@ -258,6 +262,7 @@ extension AppState {
             }
             await loadWorkspaceChanges(sid)
             await refreshPermissionCatalog()
+            await refreshQuestions(sid)
         } catch let e as APIError {
             if e.isUnauthorized {
                 signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true)
@@ -324,16 +329,16 @@ extension AppState {
 
     // MARK: - composer actions
 
-    func send(text: String) async {
+    func send(text: String, attachments: [PendingAttachment] = []) async {
         guard let sid = sessionId else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty || !attachments.isEmpty else { return }
         let wasRunning = session?.isRunning ?? false
         let mode = wasRunning ? AppSettings.shared.busyEnter.rawValue : "queue"
         sending = true
         defer { sending = false }
         do {
-            let res = try await api.input(sid, text: trimmed, mode: mode)
+            let res = try await api.input(sid, text: trimmed, mode: mode, attachments: attachments)
             if let s = res.session {
                 let merged = normalizeIncoming(s, existing: session)
                 updateSessionEverywhere(merged)
@@ -419,6 +424,63 @@ extension AppState {
                                                           outcome: "cancelled",
                                                           by: "host",
                                                           at: Date().millisecondsSince1970)
+                if var s = session, s.sessionId == sid { s.pendingApprovalCount = pendingApprovals.count; session = s }
+                toast(L10n.t("该确认已在桌面端处理或已过期"), tone: .amber)
+            } else {
+                toast(L10n.f("审批失败 · %@", "\(errorText(e, action: L10n.t("审批")))"), tone: .red)
+            }
+        } catch {
+            toast(L10n.f("审批失败 · %@", "\(error.localizedDescription)"), tone: .red)
+        }
+    }
+
+    /// Approval action coming from a lock-screen notification button. It may refer to a
+    /// session that is not currently open (or the app may just have been woken by it), so
+    /// it works from the sid/aid in the notification payload and resolves by host response.
+    func decideFromNotification(sessionId sid: String, aid: String, decision: String) async {
+        guard !sid.isEmpty, !aid.isEmpty, !decisionsInFlight.contains(aid) else { return }
+        decisionsInFlight.insert(aid)
+        defer { decisionsInFlight.remove(aid) }
+        let known = pendingApprovals.first(where: { $0.aid == aid })
+        let prior = resolved[aid]
+        do {
+            let res = try await api.decide(sid, aid: aid, decision: decision)
+            let effDecision = res.decision ?? decision
+            let r = ResolvedApproval(aid: aid,
+                                     sessionId: sid,
+                                     callId: prior?.callId ?? known?.callId,
+                                     tool: prior?.tool ?? known?.tool,
+                                     decision: effDecision,
+                                     outcome: res.outcome,
+                                     by: res.by,
+                                     alreadyDecided: res.alreadyDecided ?? false,
+                                     at: Date().millisecondsSince1970)
+            applyResolved(r, sid: sid)
+            if let s = res.session {
+                let merged = normalizeIncoming(s, existing: sessionId == sid ? session : nil)
+                if sessionId == sid { session = merged }
+                updateSessionEverywhere(merged)
+            }
+            if res.alreadyDecided == true {
+                toast(L10n.t("该确认已处理过（幂等，未重复执行）"), tone: .neutral)
+            } else {
+                switch decision {
+                case "allow": toast(L10n.t("已允许一次"), tone: .green)
+                case "deny": toast(L10n.t("已拒绝"), tone: .red)
+                case "allow_session": toast(L10n.t("已允许本次会话 · 后续工具不再逐次提醒"), tone: .amber)
+                default: break
+                }
+            }
+        } catch let e as APIError {
+            if e.isUnauthorized {
+                signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true)
+                return
+            }
+            if e.code == "APPROVAL_NOT_FOUND" {
+                pendingApprovals.removeAll { $0.aid == aid }
+                resolved[aid] = ResolvedApproval(aid: aid, sessionId: sid, callId: prior?.callId ?? known?.callId,
+                                                 tool: prior?.tool ?? known?.tool, decision: "cancelled", outcome: "cancelled",
+                                                 by: "host", at: Date().millisecondsSince1970)
                 if var s = session, s.sessionId == sid { s.pendingApprovalCount = pendingApprovals.count; session = s }
                 toast(L10n.t("该确认已在桌面端处理或已过期"), tone: .amber)
             } else {

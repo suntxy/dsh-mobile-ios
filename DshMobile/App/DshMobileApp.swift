@@ -29,7 +29,21 @@ struct DshMobileApp: App {
                 .environmentObject(app)
                 .environmentObject(settings)
                 .preferredColorScheme(preferredScheme)
-                .task { await app.boot() }
+                .task {
+                    DSHNotifications.shared.prepare()
+                    DSHNotifications.shared.bind(
+                        approvalHandler: { sid, aid, decision in
+                            Task { await app.decideFromNotification(sessionId: sid, aid: aid, decision: decision) }
+                        },
+                        openSessionHandler: { sid in
+                            Task { await app.openSession(sid) }
+                        }
+                    )
+                    await app.boot()
+                    if app.phase == .main {
+                        await DSHNotifications.shared.requestAuthorizationIfNeeded()
+                    }
+                }
                 .onOpenURL { url in app.handleDeepLink(url) }
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active {

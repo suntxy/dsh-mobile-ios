@@ -1,5 +1,7 @@
 import SwiftUI
 import UIKit
+import PhotosUI
+import UniformTypeIdentifiers
 
 private struct BottomMarkerKey: PreferenceKey {
     static var defaultValue: CGFloat = .greatestFiniteMagnitude
@@ -20,6 +22,11 @@ struct TimelineView: View {
     @State private var showPanel = false
     @State private var shareText = ""
     @State private var exporting = false
+    @StateObject private var speech = SpeechInputController()
+    @State private var pendingAttachments: [PendingAttachment] = []
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var showPhotoPicker = false
+    @State private var showFileImporter = false
     @FocusState private var inputFocused: Bool
 
     // MARK: - derived
@@ -32,7 +39,9 @@ struct TimelineView: View {
     }
 
     private var trimmedDraft: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSend: Bool { !trimmedDraft.isEmpty && !app.sending && !readOnlyInput }
+    private var canSend: Bool { (!trimmedDraft.isEmpty || !pendingAttachments.isEmpty) && !app.sending && !readOnlyInput }
+    private var attachmentDemoMode: Bool { ProcessInfo.processInfo.arguments.contains("-uitest-attachment-demo") }
+    private var pendingAttachmentBytes: Int { pendingAttachments.reduce(0) { $0 + $1.data.count } }
 
     private var paletteActive: Bool {
         !paletteDismissed && draft.hasPrefix("/") && !draft.contains(" ") && !draft.contains("\n")
@@ -168,6 +177,44 @@ struct TimelineView: View {
         .sheet(isPresented: $showPanel) {
             SessionPanelSheet().environmentObject(app)
         }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $photoItems, maxSelectionCount: 3, matching: .images)
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            photoItems = []
+            Task { await loadPhotoItems(items) }
+        }
+        .fileImporter(isPresented: $showFileImporter, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls):
+                var rejected = 0
+                for url in urls.prefix(8) {
+                    if let a = PendingAttachment.fromFile(url: url), addPendingAttachment(a) {
+                    } else { rejected += 1 }
+                }
+                if rejected > 0 { app.toast(L10n.t("文件过大或无法读取（单个上限 6 MB，最多 8 个）"), tone: .amber) }
+            case .failure(let error):
+                app.toast(L10n.f("选择文件失败：%@", error.localizedDescription), tone: .red)
+            }
+        }
+        .onAppear {
+            speech.onTranscript = { text in
+                let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !clean.isEmpty else { return }
+                if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    draft = clean
+                } else if !draft.hasSuffix(clean) {
+                    draft += clean
+                }
+                inputFocused = true
+            }
+        }
+        .onChange(of: speech.errorText) { _, message in
+            if let message, !message.isEmpty {
+                app.toast(message, tone: .red)
+                speech.errorText = nil
+            }
+        }
+        .onDisappear { speech.stop() }
     }
 
     private func handleKeyboardFrame(_ note: Notification) {
@@ -246,7 +293,6 @@ struct TimelineView: View {
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("会话面板"))
             .accessibilityIdentifier("timeline.panel")
-            ModeCapsule(compact: true)
             sessionMenu
         }
         .padding(.horizontal, 12)
@@ -418,6 +464,18 @@ struct TimelineView: View {
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
             composerContextBar
+            if !pendingAttachments.isEmpty {
+                attachmentStrip
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+            }
+            if let question = app.currentQuestion {
+                QuestionCard(pending: question)
+                    .environmentObject(app)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 6)
+                    .id(question.qid)
+            }
             composerRow
         }
         .background(Palette.bg)
@@ -520,6 +578,9 @@ struct TimelineView: View {
             .accessibilityLabel(L10n.t("命令面板"))
             .accessibilityIdentifier("composer.paletteButton")
 
+            attachButton
+            voiceButton
+
             TextField("", text: $draft, prompt: Text(placeholder).foregroundStyle(Palette.faint), axis: .vertical)
                 .lineLimit(1...5)
                 .font(Font.dshScaled(size: 15))
@@ -553,6 +614,129 @@ struct TimelineView: View {
         .padding(.horizontal, 12)
         .padding(.top, 2)
         .padding(.bottom, 8)
+    }
+
+    private var attachmentStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(Array(pendingAttachments.enumerated()), id: \.element.id) { idx, a in
+                    HStack(spacing: 6) {
+                        Image(systemName: a.isImage ? "photo.fill" : "doc.text.fill")
+                            .font(Font.dshScaled(size: 11, weight: .semibold))
+                            .foregroundStyle(Palette.accentInk)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(a.name).font(Font.dshScaled(size: 11.5, weight: .medium)).foregroundStyle(Palette.text).lineLimit(1)
+                            Text(a.sizeLabel).font(Font.dshScaled(size: 9.5)).foregroundStyle(Palette.faint)
+                        }
+                        Button {
+                            if pendingAttachments.indices.contains(idx) { pendingAttachments.remove(at: idx) }
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").font(Font.dshScaled(size: 13)).foregroundStyle(Palette.faint)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityLabel(L10n.t("移除附件"))
+                        .accessibilityIdentifier("composer.attachment.remove.\(idx)")
+                    }
+                    .padding(.horizontal, 9).padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Palette.surface2))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 0.8))
+                    .accessibilityIdentifier("composer.attachment.\(idx)")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var attachButton: some View {
+        if attachmentDemoMode {
+            Button { addDemoAttachment() } label: { attachIcon }
+                .buttonStyle(PressableStyle())
+                .disabled(readOnlyInput)
+                .accessibilityLabel(L10n.t("添加附件"))
+                .accessibilityIdentifier("composer.attach")
+        } else {
+            Menu {
+                Button { showPhotoPicker = true } label: { Label(L10n.t("照片或图片"), systemImage: "photo.on.rectangle") }
+                Button { showFileImporter = true } label: { Label(L10n.t("文件"), systemImage: "folder") }
+            } label: { attachIcon }
+            .disabled(readOnlyInput)
+            .accessibilityLabel(L10n.t("添加附件"))
+            .accessibilityIdentifier("composer.attach")
+        }
+    }
+
+    private var attachIcon: some View {
+        Image(systemName: "paperclip")
+            .font(Font.dshScaled(size: 13, weight: .semibold))
+            .foregroundStyle(readOnlyInput ? Palette.faint : Palette.accentInk)
+            .frame(width: 32, height: 34)
+            .background(Circle().fill(Palette.surface2))
+            .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+    }
+
+    private var voiceButton: some View {
+        Button { speech.toggle() } label: {
+            Image(systemName: speech.isRecording ? "waveform" : "mic.fill")
+                .font(Font.dshScaled(size: 13, weight: .semibold))
+                .foregroundStyle(speech.isRecording ? Palette.red : (readOnlyInput ? Palette.faint : Palette.muted))
+                .frame(width: 32, height: 34)
+                .background(Circle().fill(speech.isRecording ? Palette.red.opacity(0.16) : Palette.surface2))
+                .overlay(Circle().stroke(speech.isRecording ? Palette.red.opacity(0.55) : Palette.line, lineWidth: 0.8))
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(readOnlyInput)
+        .accessibilityLabel(speech.isRecording ? L10n.t("停止语音输入") : L10n.t("语音输入"))
+        .accessibilityIdentifier("composer.voice")
+    }
+
+    private func addDemoAttachment() {
+        guard pendingAttachments.count < 8 else { return }
+        let size = CGSize(width: 160, height: 100)
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
+            UIColor(red: 0.10, green: 0.45, blue: 0.42, alpha: 1).setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 22, weight: .bold), .foregroundColor: UIColor.white]
+            ("截图示例" as NSString).draw(at: CGPoint(x: 24, y: 34), withAttributes: attrs)
+        }
+        if let png = image.pngData(), let att = PendingAttachment.fromImageData(png, name: "示例截图") {
+            _ = addPendingAttachment(att)
+        }
+    }
+
+    @discardableResult
+    private func addPendingAttachment(_ a: PendingAttachment) -> Bool {
+        guard pendingAttachments.count < 8 else {
+            app.toast(L10n.t("一次最多附带 8 个附件"), tone: .amber)
+            return false
+        }
+        guard pendingAttachmentBytes + a.data.count <= 20 * 1024 * 1024 else {
+            app.toast(L10n.t("本次附件总大小不能超过 20 MB"), tone: .amber)
+            return false
+        }
+        pendingAttachments.append(a)
+        return true
+    }
+
+    private func loadPhotoItems(_ items: [PhotosPickerItem]) async {
+        for (idx, item) in items.enumerated() {
+            guard pendingAttachments.count < 8 else {
+                app.toast(L10n.t("一次最多附带 8 个附件"), tone: .amber)
+                break
+            }
+            do {
+                if let data = try await item.loadTransferable(type: Data.self) {
+                    let name = "照片-\(Int(Date().timeIntervalSince1970))-\(idx)"
+                    if let att = PendingAttachment.fromImageData(data, name: name) {
+                        if !addPendingAttachment(att) { break }
+                    } else {
+                        app.toast(L10n.t("图片过大，无法添加（压缩后上限 6 MB）"), tone: .amber)
+                    }
+                }
+            } catch {
+                app.toast(L10n.f("读取照片失败：%@", error.localizedDescription), tone: .red)
+            }
+        }
     }
 
     private var placeholder: String {
@@ -649,11 +833,14 @@ struct TimelineView: View {
             return
         }
         let text = trimmedDraft
-        guard !text.isEmpty else { return }
+        let attachments = pendingAttachments
+        guard !text.isEmpty || !attachments.isEmpty else { return }
         draft = ""
+        pendingAttachments = []
+        speech.stop()
         paletteDismissed = false
         followOnce = true
-        Task { await app.send(text: text) }
+        Task { await app.send(text: text, attachments: attachments) }
     }
 }
 

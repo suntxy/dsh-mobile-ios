@@ -5,10 +5,12 @@ import SwiftUI
 enum MarkdownBlock: Equatable {
     case heading(Int, String)
     case bullet(String)
+    case taskItem(String, Bool)
     case ordered(String, String)
     case code(String, String?)
     case quote(String)
     case paragraph(String)
+    case table([String], [[String]])
     case divider
 }
 
@@ -37,12 +39,13 @@ enum MarkdownParser {
             let raw = lines[i]
             let line = raw.trimmingCharacters(in: .whitespaces)
             let trimmedRight = raw.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("```") {
+            if line.hasPrefix("```") || line.hasPrefix("~~~") {
                 flushParagraph(); flushQuote()
                 let lang = String(line.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+                let fence = line.hasPrefix("~~~") ? "~~~" : "```"
                 var code: [String] = []
                 i += 1
-                while i < lines.count && !lines[i].trimmingCharacters(in: .whitespaces).hasPrefix("```") {
+                while i < lines.count && !lines[i].trimmingCharacters(in: .whitespaces).hasPrefix(fence) {
                     code.append(lines[i])
                     i += 1
                 }
@@ -61,9 +64,35 @@ enum MarkdownParser {
                 i += 1
                 continue
             }
+            // GitHub-flavoured pipe table: header + delimiter (--- / :---: / ---:) + rows.
+            if line.contains("|"), i + 1 < lines.count, isTableDelimiter(lines[i + 1]) {
+                flushParagraph(); flushQuote()
+                let headers = splitTableRow(line)
+                let delimiter = splitTableRow(lines[i + 1])
+                if !headers.isEmpty, delimiter.count == headers.count {
+                    i += 2
+                    var rows: [[String]] = []
+                    while i < lines.count {
+                        let candidate = lines[i].trimmingCharacters(in: .whitespaces)
+                        if candidate.isEmpty || !candidate.contains("|") { break }
+                        var cells = splitTableRow(candidate)
+                        if cells.count < headers.count { cells += Array(repeating: "", count: headers.count - cells.count) }
+                        rows.append(Array(cells.prefix(headers.count)))
+                        i += 1
+                    }
+                    blocks.append(.table(headers, rows))
+                    continue
+                }
+            }
             if line == "---" || line == "***" {
                 flushParagraph(); flushQuote()
                 blocks.append(.divider)
+                i += 1
+                continue
+            }
+            if let task = taskPrefix(line) {
+                flushParagraph(); flushQuote()
+                blocks.append(.taskItem(task.1, task.0))
                 i += 1
                 continue
             }
@@ -112,11 +141,49 @@ enum MarkdownParser {
             digits.append(line[idx])
             idx = line.index(after: idx)
         }
-        guard !digits.isEmpty, idx < line.endIndex, line[idx] == "." else { return nil }
+        guard !digits.isEmpty, idx < line.endIndex, line[idx] == "." || line[idx] == ")" else { return nil }
         let afterDot = line.index(after: idx)
         guard afterDot < line.endIndex, line[afterDot] == " " else { return nil }
         let text = String(line[line.index(after: afterDot)...])
         return (digits, text)
+    }
+
+    private static func taskPrefix(_ line: String) -> (Bool, String)? {
+        for prefix in ["- [ ] ", "* [ ] ", "- [x] ", "- [X] ", "* [x] ", "* [X] "] {
+            if line.hasPrefix(prefix) {
+                let done = prefix.contains("[x]") || prefix.contains("[X]")
+                return (done, String(line.dropFirst(prefix.count)))
+            }
+        }
+        return nil
+    }
+
+    /// Split a pipe-table row, keeping escaped `\\|` inside a cell.
+    private static func splitTableRow(_ raw: String) -> [String] {
+        var line = raw.trimmingCharacters(in: .whitespaces)
+        if line.hasPrefix("|") { line.removeFirst() }
+        if line.hasSuffix("|") { line.removeLast() }
+        let sentinel = "\u{0001}"
+        line = line.replacingOccurrences(of: "\\|", with: sentinel)
+        return line.components(separatedBy: "|").map {
+            $0.replacingOccurrences(of: sentinel, with: "|").trimmingCharacters(in: .whitespaces)
+        }
+    }
+
+    private static func isTableDelimiter(_ raw: String) -> Bool {
+        let line = raw.trimmingCharacters(in: .whitespaces)
+        guard line.contains("-"), line.contains("|") || line.hasPrefix("-") else { return false }
+        let cells = splitTableRow(line)
+        guard !cells.isEmpty else { return false }
+        for cell in cells {
+            guard !cell.isEmpty else { return false }
+            var dashes = 0
+            for ch in cell {
+                if ch == "-" { dashes += 1 } else if ch == ":" || ch == " " { continue } else { return false }
+            }
+            if dashes == 0 { return false }
+        }
+        return true
     }
 }
 
@@ -170,6 +237,18 @@ struct MarkdownText: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, 2)
+        case .taskItem(let text, let done):
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Image(systemName: done ? "checkmark.square.fill" : "square")
+                    .font(Font.dshScaled(size: baseSize - 1, weight: .semibold))
+                    .foregroundStyle(done ? Palette.green : Palette.muted)
+                InlineMarkdown(text: text)
+                    .font(Font.dshScaled(size: baseSize))
+                    .foregroundStyle(done ? Palette.muted : Palette.text)
+                    .strikethrough(done, color: Palette.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.leading, 2)
         case .ordered(let number, let text):
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(number).").font(Font.dshScaled(size: baseSize, weight: .medium).monospacedDigit()).foregroundStyle(Palette.muted)
@@ -210,6 +289,34 @@ struct MarkdownText: View {
                 .lineSpacing(3)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        case .table(let headers, let rows):
+            ScrollView(.horizontal, showsIndicators: false) {
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
+                    GridRow {
+                        ForEach(Array(headers.enumerated()), id: \.offset) { _, cell in
+                            InlineMarkdown(text: cell.isEmpty ? " " : cell)
+                                .font(Font.dshScaled(size: 12.5, weight: .semibold))
+                                .foregroundStyle(Palette.text)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                    }
+                    Divider().gridCellColumns(max(headers.count, 1))
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                        GridRow {
+                            ForEach(0..<max(headers.count, row.count), id: \.self) { idx in
+                                InlineMarkdown(text: idx < row.count ? row[idx] : "")
+                                    .font(Font.dshScaled(size: 12.5))
+                                    .foregroundStyle(Palette.text)
+                                    .fixedSize(horizontal: true, vertical: false)
+                            }
+                        }
+                    }
+                }
+                .padding(10)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Palette.surface2))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 0.8))
         case .divider:
             Rectangle().fill(Palette.line).frame(height: 1)
         }

@@ -39,6 +39,9 @@ extension AppState {
             if let pending: [Approval] = d["pendingApprovals"]?.decode([Approval].self) {
                 applySnapshotPending(pending)
             }
+            if let pq: [PendingQuestion] = d["pendingQuestions"]?.decode([PendingQuestion].self) {
+                pendingQuestions = pq
+            }
             refreshSessionsSoon()
         case "sessions":
             if let ss: [Session] = v["data"]?["sessions"]?.decode([Session].self) {
@@ -82,6 +85,14 @@ extension AppState {
                                      by: d["by"]?.string,
                                      at: Date().millisecondsSince1970)
             applyResolved(r, sid: sid)
+        case "question":
+            if let q: PendingQuestion = v["data"]?["question"]?.decode(PendingQuestion.self) {
+                upsertQuestion(q)
+            }
+        case "question_resolved":
+            if let qid = v["data"]?["question"]?["qid"]?.string {
+                removeQuestion(qid)
+            }
         case "resync":
             missedCursor = nil
             Task { [weak self] in
@@ -128,9 +139,11 @@ extension AppState {
     }
 
     func handleApprovalFrame(_ a: Approval, sid: String) {
+        var isNew = false
         if sid == sessionId {
             if !pendingApprovals.contains(where: { $0.aid == a.aid }) {
                 pendingApprovals.append(a)
+                isNew = true
             }
             knownApprovalAids.insert(a.aid)
             if var s = session, s.sessionId == sid {
@@ -143,10 +156,15 @@ extension AppState {
         } else {
             if !knownApprovalAids.contains(a.aid) {
                 knownApprovalAids.insert(a.aid)
+                isNew = true
                 if let idx = sessions.firstIndex(where: { $0.sessionId == sid }) {
                     sessions[idx].pendingApprovalCount = (sessions[idx].pendingApprovalCount ?? 0) + 1
                 }
             }
+        }
+        if isNew {
+            let title = sessions.first(where: { $0.sessionId == sid })?.title ?? session?.title ?? L10n.t("会话")
+            DSHNotifications.shared.notifyApproval(a, sessionTitle: title)
         }
     }
 
@@ -239,6 +257,16 @@ extension AppState {
             }
             if let sid = sessionId, let idx = sessions.firstIndex(where: { $0.sessionId == sid }) {
                 sessions[idx].running = false
+            }
+            if let sid = sessionId {
+                var detail = ""
+                for item in timeline.reversed() {
+                    if case .assistant(_, let text, _) = item { detail = text; break }
+                }
+                let reasonKind = ev.data?["reason"]?["kind"]?.string ?? "completed"
+                if reasonKind == "completed" {
+                    DSHNotifications.shared.notifyTurnFinished(sessionId: sid, sessionTitle: session?.title ?? L10n.t("会话"), detail: detail)
+                }
             }
             refreshAfterTurnEndSoon()
         case "turn/start":

@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.12）
+# dsh mobile iOS — 架构设计（v0.4.13）
 
 > English summary at the end. 配套文档：仓库根目录 `dsh-mobile-ios-plan.md`（产品与交互方案）、`../dsh-mobile-gateway/README.md`（网关协议）。
 
@@ -147,6 +147,15 @@ streamActive ───────┘
 - **答复全宽排版**：`AssistantBlock` 去掉左侧 24pt 圆形 sparkles 图标和 HStack 9pt 间距，直接是铺满可用宽度的 `MarkdownText`（与紧凑过程条共用 14pt 页面左右边距）；`timeline.assistant`/`timeline.assistant.live` 标识保留，流式空占位仍显示三点「正在生成…」。
 - **测试**：网关 **83** 项（新增宿主 `SessionPageRequest` 请求形状/游标、10 轮×130 对噪声的按轮分页/无重复/隐藏注入/预算裁剪）；`test15` 更新为验证改动卡片默认无文件名/文件行、点开后出现文件行再进 diff；新增 `test18_historyLoadMoreAndAnswerLayout`（mock seed 12 轮+最新轮 260 噪声事件：初始 8 个用户气泡含最新问题与回答、答复正文 `minX < 32` 且宽 >300、点加载更早后 12 个气泡含第 1 轮问答、按钮消失）。iOS 单测仍 29 项。
 
+### 4.10 交互闭环：Markdown、附件/语音、提问卡、通知与定时任务（0.4.13）
+- **Markdown**：`MarkdownParser` 新增 `.table(headers, rows)`（GFM 管道表 + 对齐分隔行；单元格继续 `InlineMarkdown`）与 `.taskItem(text, done)`；支持 `~~~` 围栏和 `1)` 有序列表。`MarkdownText` 以 `Grid`+横向滚动渲染表格、check 图标+删除线渲染任务项；单测 `MarkdownParserTests` 4 条。
+- **附件**：`PendingAttachment`（相册 `PhotosPicker` 选图自动 1600px/JPEG q0.72，Files `fileImporter` 单文件≤6MB；一次≤8个、总≤20MB；`composer.attachment.*` chips 可移除）。`APIClient.input(...attachments:)` 把 `kind/name/mimeType/base64 data` 内联到 `POST /sessions/:id/input`；网关 `normalizeInputAttachments` 校验（单 8MB/总 20MB/body 32MB、image 仅 png/jpeg/webp/gif）并把附件名写进可见用户文本；`HostBridge.input` 组 DSH `PromptContentPart[]`（text + image base64 + fileUploads.upload→file receipt）。`-uitest-attachment-demo` 跳过系统 picker 直接加一张示例图用于 UI 验证。
+- **语音**：`SpeechInputController`（`@MainActor`，AVAudioEngine + SFSpeechRecognizer，zh-CN/en-US 随设备语言，支持 on-device 时优先；partial/final 回调写入 `draft`，动效 level；`-uitest-voice-demo` 注入固定转写）。Info.plist 增 `NSMicrophoneUsageDescription`、`NSSpeechRecognitionUsageDescription`；语音按钮 `composer.voice`。
+- **提问/Plan 卡片**：网关 `QuestionBroker`（`questions.js`）挂在 `user-questions/request` waterfall；`question`/`question_resolved` WS 帧 + `GET /sessions/:id/questions` + `POST .../answer`；无手机在线/断开时 `next()` 交还桌面。iOS `PendingQuestion/UserQuestionItem/QuestionAnswer`、`AppState+Questions`、`QuestionCard`（单/多选、补充说明、Plan Markdown 预览与 Approve/Keep planning 复用宿主选项；单选 custom 覆盖 selected、空选为跳过；`question.card` 标识只放在标题文本上避免覆盖子按钮标识）。
+- **通知/锁屏审批**：`DSHNotifications`（UNUserNotificationCenter delegate）注册 `DSH_APPROVAL`（批准一次/本次会话允许/拒绝，authenticationRequired）与 `DSH_QUESTION`（去回答）categories；`handleApprovalFrame`/`upsertQuestion`/`turn/end(reason=completed)` 触发本地通知；`decideFromNotification` 用 sid/aid 调审批 API 并合并结果；`-uitest-static` 下不请求权限、不弹系统通知。局限：APNs/被系统挂起时无法唤醒（需中转服务），非当前会话的 turn/end 不触发通知。
+- **定时任务 CRUD**：`ScheduleDraft` 映射 DSH `ScheduleCreateRequest` / `ScheduleEditRequest`（daily/weekly/every/cron/at/after；`at` 用 `{date,time,time_zone}`；新建目标用 `new_once` 首次创建后复用；`expectedUpdatedAt` 乐观锁）；`ScheduleEditorSheet`（标题、Prompt、规则、工作区/指定会话、错误提示）由 SchedulesView 的 `schedules.new`/`schedule.edit.<id>` 打开；网关 `POST /schedules`、`PATCH /schedules/:id`；`wrapHostError` 将 bare `ScheduleInputError` 映射为 400 `SCHEDULE_INPUT_INVALID`，`session/attachment-invalid`→400 `ATTACHMENT_INVALID`。Mock 新增 `GET /admin/mock/schedules` 供 UI 测试核对。
+- **其他**：`TimelineView.topBar` 移除 `ModeCapsule`（仅 composerContextBar 保留一个 `mode.capsule`）；`AppState+WebSocket` 对 `turn/end` 仅在 `reason.kind=='completed'` 时通知；`PendingAttachment` 本地总预算与网关一致。图标改为 Aurora Whale（`tools/make_app_icon.py`，默认/dark/tinted 无 alpha，内容/终端标签检查通过）。测试：iOS 单测 **33**、UI **20** 条（新增 test19 markdown/attachments/voice/question、test20 schedules create/edit/delete）。
+
 ### 4.7 错误处理与登出
 - 统一错误映射：`APIError`（`transport` / `http(status, code, message)` / `decoding` / `unauthorized`）经 `errorText(_:action:)` 转为用户可读中文。
 - 401 集中处理：REST 调用捕获 `APIError.unauthorized` 时 `signOut(toPairing: true)`；`handleUnauthorizedIfNeeded` 提供通用入口。
@@ -178,8 +187,8 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 
 ## 7. 测试策略
 
-- **单元测试（`DshMobileTests`）**：29 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 2（0.4.11 system 主题解析、dsh enum 值）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 18 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
+- **单元测试（`DshMobileTests`）**：33 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 2（0.4.11 system 主题解析、dsh enum 值）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 20 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 

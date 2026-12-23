@@ -86,4 +86,56 @@ extension AppState {
             toast(L10n.f("删除失败 · %@", "\(error.localizedDescription)"), tone: .red)
         }
     }
+
+    // MARK: - create / edit (phone form → host schedule.create / schedule.edit)
+
+    @discardableResult
+    func createSchedule(_ draft: ScheduleDraft) async -> Bool {
+        do {
+            let res = try await api.createSchedule(draft.payload(workspaces: workspaces))
+            if let s = res.schedule {
+                if let idx = schedules.firstIndex(where: { $0.id == s.id }) { schedules[idx] = s } else { schedules.append(s) }
+                schedulesAvailable = true
+            }
+            toast(L10n.t("已创建定时任务"), tone: .green)
+            await refreshSchedules()
+            return true
+        } catch let e as APIError {
+            if e.isUnauthorized {
+                signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true)
+            } else {
+                toast(L10n.f("创建失败 · %@", "\(errorText(e, action: L10n.t("创建定时任务")))"), tone: .red)
+            }
+            return false
+        } catch {
+            toast(L10n.f("创建失败 · %@", "\(error.localizedDescription)"), tone: .red)
+            return false
+        }
+    }
+
+    @discardableResult
+    func updateSchedule(_ entry: ScheduleEntry, draft: ScheduleDraft) async -> Bool {
+        do {
+            let res = try await api.updateSchedule(entry.id, payload: draft.payload(workspaces: workspaces))
+            if let s = res.schedule {
+                if let idx = schedules.firstIndex(where: { $0.id == s.id }) { schedules[idx] = s } else { schedules.append(s) }
+            }
+            toast(L10n.t("已保存定时任务"), tone: .green)
+            await refreshSchedules()
+            return true
+        } catch let e as APIError {
+            if e.isUnauthorized {
+                signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true)
+            } else if e.code == "SCHEDULE_CONFLICT" {
+                toast(L10n.t("定时任务已在其它端修改，已刷新列表 · 请重试"), tone: .amber)
+                await refreshSchedules()
+            } else {
+                toast(L10n.f("保存失败 · %@", "\(errorText(e, action: L10n.t("保存定时任务")))"), tone: .red)
+            }
+            return false
+        } catch {
+            toast(L10n.f("保存失败 · %@", "\(error.localizedDescription)"), tone: .red)
+            return false
+        }
+    }
 }

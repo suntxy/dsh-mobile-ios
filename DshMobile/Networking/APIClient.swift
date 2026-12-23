@@ -102,7 +102,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.12", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.13", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -276,8 +276,19 @@ final class APIClient {
         try await request("POST", "/sessions/\(escape(sid))/archive", body: ["archived": .bool(archived)])
     }
 
-    func input(_ sid: String, text: String, mode: String) async throws -> InputResponse {
-        try await request("POST", "/sessions/\(escape(sid))/input", body: ["text": .string(text), "mode": .string(mode)])
+    func input(_ sid: String, text: String, mode: String, attachments: [PendingAttachment] = []) async throws -> InputResponse {
+        var body: [String: JSONValue] = ["text": .string(text), "mode": .string(mode)]
+        if !attachments.isEmpty {
+            body["attachments"] = .array(attachments.map { a in
+                .object([
+                    "kind": .string(a.isImage ? "image" : "file"),
+                    "name": .string(a.name),
+                    "mimeType": .string(a.mimeType),
+                    "data": .string(a.data.base64EncodedString()),
+                ])
+            })
+        }
+        return try await request("POST", "/sessions/\(escape(sid))/input", body: .object(body))
     }
 
     func cancel(_ sid: String) async throws -> SimpleOkResponse {
@@ -331,8 +342,29 @@ final class APIClient {
         try await request("POST", "/schedules/\(escape(id))/active", body: ["active": .bool(active)])
     }
 
+    func createSchedule(_ payload: JSONValue) async throws -> ScheduleActionResponse {
+        try await request("POST", "/schedules", body: payload)
+    }
+
+    func updateSchedule(_ id: String, payload: JSONValue) async throws -> ScheduleActionResponse {
+        try await request("PATCH", "/schedules/\(escape(id))", body: payload)
+    }
+
     func deleteSchedule(_ id: String) async throws -> SimpleOkResponse {
         try await request("DELETE", "/schedules/\(escape(id))")
+    }
+
+    func questions(_ sid: String) async throws -> QuestionsResponse {
+        try await request("GET", "/sessions/\(escape(sid))/questions")
+    }
+
+    func answerQuestion(_ sid: String, qid: String, answers: [QuestionAnswer]) async throws -> SimpleOkResponse {
+        let rows: [JSONValue] = answers.map { a in
+            var obj: [String: JSONValue] = ["id": .string(a.id), "selected": .array(a.selected.map { .string($0) })]
+            if let c = a.custom, !c.isEmpty { obj["custom"] = .string(c) }
+            return .object(obj)
+        }
+        return try await request("POST", "/sessions/\(escape(sid))/questions/\(escape(qid))/answer", body: ["answers": .array(rows)])
     }
 
     func decide(_ sid: String, aid: String, decision: String) async throws -> DecideResponse {

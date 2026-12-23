@@ -160,6 +160,8 @@ final class AppState: ObservableObject {
     @Published var loadingEvents = false
     @Published var loadingOlder = false
     @Published var pendingApprovals: [Approval] = []
+    @Published var pendingQuestions: [PendingQuestion] = []
+    @Published var questionsInFlight: Set<String> = []
     @Published var resolved: [String: ResolvedApproval] = [:]
     @Published var diffMap: [String: DiffFileItem] = [:]
     @Published var diffsInfo: DiffsResponse?
@@ -339,6 +341,8 @@ final class AppState: ObservableObject {
         hasMoreEvents = false
         nextBeforeSeq = nil
         pendingApprovals = []
+        pendingQuestions = []
+        questionsInFlight = []
         resolved = [:]
         knownApprovalAids = []
         diffMap = [:]

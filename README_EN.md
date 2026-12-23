@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.12%20(13)-lightgrey" alt="0.4.12 (13)">
+  <img src="https://img.shields.io/badge/version-0.4.13%20(14)-lightgrey" alt="0.4.13 (14)">
 </p>
 
 ---
@@ -32,7 +32,7 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
 - **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.12 (13)`, in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.13 (14)`, in beta.
 
 ## Features
 
@@ -41,6 +41,10 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - Top-left groups button mirrors dsh's workspace browser: each workspace lists its sessions from its authoritative `sessionIds` ledger, and every independent session outside all workspaces goes into one “Ungrouped” bucket at the end (never split into fake workspaces by cwd); membership changes sync live over WebSocket; tap a session to open it
 - **Compact intermediate process** over WebSocket: the main transcript foregrounds your input and the model's final answer. Each turn's work settles into one quiet tertiary line with status and elapsed time, followed by at most three dsh activity summaries ("Ran commands", "Modified files", "Retried model request" — ranked by distinct call count). Tapping the status line or any key step opens a small bottom sheet with that turn's process details: thinking is a single-line preview until expanded, tool rows reuse the existing detail card, and interim replies, retry delays/failure reasons and full outputs stay on demand. Chain-of-thought, stage replies and tool cards no longer take over the transcript, and normal completed turns no longer add a "Turn N complete" rule
 - **Full-width model answers**: the final answer is plain Markdown spanning the full transcript width with the same left edge as the compact process strip; the old avatar/sparkles gutter and its left indentation are gone, so paragraphs, lists, quotes and code blocks no longer sit shifted to the right
+- **Full Markdown rendering**: adds GitHub-style **tables** (column-aligned, horizontally scrollable, inline Markdown in cells) and **task lists** (`- [x]` check state + strikethrough); tables, task items, `~~~` fences and `1)` ordered lists no longer appear as raw Markdown syntax
+- **Attachments & voice input**: new paperclip and microphone in the composer. Pick photos (auto-resized to 1600px JPEG, HEIC-safe) or Files (≤6 MB each, up to 8 files, ≤20 MB total); pending attachments appear as removable chips and send with the message — images travel as native image content blocks, files go through the host `fileUploads` receipt flow, and the user bubble keeps `📎 image/file: name`. Voice dictation uses Apple's on-device Speech framework and drops editable text into the composer (microphone/speech permissions requested on first use)
+- **Interactive `ask_user_question` / plan review**: when the agent asks a question or submits a plan, a card appears above the composer (single/multi-select, free-text note, Markdown plan preview); the host turn resumes only after the answer is submitted and the answer joins the same turn's transcript. In plan review, `Approve` approves; a written note asks for plan changes instead of approving. With no phone online the desktop answerer takes over
+- **Local notifications & lock-screen approvals**: background approval requests, questions and normal completion of the current turn raise a local notification/sound; approval notifications carry "Approve once / Allow for this session / Deny" actions that can be handled straight from the notification (device unlock required), and tapping opens the session. Works while the app is still alive in the background with its WebSocket; true wake-up after suspension needs an APNs relay
 - **History paged by whole user turns**: the first load fetches the latest 8 user rounds, each with its question, full process, final answer and end-of-turn changes. Even when a turn contains hundreds of tool events its question stays in the page. Scrolling up and tapping “Load earlier messages” fetches 8 more complete earlier rounds (repeatable back to the start); the button shows progress and disappears after the oldest round loads
 - End-of-turn "Changes this turn": reads dsh's `workspace/changes` summary and is **collapsed by default**, showing only the changed-file count and +/- totals; tap to reveal the file rows and line counts, then tap a file for that turn's diff
 - Top-bar "Session panel": environment (working directory, workspace, model, permission preset, host) plus background jobs (cancellable) and terminal sessions, refreshing while open
@@ -69,6 +73,8 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - Three font-size steps (Small / Medium / Large, default Medium)
 - Language: Follow System / 简体中文 / English
 - Live connection pill with latency
+- **Leaner session header**: removed the redundant top-right permission capsule (same selector remains in the composer toolbar); the header keeps groups, title/status, session panel and session menu
+- **Aurora Whale icon**: drops the terminal window/`>_` motif for an original mint→aqua→periwinkle whale (default, dark and iOS 18 tinted); reproducible generator `tools/make_app_icon.py`
 - Accessibility identifiers throughout and an XCUITest acceptance suite covering the main flows
 
 ## Screenshots

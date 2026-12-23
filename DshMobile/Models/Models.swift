@@ -200,6 +200,7 @@ struct Session: Codable, Identifiable, Equatable {
 struct SessionDetail: Codable, Equatable {
     var session: Session
     var pendingApprovals: [Approval]?
+    var pendingQuestions: [PendingQuestion]?
 }
 
 struct EventsPage: Codable, Equatable {

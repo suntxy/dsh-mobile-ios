@@ -98,8 +98,8 @@ final class AcceptanceTests: XCTestCase {
 
     /// Every test starts from a clean install: wipe keychain token, pair with a fresh code, land on Home.
     @discardableResult
-    func launchAndPair(reset: Bool = true) -> TimeInterval {
-        launch(reset: reset)
+    func launchAndPair(reset: Bool = true, extra: [String] = []) -> TimeInterval {
+        launch(reset: reset, extra: extra)
         waitFor(field("pair.host"), 15, "配对页")
         let secs = pairDevice()
         sleep(1)
@@ -1957,6 +1957,129 @@ final class AcceptanceTests: XCTestCase {
         // The newest rounds remain present and no answer is duplicated into the user columns.
         XCTAssertTrue(text(containing: "第 12 轮回答").exists, "加载更早内容不会丢失最新答复")
         XCTAssertTrue(text(containing: "第 12 轮问题").exists, "加载更早内容不会丢失最新问题")
+    }
+
+    // MARK: - 0.4.13 · Markdown tables/tasks, attachments, voice, interactive questions, top-bar cleanup
+
+    func test19_markdownAttachmentsVoiceAndQuestionCard() {
+        let title = "能力交互测试"
+        let seeded = call("POST", "/admin/mock/seed-turns", ["turns": 3, "noise": 0, "title": title])
+        XCTAssertEqual(seeded.status, 200, "seed session: \(seeded.text)")
+        launchAndPair(extra: ["-uitest-attachment-demo", "-uitest-voice-demo"])
+        ensureHome()
+        let row = text(containing: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "主页出现测试会话")
+        row.firstMatch.tap()
+        waitFor(field("composer.input"), 12, "进入会话")
+
+        // 1) Top-right permission capsule was removed; only the composer's selector remains.
+        XCTAssertEqual(app.buttons.matching(identifier: "mode.capsule").count, 1,
+                       "会话右上角权限入口已移除，仅输入区保留一个权限选项")
+
+        // 2) Markdown table + task list render as blocks instead of raw pipes/checkboxes.
+        XCTAssertTrue(text(containing: "✅ 完成").waitForExistence(timeout: 10), "Markdown 表格单元格被渲染")
+        XCTAssertFalse(text(containing: "| 项目 |").exists, "Markdown 表格不应显示原始竖线文本")
+        XCTAssertFalse(text(containing: "| --- |").exists, "Markdown 分隔行不应显示为原始文本")
+        attach("32a-markdown-table")
+
+        // 3) Attachment chip (demo picker hook) + voice dictation hook both feed the composer.
+        button("composer.attach").tap()
+        XCTAssertTrue(field("composer.attachment.0").waitForExistence(timeout: 8), "附件缩略 chip 出现在输入区")
+        attach("32b-attachment-pending")
+        button("composer.voice").tap()
+        let voiceDeadline = Date().addingTimeInterval(6)
+        var dictation = ""
+        while Date() < voiceDeadline {
+            dictation = field("composer.input").value as? String ?? ""
+            if dictation.contains("请检查当前项目状态") { break }
+            usleep(200_000)
+        }
+        XCTAssertTrue(dictation.contains("请检查当前项目状态"), "语音输入结果写入可编辑输入框：\(dictation)")
+        attach("32c-voice-transcript")
+
+        // Send with attachment; approving the mock tool lets the turn finish and shows the file name.
+        button("composer.send").tap()
+        XCTAssertTrue(text(containing: "📎 图片：示例截图.jpg").waitForExistence(timeout: 10), "用户气泡显示发送的附件")
+        XCTAssertFalse(field("composer.attachment.0").exists, "发送后待发附件被清空")
+        if button("approve.allow").waitForExistence(timeout: 10) {
+            button("approve.allow").tap()
+        }
+        XCTAssertTrue(text(containing: "已收到附件并完成处理").waitForExistence(timeout: 20), "附件轮完成并返回结果")
+        attach("32d-attachment-turn-done")
+
+        // 4) ask_user_question: card blocks the turn; selecting an option + submitting resumes it.
+        let input = field("composer.input")
+        input.tap()
+        input.typeText("请先问我再继续")
+        button("composer.send").tap()
+        XCTAssertTrue(field("question.card").waitForExistence(timeout: 12), "交互问题卡片出现")
+        XCTAssertTrue(text(containing: "先处理哪一项？").waitForExistence(timeout: 5), "显示问题正文")
+        XCTAssertTrue(text(containing: "确认范围").exists, "显示问题 header")
+        XCTAssertFalse(button("question.submit").isEnabled, "未选择/未填写时不能提交")
+        button("question.option.scope.0").tap()
+        XCTAssertTrue(waitValue(button("question.option.scope.0"), "已选择"), "选项选中态")
+        attach("32e-question-card")
+        button("question.submit").tap()
+        XCTAssertTrue(text(containing: "收到你的选择").waitForExistence(timeout: 20), "回答后原轮继续并输出最终答复")
+        XCTAssertFalse(field("question.card").exists, "回答提交后问题卡片消失")
+        XCTAssertTrue(text(containing: "我的回答：核心修复").waitForExistence(timeout: 8), "继续的轮次记录用户回答")
+        XCTAssertTrue(text(containing: "核心修复").exists, "最终答复包含所选答案")
+        attach("32f-question-answered")
+    }
+
+    // MARK: - 0.4.13 · schedule create / edit / delete from the phone
+
+    func test20_scheduleCreateEditDelete() {
+        launchAndPair()
+        ensureHome()
+        button("tab.schedules").tap()
+        XCTAssertTrue(text(containing: "自动触发 · 立即运行").waitForExistence(timeout: 10), "进入定时任务页")
+
+        button("schedules.new").tap()
+        XCTAssertTrue(field("schedule.editor.title").waitForExistence(timeout: 8), "新建定时任务表单")
+        let titleField = field("schedule.editor.title")
+        titleField.tap()
+        titleField.typeText("手机新建任务")
+        let promptField = field("schedule.editor.prompt")
+        promptField.tap()
+        promptField.typeText("检查构建状态")
+        attach("33a-schedule-create-form")
+        button("schedule.editor.save").tap()
+        XCTAssertTrue(text(containing: "手机新建任务").waitForExistence(timeout: 15), "创建成功后列表出现新任务")
+        let list = call("GET", "/admin/mock/schedules").json?["items"] as? [[String: Any]] ?? []
+        let created = list.last { ($0["title"] as? String) == "手机新建任务" }
+        XCTAssertNotNil(created, "mock 宿主收到新建任务")
+        let sid = created?["id"] as? String ?? ""
+        XCTAssertFalse(sid.isEmpty, "新任务有 id")
+        XCTAssertEqual(created?["kind"] as? String, "daily", "默认每天规则")
+        XCTAssertTrue(field("schedule.row.\(sid)").waitForExistence(timeout: 8), "新任务行可见")
+        attach("33b-schedule-created")
+
+        // Edit: switch the created task from daily to weekly Tuesday, preserving title/prompt.
+        button("schedule.edit.\(sid)").tap()
+        XCTAssertTrue(field("schedule.editor.title").waitForExistence(timeout: 8), "编辑表单")
+        button("schedule.editor.kind.weekly").tap()
+        button("schedule.editor.weekday.2").tap()
+        attach("33c-schedule-edit-form")
+        button("schedule.editor.save").tap()
+        XCTAssertTrue(text(containing: "已保存定时任务").waitForExistence(timeout: 12), "编辑保存成功")
+        let editedList = call("GET", "/admin/mock/schedules").json?["items"] as? [[String: Any]] ?? []
+        let edited = editedList.last { ($0["id"] as? String) == sid }
+        XCTAssertEqual(edited?["kind"] as? String, "weekly", "编辑后规则变为每周")
+        XCTAssertEqual(edited?["title"] as? String, "手机新建任务", "编辑保留标题")
+        XCTAssertEqual(edited?["prompt"] as? String, "检查构建状态", "编辑保留指令")
+        let weekdays = edited?["weekdays"] as? [Int] ?? []
+        XCTAssertTrue(weekdays.contains(2), "周二被选中：\(weekdays)")
+        attach("33d-schedule-edited")
+
+        button("schedule.delete.\(sid)").tap()
+        let deleteConfirm = app.buttons["删除「手机新建任务」"]
+        XCTAssertTrue(deleteConfirm.waitForExistence(timeout: 6), "删除确认")
+        deleteConfirm.tap()
+        let gone = Date().addingTimeInterval(12)
+        while field("schedule.row.\(sid)").exists && Date() < gone { usleep(200_000) }
+        XCTAssertFalse(field("schedule.row.\(sid)").exists, "删除后手机新建任务消失")
+        attach("33e-schedule-deleted")
     }
 
 }

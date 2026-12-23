@@ -178,9 +178,7 @@ struct SettingsView: View {
     }
 
     private var permissionSummaryValue: String {
-        if app.isReadOnly { return L10n.t("只读") }
-        let auto = (app.me?.followsHost ?? true) && app.currentPolicy == "auto"
-        return auto ? L10n.t("免确认") : L10n.t("逐次确认")
+        app.currentPermissionValue.isEmpty ? L10n.t("未知") : app.currentPermissionLabel
     }
 
     private var rowDivider: some View {
@@ -280,7 +278,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: L10n.t("设备权限"), trailing: L10n.t("由桌面端分配"))
                         permissionsCard
-                        SectionHeader(title: L10n.t("审批与免确认"))
+                        SectionHeader(title: L10n.t("权限预设"))
                         policyCard
                     }
                     .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
@@ -933,23 +931,33 @@ struct SettingsView: View {
         Card(padding: 12) {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 7) {
-                    Image(systemName: "bolt.shield.fill").font(Font.dshScaled(size: 13)).foregroundStyle(Palette.accentInk)
-                    Text(L10n.t("免确认模式跟随桌面端")).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
+                    Image(systemName: "checkmark.shield.fill").font(Font.dshScaled(size: 13)).foregroundStyle(Palette.accentInk)
+                    Text(L10n.t("当前会话权限")).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
                     Spacer(minLength: 4)
-                    Pill(text: (app.me?.followsHost ?? true) ? L10n.t("跟随中") : L10n.t("已锁定逐次确认"), tone: (app.me?.followsHost ?? true) ? .accent : .amber)
+                    Pill(text: app.currentPermissionLabel, tone: permissionTone(app.currentPermissionValue))
                 }
                 divider
-                KeyValueRow(key: L10n.t("当前宿主策略"), value: hostPolicyLabel)
-                KeyValueRow(key: L10n.t("手机可否切换"), value: (app.me?.canToggleAuto ?? false) ? L10n.t("桌面端已允许") : L10n.t("桌面端未允许"))
+                if let cat = app.permissionCatalog, !cat.options.isEmpty {
+                    KeyValueRow(key: L10n.t("可选权限"), value: cat.options.map { $0.isAutoReview ? "\($0.displayName) EXP" : $0.displayName }.joined(separator: " · "))
+                    if let def = cat.defaultPreset, !def.isEmpty {
+                        KeyValueRow(key: L10n.t("宿主默认"), value: app.permissionLabel(for: def))
+                    }
+                } else {
+                    KeyValueRow(key: L10n.t("可选权限"), value: L10n.t("暂无权限目录"))
+                }
+                KeyValueRow(key: L10n.t("手机可否切换"), value: app.canChangePermission ? L10n.t("桌面端已允许") : L10n.t("桌面端未允许"))
             }
         }
     }
 
-    private var hostPolicyLabel: String {
-        let auto = (app.me?.followHost ?? true) && !app.isReadOnly && (app.me?.followsHost == false ? false : (app.session?.hostAuto ?? false))
-        if app.overview == nil && app.session == nil { return L10n.t("未知") }
-        if app.me?.followsHost == false { return L10n.t("强制逐次确认") }
-        return auto ? L10n.t("免确认（auto）") : L10n.t("逐次确认（ask）")
+    private func permissionTone(_ value: String) -> Tone {
+        switch value {
+        case "read-only": return .amber
+        case "danger-full-access": return .red
+        case "auto": return .purple
+        case "workspace-write": return .accent
+        default: return .neutral
+        }
     }
 
     // MARK: - paired devices
@@ -1029,7 +1037,7 @@ struct SettingsView: View {
         if p.allowApprove ?? false { parts.append(L10n.t("审批")) }
         if p.allowFiles ?? false { parts.append(L10n.t("文件")) }
         if p.allowTerminal ?? false { parts.append(L10n.t("终端")) }
-        if p.allowToggleAuto ?? false { parts.append(L10n.t("可切免确认")) }
+        if p.allowToggleAuto ?? false { parts.append(L10n.t("可切权限预设")) }
         return parts.isEmpty ? L10n.t("仅查看") : parts.joined(separator: " · ")
     }
 
@@ -1042,7 +1050,7 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        Text("dsh mobile 0.4.9 · API v\(app.me?.apiVersion ?? 1)")
+        Text("dsh mobile 0.4.10 · API v\(app.me?.apiVersion ?? 1)")
             .font(Typo.mono(10.5))
             .foregroundStyle(Palette.faint)
             .frame(maxWidth: .infinity)

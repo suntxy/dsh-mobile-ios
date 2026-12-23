@@ -308,7 +308,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: L10n.t("进行中"), trailing: "\(activeSessions.count)")
             ForEach(activeSessions) { s in
-                ActiveSessionCard(session: s, policy: app.effectivePolicy(for: s).policy)
+                ActiveSessionCard(session: s)
             }
         }
         .padding(.top, 2)
@@ -333,7 +333,7 @@ struct HomeView: View {
                 }
             } else {
                 ForEach(recentSessions) { s in
-                    SessionRow(session: s, policy: app.effectivePolicy(for: s).policy, onRename: { renameTarget = s }, onArchive: {
+                    SessionRow(session: s, onRename: { renameTarget = s }, onArchive: {
                         Task { await app.archiveSession(s.sessionId, archived: true) }
                     })
                 }
@@ -382,7 +382,6 @@ struct HomeView: View {
 struct ActiveSessionCard: View {
     @EnvironmentObject var app: AppState
     let session: Session
-    let policy: String
 
     private var workspaceLabel: String? {
         if let wid = session.workspaceId, let w = app.workspaces.first(where: { $0.workspaceId == wid }) { return w.displayTitle }
@@ -401,8 +400,8 @@ struct ActiveSessionCard: View {
                     } else {
                         Pill(text: L10n.t("运行中"), tone: .accent, icon: "bolt.fill", filled: true)
                     }
-                    if policy == "auto" {
-                        Pill(text: L10n.t("免确认"), tone: .green, icon: "bolt.fill")
+                    if let badge = permissionBadgeText(app: app, session: session) {
+                        Pill(text: badge, tone: permissionPillTone(session.permissionPreset), icon: permissionPillIcon(session.permissionPreset))
                     }
                     Spacer(minLength: 4)
                     Text(Fmt.relative(session.updatedAt)).font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
@@ -444,7 +443,6 @@ struct ActiveSessionCard: View {
 struct SessionRow: View {
     @EnvironmentObject var app: AppState
     let session: Session
-    let policy: String
     var onRename: () -> Void
     var onArchive: () -> Void
 
@@ -496,8 +494,8 @@ struct SessionRow: View {
             }
             .buttonStyle(PressableStyle())
 
-            if policy == "auto" && !session.isArchived {
-                Pill(text: L10n.t("免确认"), tone: .green, icon: "bolt.fill")
+            if !session.isArchived, let badge = permissionBadgeText(app: app, session: session) {
+                Pill(text: badge, tone: permissionPillTone(session.permissionPreset), icon: permissionPillIcon(session.permissionPreset))
             }
             if session.pendingCount > 0 {
                 Pill(text: L10n.f("待确认 %@", "\(session.pendingCount)"), tone: .amber, icon: "shield.fill")
@@ -624,5 +622,33 @@ struct RenameSheet: View {
             saving = false
             if ok { dismiss() }
         }
+    }
+}
+
+
+// MARK: - permission badge (dsh preset label)
+
+@MainActor
+private func permissionBadgeText(app: AppState, session: Session) -> String? {
+    guard let preset = session.permissionPreset, !preset.isEmpty, preset != "workspace-write" else { return nil }
+    return app.permissionLabel(for: preset)
+}
+
+private func permissionPillTone(_ value: String?) -> Tone {
+    switch value ?? "" {
+    case "read-only": return .amber
+    case "danger-full-access": return .red
+    case "auto": return .purple
+    case "workspace-write": return .accent
+    default: return .neutral
+    }
+}
+
+private func permissionPillIcon(_ value: String?) -> String {
+    switch value ?? "" {
+    case "read-only": return "eye"
+    case "danger-full-access": return "bolt.fill"
+    case "auto": return "wand.and.stars"
+    default: return "checkmark.shield.fill"
     }
 }

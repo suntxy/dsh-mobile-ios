@@ -161,7 +161,7 @@ struct ToolCard: View {
             if item.showAutoBadge {
                 HStack(spacing: 6) {
                     Pill(text: L10n.t("自动通过 · 未提醒"), tone: .green, icon: "bolt.fill")
-                    Text(L10n.t("会话免确认 · 未弹审批直接运行")).font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
+                    Text(L10n.t("本次未弹审批直接运行")).font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
                 }
             }
 

@@ -38,6 +38,7 @@
 		8F1BA3531027E9BB38ED02B6 /* AppState+Schedules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7897E854FA555F96266C0B51 /* AppState+Schedules.swift */; };
 		951EDDE79436BE29E81A7998 /* LanDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BBBC6F5000C0715D9F2E4C /* LanDiscovery.swift */; };
 		97173D2C8478DBE40181EF1C /* WorkspaceGroupingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0D93262AEA8490889E591F /* WorkspaceGroupingTests.swift */; };
+		98F0A3576E1471769EA6558B /* PermissionPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53AC2B12F6BD0325D01396AA /* PermissionPresets.swift */; };
 		9A8E52F974555AF9C83D8AC2 /* AppState+WebSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04393BE4014B7BEFC2B10B56 /* AppState+WebSocket.swift */; };
 		B609708F5B1279F5D035BDE6 /* MarkdownText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06478C43455BE20F1547E98D /* MarkdownText.swift */; };
 		BF302BCA48F22E94E3CA2DF1 /* GroupsDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 552E10A5E8A4E829950ECF8A /* GroupsDrawer.swift */; };
@@ -49,6 +50,7 @@
 		D5BEA0F6513AD45E7CA99A80 /* AppState+Sessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0416061DEB900CB84026D579 /* AppState+Sessions.swift */; };
 		D921B22287B2C9BDFA001496 /* TimelineBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 495BE3F322A363F23FC189F7 /* TimelineBuilder.swift */; };
 		DFE0B3AEB8FE8AFAC156243D /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B44C0A89B8E7ECF0FF977254 /* QRScannerView.swift */; };
+		E077E742EF701AD0A64B4B6E /* PermissionPresetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78801342E0FC50935A0C425A /* PermissionPresetTests.swift */; };
 		E15265A76750FE1DE1E7FCCC /* CommandPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 618390A8C3F0B4A58D2DCD76 /* CommandPalette.swift */; };
 		EA0905804F44961DA291F232 /* SessionPanelSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62710C06B9B1DA84C88D43EA /* SessionPanelSheet.swift */; };
 		ECE13B3F2C3A9B0A34F700D5 /* ResultViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBBD1DE39534B64D4E23C9D /* ResultViewer.swift */; };
@@ -97,6 +99,7 @@
 		4CBBD1DE39534B64D4E23C9D /* ResultViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultViewer.swift; sourceTree = "<group>"; };
 		4F0F56228466CE75E369140A /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		518705F33A53B5D9A09DB6E2 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		53AC2B12F6BD0325D01396AA /* PermissionPresets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionPresets.swift; sourceTree = "<group>"; };
 		552E10A5E8A4E829950ECF8A /* GroupsDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupsDrawer.swift; sourceTree = "<group>"; };
 		55A89F542425473205CC8A06 /* LocalizationEnglish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationEnglish.swift; sourceTree = "<group>"; };
 		575BB69A985B69D1F4D54940 /* DshMobileTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DshMobileTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -111,6 +114,7 @@
 		6698EF369F17B5C2048707E1 /* StreamClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamClient.swift; sourceTree = "<group>"; };
 		6753C486EEA24E38003A18E3 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		70F56CEA02C1FE28D0119B6E /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		78801342E0FC50935A0C425A /* PermissionPresetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionPresetTests.swift; sourceTree = "<group>"; };
 		7897E854FA555F96266C0B51 /* AppState+Schedules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Schedules.swift"; sourceTree = "<group>"; };
 		866F0BA16E218458F0F6D46E /* MediaPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlayer.swift; sourceTree = "<group>"; };
 		8D3BA1F147F328BADDBA543B /* AppState+Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Pairing.swift"; sourceTree = "<group>"; };
@@ -151,6 +155,7 @@
 		506861D88FB7211AC9C0A1FD /* DshMobileTests */ = {
 			isa = PBXGroup;
 			children = (
+				78801342E0FC50935A0C425A /* PermissionPresetTests.swift */,
 				2FF329FF8981524A046E3704 /* StepGroupSummaryTests.swift */,
 				433A7521B49C47B6374D7008 /* TimelineBuilderGroupingTests.swift */,
 				DC0D93262AEA8490889E591F /* WorkspaceGroupingTests.swift */,
@@ -182,6 +187,7 @@
 				E708C2C8E148BE6691F6BE3F /* ChannelStatus.swift */,
 				58110B267501FA9B03CCA1CE /* JSONValue.swift */,
 				6753C486EEA24E38003A18E3 /* Models.swift */,
+				53AC2B12F6BD0325D01396AA /* PermissionPresets.swift */,
 				E31FDD831F69A77EC821FDBF /* StepGroupSummary.swift */,
 				D2CE5DEA80D4B7394DAE298E /* WorkspaceChanges.swift */,
 				376973B6903ED3EABB0C6E22 /* WorkspaceGrouping.swift */,
@@ -397,6 +403,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E077E742EF701AD0A64B4B6E /* PermissionPresetTests.swift in Sources */,
 				451FACBDE26389FD6A1C7D46 /* StepGroupSummaryTests.swift in Sources */,
 				30E6D74AA7BB8C53BA3E01BF /* TimelineBuilderGroupingTests.swift in Sources */,
 				97173D2C8478DBE40181EF1C /* WorkspaceGroupingTests.swift in Sources */,
@@ -435,6 +442,7 @@
 				85D5E56A8111984193EFFDD5 /* Models.swift in Sources */,
 				C1BE3704CEEFF68B1E5F6A73 /* OfflineView.swift in Sources */,
 				241133A9FA3812CE16DE11E3 /* PairingView.swift in Sources */,
+				98F0A3576E1471769EA6558B /* PermissionPresets.swift in Sources */,
 				DFE0B3AEB8FE8AFAC156243D /* QRScannerView.swift in Sources */,
 				ECE13B3F2C3A9B0A34F700D5 /* ResultViewer.swift in Sources */,
 				CAE3BCD904602BCFB6C5FA31 /* RootView.swift in Sources */,
@@ -491,7 +499,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_PREVIEWS = NO;
@@ -501,7 +509,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.9;
+				MARKETING_VERSION = 0.4.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;
@@ -541,7 +549,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DshMobile/Info.plist;
@@ -549,7 +557,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.9;
+				MARKETING_VERSION = 0.4.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;

@@ -58,9 +58,9 @@ struct TimelineView: View {
 
     private var statusText: String {
         if !app.pendingApprovals.isEmpty { return L10n.f("等待确认 · %@ 项", "\(app.pendingApprovals.count)") }
-        if running { return app.currentPolicy == "auto" ? L10n.t("运行中 · 免确认") : L10n.t("运行中") }
-        if app.events.isEmpty && app.streamingText.isEmpty { return app.currentPolicy == "auto" ? L10n.t("空闲 · 免确认") : L10n.t("空闲") }
-        return app.currentPolicy == "auto" ? L10n.t("已完成 · 免确认") : L10n.t("已完成")
+        if running { return L10n.t("运行中") }
+        if app.events.isEmpty && app.streamingText.isEmpty { return L10n.t("空闲") }
+        return L10n.t("已完成")
     }
 
     private var isArchived: Bool { app.session?.isArchived ?? false }

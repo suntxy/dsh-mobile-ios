@@ -27,7 +27,8 @@ extension AppState {
         async let modelsTask: ModelCatalog? = try? api.models()
         async let workspacesTask: WorkspacesResponse? = try? api.workspaces()
         async let overviewTask: Overview? = try? api.overview()
-        let (m, w, o) = await (modelsTask, workspacesTask, overviewTask)
+        async let permissionTask: PermissionCatalog? = try? api.permissionPresets()
+        let (m, w, o, pc) = await (modelsTask, workspacesTask, overviewTask, permissionTask)
         if let m { models = m }
         // A successful response is authoritative — including an empty list (the last
         // workspace was deleted on dsh, so its sessions now belong to 未分组).
@@ -38,6 +39,7 @@ extension AppState {
             if let v = o.dshVersion, !v.isEmpty { h.dshVersion = v }
             hostInfo = h
         } }
+        if let pc { permissionCatalog = pc.options.isEmpty ? nil : pc }
         await refreshCommands()
     }
 
@@ -249,6 +251,7 @@ extension AppState {
                 diffMap = m
             }
             await loadWorkspaceChanges(sid)
+            await refreshPermissionCatalog()
         } catch let e as APIError {
             if e.isUnauthorized {
                 signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true)
@@ -415,58 +418,55 @@ extension AppState {
         }
     }
 
-    // MARK: - approval mode (v3)
+    // MARK: - permission presets (dsh /permission)
 
-    func toggleMode() async {
-        guard let sid = sessionId, var s = session, !modeBusy else { return }
-        guard canToggleMode else {
-            toast(L10n.t("桌面端未允许切换免确认 · 仅可查看"), tone: .amber)
-            return
+    /// Load dsh's live permission catalog (same options as the desktop composer selector).
+    func refreshPermissionCatalog() async {
+        guard let cat = try? await api.permissionPresets() else { return }
+        permissionCatalog = cat.options.isEmpty ? nil : cat
+    }
+
+    /// Switch the current session to a dsh permission preset via the host's own
+    /// `permissionPresets.setPreset` path (the phone equivalent of `/permission <preset>`).
+    @discardableResult
+    func setPermissionPreset(_ preset: String) async -> Bool {
+        guard let sid = sessionId, !sid.isEmpty else { return false }
+        guard canChangePermission else {
+            toast(L10n.t("桌面端未允许切换权限"), tone: .amber)
+            return false
         }
-        let target = effectivePolicy(for: s).policy == "auto" ? "ask" : "auto"
-        let prevPolicy = s.approvalPolicy
-        let prevSource = s.policySource
-        // Optimistic update; rolled back on failure.
-        s.approvalPolicy = target
-        s.policySource = "optimistic"
-        session = s
-        modeBusy = true
-        defer { modeBusy = false }
+        guard !permissionBusy else { return false }
+        permissionBusy = true
+        defer { permissionBusy = false }
         do {
-            let res = try await api.setMode(sid, policy: target)
+            let res = try await api.setPermissionPreset(sid, preset: preset)
             if let updated = res.session {
-                let merged = normalizeIncoming(updated, existing: s)
-                if sessionId == sid { session = merged }
+                let merged = normalizeIncoming(updated, existing: session)
                 updateSessionEverywhere(merged)
+            } else if var cur = session {
+                cur.permissionPreset = res.currentValue ?? preset
+                updateSessionEverywhere(cur)
             }
-            if target == "auto" {
-                let waiting = pendingApprovals.count
-                toast(waiting > 0 ? L10n.f("已切到免确认 · %@ 项待确认直接通过", "\(waiting)") : L10n.t("已切到免确认 · 后续工具直接运行，不再提醒"), tone: .green)
-            } else {
-                toast(L10n.t("已切到逐次确认 · 后续工具调用会先询问"), tone: .amber)
-            }
+            let label = permissionLabel(for: res.currentValue ?? res.session?.permissionPreset ?? preset)
+            toast(L10n.f("已切换权限 · %@", label), tone: .green)
+            return true
         } catch let e as APIError {
             if e.isUnauthorized {
                 signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true)
-                return
+                return false
             }
-            rollbackMode(sid: sid, policy: prevPolicy, source: prevSource)
             switch e.code {
-            case "MODE_TOGGLE_FORBIDDEN": toast(L10n.t("切换失败 · 桌面端未允许切换免确认"), tone: .red)
-            case "MODE_UNSUPPORTED": toast(L10n.t("切换失败 · 当前会话不支持切换免确认"), tone: .red)
-            default: toast(L10n.f("切换失败 · %@（已回滚）", "\(errorText(e, action: L10n.t("切换模式")))"), tone: .red)
+            case "PERMISSION_PRESET_FORBIDDEN":
+                toast(L10n.t("切换失败 · 桌面端未允许切换权限"), tone: .red)
+            case "PERMISSION_UNSUPPORTED":
+                toast(L10n.t("切换失败 · 当前宿主不支持该权限预设"), tone: .red)
+            default:
+                toast(L10n.f("切换权限失败 · %@", errorText(e, action: L10n.t("切换权限"))), tone: .red)
             }
+            return false
         } catch {
-            rollbackMode(sid: sid, policy: prevPolicy, source: prevSource)
-            toast(L10n.t("切换失败 · 网络异常（已回滚）"), tone: .red)
-        }
-    }
-
-    func rollbackMode(sid: String, policy: String?, source: String?) {
-        if var cur = session, cur.sessionId == sid {
-            cur.approvalPolicy = policy
-            cur.policySource = source
-            session = cur
+            toast(L10n.f("切换权限失败 · %@", error.localizedDescription), tone: .red)
+            return false
         }
     }
 

@@ -106,6 +106,8 @@ final class AppState: ObservableObject {
     @Published var archivedSessions: [Session] = []
     @Published var workspaces: [Workspace] = []
     @Published var models: ModelCatalog?
+    /// dsh's live permission-preset catalog (same options as its composer selector).
+    @Published var permissionCatalog: PermissionCatalog?
     @Published var overview: Overview?
     @Published var commands: [CommandItem] = []
     @Published var skills: [SkillItem] = []
@@ -167,7 +169,7 @@ final class AppState: ObservableObject {
     @Published var streamingReasoning = ""
     @Published var streamActive = false
     @Published var decisionsInFlight: Set<String> = []
-    @Published var modeBusy = false
+    @Published var permissionBusy = false
     @Published var timelineError: String?
     @Published var sending = false
 
@@ -204,15 +206,15 @@ final class AppState: ObservableObject {
     }
 
     var currentPolicy: String { effectivePolicy(for: session).policy }
-    var canToggleMode: Bool { (me?.canToggleAuto ?? false) && (session?.canToggleAuto ?? true) }
+    /// The gateway's allowToggleAuto grant now covers the full dsh permission-preset selector.
+    var canChangePermission: Bool { (me?.canToggleAuto ?? false) && (session?.canToggleAuto ?? true) }
     var isReadOnly: Bool { me?.isReadOnly ?? false }
 
     var statusLine: String {
-        let auto = currentPolicy == "auto"
         if !pendingApprovals.isEmpty { return L10n.f("等待确认 · %@ 项", "\(pendingApprovals.count)") }
-        if (session?.isRunning ?? false) || streamActive { return auto ? L10n.t("运行中 · 免确认") : L10n.t("运行中") }
-        if events.isEmpty { return auto ? L10n.t("免确认") : L10n.t("空闲") }
-        return auto ? L10n.t("已完成 · 免确认") : L10n.t("已完成")
+        if (session?.isRunning ?? false) || streamActive { return L10n.t("运行中") }
+        if events.isEmpty { return L10n.t("空闲") }
+        return L10n.t("已完成")
     }
 
     var statusTone: Tone {
@@ -242,6 +244,25 @@ final class AppState: ObservableObject {
         if let m = currentModel, !m.model.isEmpty { return modelDisplayName(provider: m.provider, model: m.model) }
         return L10n.t("默认模型")
     }
+
+    /// The session's current dsh permission preset machine value. A gateway that predates
+    /// `/permission-presets` still sends `session.permissionPreset`, so labels keep working.
+    var currentPermissionValue: String {
+        session?.permissionPreset ?? permissionCatalog?.defaultPreset ?? ""
+    }
+
+    var currentPermissionOption: PermissionPresetOption? {
+        permissionCatalog?.options.first { $0.value == currentPermissionValue }
+    }
+
+    /// Same label dsh's composer shows: product label for built-ins, host custom name otherwise.
+    func permissionLabel(for value: String?) -> String {
+        guard let value, !value.isEmpty else { return L10n.t("未知") }
+        let option = permissionCatalog?.options.first { $0.value == value }
+        return PermissionPresetDisplay.label(value: value, hostName: option?.name)
+    }
+
+    var currentPermissionLabel: String { permissionLabel(for: currentPermissionValue) }
 
     /// Effective host shown in UI: the candidate that actually answered, or the saved one.
     var pairHost: String { activeHost.isEmpty ? store.host : activeHost }
@@ -305,6 +326,7 @@ final class AppState: ObservableObject {
         archivedSessions = []
         workspaces = []
         models = nil
+        permissionCatalog = nil
         overview = nil
         commands = []
         skills = []
@@ -327,7 +349,7 @@ final class AppState: ObservableObject {
         loadingEvents = false
         loadingOlder = false
         sending = false
-        modeBusy = false
+        permissionBusy = false
         lastFrameSeq = 0
         missedCursor = nil
         latencyMs = nil
@@ -414,8 +436,8 @@ final class AppState: ObservableObject {
     func errorText(_ error: Error, action: String) -> String {
         guard let e = error as? APIError else { return error.localizedDescription }
         switch e.code {
-        case "MODE_TOGGLE_FORBIDDEN": return L10n.t("桌面端未允许这台手机切换免确认模式")
-        case "MODE_UNSUPPORTED": return L10n.t("当前会话不支持切换免确认模式")
+        case "MODE_TOGGLE_FORBIDDEN": return L10n.t("桌面端未允许这台手机切换权限预设")
+        case "MODE_UNSUPPORTED": return L10n.t("当前会话不支持切换权限预设")
         case "READ_ONLY": return L10n.f("只读模式已开启，不能%@", "\(action)")
         case "PERMISSION_DENIED": return L10n.f("设备权限不足，不能%@", "\(action)")
         case "PATH_FORBIDDEN": return L10n.t("路径不在允许的工作区范围内")

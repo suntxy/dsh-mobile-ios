@@ -102,7 +102,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.9", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.10", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -286,6 +286,16 @@ final class APIClient {
 
     func setMode(_ sid: String, policy: String) async throws -> ModeResponse {
         try await request("POST", "/sessions/\(escape(sid))/mode", body: ["policy": .string(policy)])
+    }
+
+    /// dsh's process-level permission preset catalog (same options as its composer selector).
+    func permissionPresets() async throws -> PermissionCatalog {
+        try await request("GET", "/permission-presets")
+    }
+
+    /// Switch this live session to another dsh permission preset (`/permission <preset>`).
+    func setPermissionPreset(_ sid: String, preset: String) async throws -> PermissionPresetResponse {
+        try await request("POST", "/sessions/\(escape(sid))/permission", body: ["preset": .string(preset)])
     }
 
     /// Change the model used by the next turn of a session (dsh model catalog selection).

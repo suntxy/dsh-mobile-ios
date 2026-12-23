@@ -82,8 +82,8 @@ struct Me: Codable, Equatable {
             ("allowApprove", L10n.t("审批工具调用"), p.allowApprove ?? false),
             ("allowFiles", L10n.t("查看结果文件"), p.allowFiles ?? false),
             ("allowTerminal", L10n.t("查看任务与终端"), p.allowTerminal ?? false),
-            ("followHost", L10n.t("免确认跟随桌面端"), p.followHost ?? true),
-            ("allowToggleAuto", L10n.t("允许切换免确认模式"), p.allowToggleAuto ?? false),
+            ("followHost", L10n.t("权限策略跟随桌面端"), p.followHost ?? true),
+            ("allowToggleAuto", L10n.t("允许切换权限预设"), p.allowToggleAuto ?? false),
             ("readOnly", L10n.t("只读模式"), p.readOnly ?? false),
         ]
     }

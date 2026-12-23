@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.9%20(10)-lightgrey" alt="0.4.9 (10)">
+  <img src="https://img.shields.io/badge/version-0.4.10%20(11)-lightgrey" alt="0.4.10 (10)">
 </p>
 
 ---
@@ -32,7 +32,7 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
 - **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.9 (10)`, in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.10 (11)`, in beta.
 
 ## Features
 
@@ -41,11 +41,12 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - Top-left groups button mirrors dsh's workspace browser: each workspace lists its sessions from its authoritative `sessionIds` ledger, and every independent session outside all workspaces goes into one “Ungrouped” bucket at the end (never split into fake workspaces by cwd); membership changes sync live over WebSocket; tap a session to open it
 - Live timeline over WebSocket: focused on your input and the model's final answer; "Key steps" groups follow dsh's process-group semantics (split at stage replies), titled by tool activity (e.g. "Read files and ran commands"), collapsed by default and opened by tapping the header
 - End-of-turn "Changes this turn": reads dsh's `workspace/changes` summary, lists the files changed in the turn with +/- line counts, and opens that turn's per-file diff on tap
-- Top-bar "Session panel": environment (working directory, workspace, model, approval mode, host) plus background jobs (cancellable) and terminal sessions, refreshing while open
+- Top-bar "Session panel": environment (working directory, workspace, model, permission preset, host) plus background jobs (cancellable) and terminal sessions, refreshing while open
 - Only valuable content is shown: harness-injected `user/message` context (`<system-reminder>` time/runtime context, skill catalog, model-switch notices, background job / subagent notices…) never appears in the session window, user-bubble count or exports
-- Tool-call approvals: inline "Approve / Allow for this session / Deny" cards, plus auto-approve modes matching the desktop app (Ask / Auto / Locked)
+- Tool-call approvals: inline "Approve / Allow for this session / Deny" cards; permissions come from and stay live-synced with dsh `permissionPresets`, and approval behaviour follows the host preset
 - Model picker in the composer reads the live dsh model catalog; the choice applies to the next turn and sticks with the session
-- Approval mode switching, command palette, worktree / workspace switching
+- Permission preset switching: the top-bar capsule shows dsh's current preset (Read Only / Workspace Write / Full access / Auto review EXP …) and lists the host catalog verbatim. Selecting Full access or Auto review first shows the dsh-style risk acknowledgement; a failed switch keeps the last confirmed preset
+- Command palette, worktree / workspace switching
 - Background and foreground Jobs list, interrupt / resume, result viewer; Schedules list with run-now / pause / resume / delete
 
 ### Workspace & files

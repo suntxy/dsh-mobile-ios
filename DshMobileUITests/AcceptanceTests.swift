@@ -235,6 +235,48 @@ final class AcceptanceTests: XCTestCase {
         return row
     }
 
+    /// Poll the permission capsule until it shows the host-confirmed preset label. A toast may
+    /// be shorter than the XCUITest accessibility round-trip, so state is the stable assertion.
+    func waitCapsuleLabel(_ expected: String, timeout: TimeInterval = 8) -> Bool {
+        let capsule = button("mode.capsule")
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if capsule.exists, capsule.label.contains(expected) { return true }
+            usleep(200_000)
+        }
+        return capsule.exists && capsule.label.contains(expected)
+    }
+
+    /// Choose one dsh permission preset from the permission menu. `确认启用完全权限？` /
+    /// `确认启用自动审查（实验）？` pop the dsh-style risk acknowledgement sheet first.
+    @discardableResult
+    func selectPermissionPreset(_ label: String, confirmRisk: Bool = false,
+                                file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let capsule = button("mode.capsule")
+        if !capsule.waitForExistence(timeout: 8) {
+            XCTFail("未找到权限预设控件", file: file, line: line); return false
+        }
+        capsule.tap()
+        let item = app.buttons[label].firstMatch
+        if !item.waitForExistence(timeout: 5) {
+            XCTFail("权限预设菜单没有 \(label)", file: file, line: line); return false
+        }
+        item.tap()
+        if confirmRisk {
+            let ack = field("permission.confirm.ack")
+            if !ack.waitForExistence(timeout: 5) {
+                XCTFail("未出现 dsh 风险确认", file: file, line: line); return false
+            }
+            ack.tap()
+            let enable = button("permission.confirm.enable")
+            if !enable.waitForExistence(timeout: 4) {
+                XCTFail("风险确认缺少启用按钮", file: file, line: line); return false
+            }
+            enable.tap()
+        }
+        return true
+    }
+
     func openSessionFromHome(_ title: String = "write report") {
         ensureHome()
         let row = app.staticTexts[title].firstMatch
@@ -458,18 +500,21 @@ final class AcceptanceTests: XCTestCase {
         homeInput.typeText("hello")
         button("home.send").tap()
         waitFor(field("composer.input"), 10, "新建会话后进入时间线")
+        // Changing a dsh permission preset never approves an already-pending call, so approve the
+        // initial workspace-write call first (the preset only governs future calls).
+        waitFor(button("approve.allow"), 18, "初始 hello 审批")
+        button("approve.allow").tap()
+        XCTAssertTrue(text(containing: "执行完成").waitForExistence(timeout: 20), "初始 hello 完成")
         sleep(1)
 
-        // ⑥ toggle to auto
+        // ⑥ dsh permission presets (not a made-up ask/auto toggle)
         let capsule = button("mode.capsule")
-        waitFor(capsule, 6, "模式胶囊")
-        XCTAssertTrue(capsule.label.contains("逐次确认"), "初始应为逐次确认，实际：\(capsule.label)")
-        attach("06-mode-ask")
-        capsule.tap()
-        XCTAssertTrue(text(containing: "已切到免确认").waitForExistence(timeout: 8), "⑥ 切到免确认应有 toast")
-        sleep(2)
-        XCTAssertTrue(capsule.label.contains("免确认"), "⑥ 胶囊应显示免确认，实际：\(capsule.label)")
-        attach("06-mode-auto")
+        waitFor(capsule, 6, "权限预设胶囊")
+        XCTAssertTrue(capsule.label.contains("工作区内修改"), "初始应为 dsh 的 workspace-write 标签，实际：\(capsule.label)")
+        attach("06-permission-workspace-write")
+        XCTAssertTrue(selectPermissionPreset("完全权限", confirmRisk: true), "选择 dsh 完全权限")
+        XCTAssertTrue(waitCapsuleLabel("完全权限"), "⑥ 胶囊应显示完全权限，实际：\(capsule.label)")
+        attach("06-permission-full-access")
 
         // ⑤ auto run without reminder + ③ interject while running
         sendInTimeline("slow task")
@@ -487,10 +532,9 @@ final class AcceptanceTests: XCTestCase {
         sleep(1)
         attach("05-auto-no-reminder")
 
-        // toggle back to ask
-        capsule.tap()
-        XCTAssertTrue(text(containing: "已切到逐次确认").waitForExistence(timeout: 8), "切回逐次确认")
-        sleep(1)
+        // switch back to dsh's workspace-write preset
+        XCTAssertTrue(selectPermissionPreset("工作区内修改"), "切回工作区内修改")
+        XCTAssertTrue(waitCapsuleLabel("工作区内修改"), "切回工作区内修改")
 
         // deny path
         sendInTimeline("fail test")
@@ -506,9 +550,9 @@ final class AcceptanceTests: XCTestCase {
         // ⑥ desktop turns off "allow phone to toggle auto" → capsule locked (read-only)
         patchPermissions(did, ["allowToggleAuto": false])
         sleep(2)
-        XCTAssertTrue(capsule.label.contains("逐次确认"), "⑥ 关闭切换权限后应强制逐次确认")
+        XCTAssertTrue(capsule.label.contains("工作区内修改"), "关闭切换权限不应改变当前权限预设")
         capsule.tap()
-        XCTAssertTrue(text(containing: "桌面端未允许切换免确认").waitForExistence(timeout: 5), "⑥ 锁定后点按仅提示")
+        XCTAssertTrue(text(containing: "桌面端未允许切换权限").waitForExistence(timeout: 5), "⑥ 锁定后点按仅提示")
         attach("06-mode-locked")
 
         // restore for later tests
@@ -557,7 +601,8 @@ final class AcceptanceTests: XCTestCase {
         // Secondary page: permissions & policy
         button("settings.row.permissions").tap()
         waitFor(button("settings.permissions.back"), 8, "权限与审批二级页")
-        XCTAssertTrue(text(containing: "免确认模式跟随桌面端").waitForExistence(timeout: 5), "审批说明")
+        XCTAssertTrue(text(containing: "当前会话权限").waitForExistence(timeout: 5), "dsh 权限预设说明")
+        XCTAssertTrue(text(containing: "可选权限").exists, "dsh 权限目录选项")
         attach("10b-settings-permissions")
         button("settings.permissions.back").tap()
         waitFor(button("settings.back"), 8, "返回设置主页")
@@ -1050,11 +1095,16 @@ final class AcceptanceTests: XCTestCase {
         input.typeText("hello")
         button("home.send").tap()
         waitFor(field("composer.input"), 10, "新建会话后进入时间线")
-        let capsule = button("mode.capsule")
-        waitFor(capsule, 6, "模式胶囊")
+        // Switching a dsh permission preset never approves an already-pending call; clear the
+        // initial workspace-write approval before moving to full access.
+        waitFor(button("approve.allow"), 18, "初始 hello 审批")
+        button("approve.allow").tap()
+        XCTAssertTrue(text(containing: "执行完成").waitForExistence(timeout: 20), "初始 hello 完成")
         sleep(1)
-        capsule.tap()
-        XCTAssertTrue(text(containing: "已切到免确认").waitForExistence(timeout: 8), "先切到免确认，后台期间完成回复")
+        let capsule = button("mode.capsule")
+        waitFor(capsule, 6, "权限预设胶囊")
+        XCTAssertTrue(selectPermissionPreset("完全权限", confirmRisk: true), "先切到 dsh 完全权限，后台期间完成回复")
+        XCTAssertTrue(waitCapsuleLabel("完全权限"), "完全权限切换成功")
 
         sendInTimeline("slow task")
         // Background immediately: the slow turn completes on the host while iOS suspends the app.
@@ -1087,23 +1137,26 @@ final class AcceptanceTests: XCTestCase {
         button("home.send").tap()
         waitFor(field("composer.input"), 10, "新建会话后进入时间线")
         let capsule = button("mode.capsule")
-        waitFor(capsule, 6, "模式胶囊")
-        XCTAssertTrue(capsule.label.contains("逐次确认"), "初始逐次确认，实际：\(capsule.label)")
+        waitFor(capsule, 6, "权限预设胶囊")
+        XCTAssertTrue(capsule.label.contains("工作区内修改"), "初始权限预设，实际：\(capsule.label)")
 
-        // Inject a host-side mode-toggle failure → optimistic pill must roll back, UI must stay responsive.
+        // Inject a host-side permission-preset failure → label must stay on the last confirmed dsh value.
         let injected = call("POST", "/admin/mock/fail-next-mode", [:])
         XCTAssertEqual(injected.status, 200, "fail-next-mode: \(injected.text)")
         capsule.tap()
-        XCTAssertTrue(text(containing: "已回滚").waitForExistence(timeout: 10), "⑪ 切换失败应提示已回滚")
-        XCTAssertTrue(capsule.label.contains("逐次确认"), "⑪ 回滚后胶囊应恢复逐次确认，实际：\(capsule.label)")
+        let readOnly = app.buttons["仅可查看"].firstMatch
+        XCTAssertTrue(readOnly.waitForExistence(timeout: 5), "dsh 的仅可查看选项")
+        readOnly.tap()
+        XCTAssertTrue(text(containing: "切换权限失败").waitForExistence(timeout: 10), "⑪ 切换权限失败应有提示")
+        XCTAssertTrue(capsule.label.contains("工作区内修改"), "⑪ 失败后仍显示上一个已确认的权限，实际：\(capsule.label)")
         sleep(1)
-        attach("11-mode-rollback")
+        attach("11-permission-switch-failed")
 
-        // Retry succeeds: busy flag released, no stuck spinner.
-        capsule.tap()
-        XCTAssertTrue(text(containing: "已切到免确认").waitForExistence(timeout: 8), "⑪ 回滚后再次切换应成功")
+        // Retry succeeds: busy flag released, no stuck spinner (full access uses dsh's risk gate).
+        XCTAssertTrue(selectPermissionPreset("完全权限", confirmRisk: true), "⑪ 失败后重试完全权限")
+        XCTAssertTrue(waitCapsuleLabel("完全权限"), "⑪ 重试后胶囊显示完全权限，实际：\(capsule.label)")
         sleep(1)
-        attach("11-mode-retry-ok")
+        attach("11-permission-retry-ok")
 
         // Drop the host entirely, then relaunch with stored credentials → explicit offline screen.
         call("POST", "/admin/mock/shutdown", [:])
@@ -1513,7 +1566,7 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(button("timeline.panel").waitForExistence(timeout: 8), "会话面板入口")
         button("timeline.panel").tap()
         XCTAssertTrue(field("panel.environment").waitForExistence(timeout: 10), "会话面板 · 运行环境")
-        for t in ["工作目录", "工作区", "模型", "审批模式", "宿主"] {
+        for t in ["工作目录", "工作区", "模型", "权限预设", "宿主"] {
             XCTAssertTrue(text(containing: t).exists, "会话面板应有 \(t)")
         }
         XCTAssertTrue(text(containing: "后台任务").exists, "会话面板 · 后台任务")
@@ -1528,6 +1581,74 @@ final class AcceptanceTests: XCTestCase {
         attach("27f-session-panel-job-cancelled")
         button("panel.close").tap()
         waitFor(field("composer.input"), 8, "关闭会话面板")
+    }
+
+
+    // MARK: - 0.4.10 · dsh permission presets (same options & labels, host-synced)
+
+    func test16_permissionPresetMirrorsDshCatalogAndHostChanges() {
+        launchAndPair()
+        guard let did = latestDeviceId() else { XCTFail("无设备"); return }
+        patchPermissions(did, ["allowToggleAuto": true, "followHost": true, "readOnly": false])
+        // let the app pick up changed capabilities (foreground refresh)
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        app.activate()
+        ensureHome()
+        sleep(2)
+
+        let input = field("home.input")
+        input.tap()
+        input.typeText("hello")
+        button("home.send").tap()
+        waitFor(field("composer.input"), 10, "新建会话后进入时间线")
+        waitFor(button("approve.allow"), 18, "默认 preset 的审批")
+        button("approve.allow").tap()
+        XCTAssertTrue(text(containing: "执行完成").waitForExistence(timeout: 20), "本轮完成")
+
+        let capsule = button("mode.capsule")
+        waitFor(capsule, 6, "权限预设控件")
+        XCTAssertTrue(capsule.label.contains("工作区内修改"), "应显示 dsh workspace-write 的产品文案，实际：\(capsule.label)")
+        XCTAssertFalse(capsule.label.contains("逐次确认"), "不应再出现自造的逐次确认")
+
+        // The menu must be the host catalog, not the old ask/auto pair.
+        capsule.tap()
+        for option in ["仅可查看", "工作区内修改", "完全权限", "自动审查 EXP"] {
+            XCTAssertTrue(app.buttons[option].waitForExistence(timeout: 5), "dsh 权限选项 \(option)")
+        }
+        attach("29a-permission-preset-menu")
+        app.buttons["工作区内修改"].tap()
+        sleep(1)
+
+        // Switching to Full access keeps dsh's risk acknowledgement gate.
+        XCTAssertTrue(selectPermissionPreset("完全权限", confirmRisk: true), "选择完全权限")
+        XCTAssertTrue(waitCapsuleLabel("完全权限"), "胶囊显示完全权限，实际：\(capsule.label)")
+
+        // Desktop changes the same session -> the app mirrors it live (no app-created mapping).
+        let hostReadOnly = call("POST", "/admin/mock/session-preset", ["preset": "read-only"])
+        XCTAssertEqual(hostReadOnly.status, 200, "模拟桌面端设为仅可查看: \(hostReadOnly.text)")
+        let readOnlyDeadline = Date().addingTimeInterval(8)
+        while !capsule.label.contains("仅可查看") && Date() < readOnlyDeadline { usleep(150_000) }
+        XCTAssertTrue(capsule.label.contains("仅可查看"), "桌面端改为仅可查看后 App 应同步，实际：\(capsule.label)")
+
+        XCTAssertTrue(selectPermissionPreset("工作区内修改"), "从仅可查看切回工作区内修改")
+        XCTAssertTrue(waitCapsuleLabel("工作区内修改"), "胶囊显示工作区内修改")
+
+        let hostFull = call("POST", "/admin/mock/session-preset", ["preset": "danger-full-access"])
+        XCTAssertEqual(hostFull.status, 200, "模拟桌面端设为完全权限: \(hostFull.text)")
+        let fullDeadline = Date().addingTimeInterval(8)
+        while !capsule.label.contains("完全权限") && Date() < fullDeadline { usleep(150_000) }
+        XCTAssertTrue(capsule.label.contains("完全权限"), "桌面端改为完全权限后 App 应同步，实际：\(capsule.label)")
+        XCTAssertFalse(app.staticTexts["逐次确认"].exists, "页面不应显示自造旧模式")
+        attach("29b-permission-preset-synced-full-access")
+
+        // The experimental auto-review option from the same catalog keeps dsh's EXP badge and
+        // risk-acknowledgement dialog; its approval policy remains ask (it is not the old toggle).
+        XCTAssertTrue(selectPermissionPreset("自动审查 EXP", confirmRisk: true), "选择实验性自动审查")
+        XCTAssertTrue(waitCapsuleLabel("自动审查"), "胶囊显示自动审查，实际：\(capsule.label)")
+        XCTAssertFalse(capsule.label.contains("EXP"), "dsh composer 触发器不展示 EXP badge")
+        XCTAssertTrue(selectPermissionPreset("工作区内修改"), "测试结束后恢复工作区内修改")
+        XCTAssertTrue(waitCapsuleLabel("工作区内修改"), "恢复工作区内修改")
     }
 
 }

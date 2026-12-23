@@ -35,10 +35,6 @@ struct SessionPanelSheet: View {
         return parts.isEmpty ? "—" : parts.joined(separator: " · ")
     }
 
-    private var approvalLabel: String {
-        app.currentPolicy == "auto" ? L10n.t("免确认 · 直接运行") : L10n.t("逐次确认")
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -108,8 +104,8 @@ struct SessionPanelSheet: View {
                     divider
                     infoRow(icon: "sparkles", title: L10n.t("模型"), value: app.currentModelLabel, detail: app.currentModel?.provider)
                     divider
-                    infoRow(icon: "checkmark.shield", title: L10n.t("审批模式"), value: approvalLabel,
-                            detail: app.session?.permissionPreset.map { "preset · \($0)" })
+                    infoRow(icon: "checkmark.shield", title: L10n.t("权限预设"), value: app.currentPermissionLabel,
+                            detail: app.currentPermissionValue.isEmpty ? nil : "preset · \(app.currentPermissionValue)")
                     divider
                     infoRow(icon: "desktopcomputer", title: L10n.t("宿主"), value: hostLine, detail: nil)
                 }

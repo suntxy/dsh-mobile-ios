@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct RootView: View {
     @EnvironmentObject var app: AppState
@@ -13,6 +14,8 @@ struct RootView: View {
             content.id(settings.revision)
             toastLayer
             scheduledNoticeLayer
+            EdgeSwipeNavigation(onBack: { app.swipeBack() }, onForward: { app.swipeForward() })
+                .ignoresSafeArea()
         }
         .onAppear { settings.updateSystemColorScheme(colorScheme) }
         .onChange(of: colorScheme) { _, scheme in settings.updateSystemColorScheme(scheme) }

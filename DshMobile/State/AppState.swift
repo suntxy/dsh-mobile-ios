@@ -49,6 +49,12 @@ enum MainTab: String, CaseIterable, Identifiable {
     }
 }
 
+/// Sub-pages inside the Schedules tab (top segmented bar): current tasks vs run history.
+enum ScheduleSection: String {
+    case tasks, results
+    var label: String { self == .tasks ? L10n.t("任务") : L10n.t("结果") }
+}
+
 /// Full-screen destinations presented above Home / Timeline.
 enum AppRoute: Identifiable, Equatable {
     case settings
@@ -126,6 +132,7 @@ final class AppState: ObservableObject {
     @Published var routeStack: [AppRoute] = []
     /// Currently selected bottom tab.
     @Published var mainTab: MainTab = .chat
+    @Published var scheduleSection: ScheduleSection = .tasks
     /// Left-side groups & sessions drawer.
     @Published var showGroups = false
     /// Currently open secondary page inside Settings (persists across `settings.revision` rebuilds).
@@ -404,6 +411,7 @@ final class AppState: ObservableObject {
         route = nil
         routeStack = []
         mainTab = .chat
+        scheduleSection = .tasks
         showGroups = false
         schedules = []
         loadingSchedules = false
@@ -425,6 +433,36 @@ final class AppState: ObservableObject {
             route = prev
         } else {
             route = nil
+        }
+    }
+
+    // MARK: - edge swipe navigation
+
+    /// Left-edge swipe to the right: leave the deepest visible page first
+    /// (route → groups drawer → sub-page → session), then go to the previous main tab.
+    func swipeBack() {
+        if route != nil { closeRoute(); return }
+        if showGroups { showGroups = false; return }
+        switch mainTab {
+        case .chat:
+            if sessionId != nil { closeSession() }
+        case .schedules:
+            if scheduleSection == .results { scheduleSection = .tasks; return }
+            mainTab = .chat
+        case .settings:
+            if settingsSubpage != nil { settingsSubpage = nil; return }
+            mainTab = .schedules
+        }
+    }
+
+    /// Right-edge swipe to the left: next main tab (chat → schedules → settings).
+    /// Overlays, the groups drawer and Settings sub-pages stay where they are.
+    func swipeForward() {
+        guard route == nil, !showGroups else { return }
+        switch mainTab {
+        case .chat: mainTab = .schedules
+        case .schedules: mainTab = .settings
+        case .settings: break
         }
     }
 

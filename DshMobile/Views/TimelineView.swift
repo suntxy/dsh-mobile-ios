@@ -163,6 +163,12 @@ struct TimelineView: View {
         .onChange(of: draft) { _, v in
             if !v.hasPrefix("/") || v.count <= 1 { paletteDismissed = false }
         }
+        // An ask_user_question / plan-review card needs the space above the composer.
+        // Dismiss the keyboard when it arrives (the draft was just sent/cleared), so
+        // the card's options stay visible instead of being squeezed by an expanded field.
+        .onChange(of: app.currentQuestion?.qid) { _, qid in
+            if qid != nil { inputFocused = false }
+        }
         .task {
             if app.models == nil || app.workspaces.isEmpty { await app.refreshMeta() }
         }
@@ -561,59 +567,75 @@ struct TimelineView: View {
         .padding(.bottom, 6)
     }
 
+    /// Tapping the field grows it from one compact line to a ~3-line editor (growing up
+    /// to 9 lines as text is added), so long drafts stay readable. Actions live in a
+    /// toolbar below the field instead of a left column: with multi-line input there is
+    /// no tall empty gutter above the palette / attachment / voice buttons.
+    private var composerExpanded: Bool {
+        inputFocused || !trimmedDraft.isEmpty || !pendingAttachments.isEmpty
+    }
+
     private var composerRow: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            Button {
-                togglePalette()
-            } label: {
-                Image(systemName: paletteActive ? "xmark" : "plus")
-                    .font(Font.dshScaled(size: 14, weight: .semibold))
-                    .foregroundStyle(paletteActive ? Palette.muted : Palette.accentInk)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
-            }
-            .buttonStyle(PressableStyle())
-            .disabled(readOnlyInput)
-            .accessibilityLabel(L10n.t("命令面板"))
-            .accessibilityIdentifier("composer.paletteButton")
-
-            attachButton
-            voiceButton
-
+        VStack(alignment: .leading, spacing: 6) {
             TextField("", text: $draft, prompt: Text(placeholder).foregroundStyle(Palette.faint), axis: .vertical)
-                .lineLimit(1...5)
+                .lineLimit(composerExpanded ? 3...9 : 1...1)
                 .font(Font.dshScaled(size: 15))
                 .foregroundStyle(Palette.text)
                 .focused($inputFocused)
                 .disabled(readOnlyInput)
+                .frame(minHeight: composerExpanded ? 76 : 32, alignment: composerExpanded ? .topLeading : .leading)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface2))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface2))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(inputFocused ? Palette.accent.opacity(0.62) : Palette.line, lineWidth: inputFocused ? 1.1 : 0.8))
                 .accessibilityIdentifier("composer.input")
 
-            if running {
-                Button {
-                    Task { await app.stopTurn() }
-                } label: {
-                    Image(systemName: "stop.fill")
-                        .font(Font.dshScaled(size: 12, weight: .bold))
-                        .foregroundStyle(Palette.red)
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(Palette.red.opacity(0.16)))
-                        .overlay(Circle().stroke(Palette.red.opacity(0.4), lineWidth: 0.8))
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(L10n.t("停止任务"))
-                .accessibilityIdentifier("composer.stop")
+            HStack(spacing: 8) {
+                paletteButton
+                attachButton
+                voiceButton
+                Spacer(minLength: 4)
+                if running { stopButton }
+                sendButton
             }
-
-            sendButton
         }
         .padding(.horizontal, 12)
-        .padding(.top, 2)
-        .padding(.bottom, 8)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+        .animation(.easeOut(duration: 0.24), value: composerExpanded)
+    }
+
+    private var paletteButton: some View {
+        Button {
+            togglePalette()
+        } label: {
+            Image(systemName: paletteActive ? "xmark" : "plus")
+                .font(Font.dshScaled(size: 14, weight: .semibold))
+                .foregroundStyle(paletteActive ? Palette.muted : Palette.accentInk)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.surface2))
+                .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+        }
+        .buttonStyle(PressableStyle())
+        .disabled(readOnlyInput)
+        .accessibilityLabel(L10n.t("命令面板"))
+        .accessibilityIdentifier("composer.paletteButton")
+    }
+
+    private var stopButton: some View {
+        Button {
+            Task { await app.stopTurn() }
+        } label: {
+            Image(systemName: "stop.fill")
+                .font(Font.dshScaled(size: 12, weight: .bold))
+                .foregroundStyle(Palette.red)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(Palette.red.opacity(0.16)))
+                .overlay(Circle().stroke(Palette.red.opacity(0.4), lineWidth: 0.8))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(L10n.t("停止任务"))
+        .accessibilityIdentifier("composer.stop")
     }
 
     private var attachmentStrip: some View {

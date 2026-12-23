@@ -1,17 +1,12 @@
 import SwiftUI
 
-private enum ScheduleSection: String {
-    case tasks, results
-    var label: String { self == .tasks ? L10n.t("任务") : L10n.t("结果") }
-}
-
 /// Bottom banner tab 2 · 定时任务：列出 dsh 宿主的定时任务（启用中 / 已暂停 / 已结束），
 /// 支持立即运行、暂停/恢复与删除。
 struct SchedulesView: View {
     @EnvironmentObject var app: AppState
     @State private var deleteTarget: ScheduleEntry?
     @State private var editorTarget: ScheduleEditorTarget?
-    @State private var section: ScheduleSection = .tasks
+    private var section: ScheduleSection { app.scheduleSection }
 
     private var activeSchedules: [ScheduleEntry] { app.schedules.filter { $0.isActive } }
     private var pausedSchedules: [ScheduleEntry] { app.schedules.filter { $0.isPaused } }
@@ -28,8 +23,11 @@ struct SchedulesView: View {
             }
         }
         .background(Palette.bg.ignoresSafeArea())
-        .task { await app.refreshSchedules() }
-        .onChange(of: section) { _, newValue in
+        .task {
+            await app.refreshSchedules()
+            if app.scheduleSection == .results { await app.refreshScheduleResults() }
+        }
+        .onChange(of: app.scheduleSection) { _, newValue in
             if newValue == .results { Task { await app.refreshScheduleResults() } }
             else { Task { await app.refreshSchedules() } }
         }
@@ -99,7 +97,7 @@ struct SchedulesView: View {
     private func sectionTab(_ target: ScheduleSection, icon: String, id: String) -> some View {
         let selected = section == target
         return Button {
-            withAnimation(.easeInOut(duration: 0.18)) { section = target }
+            withAnimation(.easeInOut(duration: 0.18)) { app.scheduleSection = target }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: icon).font(Font.dshScaled(size: 11.5, weight: .semibold))

@@ -82,6 +82,21 @@ final class AcceptanceTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
+    /// Edge swipe matching MainView's gesture: drag from the outer 34 pt inward.
+    func edgeSwipeBack() {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.012, dy: 0.56))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.66, dy: 0.56))
+        start.press(forDuration: 0.08, thenDragTo: end)
+        usleep(450_000)
+    }
+
+    func edgeSwipeForward() {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.988, dy: 0.56))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.34, dy: 0.56))
+        start.press(forDuration: 0.08, thenDragTo: end)
+        usleep(450_000)
+    }
+
     func button(_ id: String) -> XCUIElement {
         app.buttons.matching(identifier: id).firstMatch
     }
@@ -2267,6 +2282,111 @@ final class AcceptanceTests: XCTestCase {
         waitFor(field("composer.input"), 12, "打开历史结果会话")
         XCTAssertTrue(text(containing: title).waitForExistence(timeout: 8), "进入目标会话：\(title)")
         attach("37c-result-opened-session")
+    }
+
+    // MARK: - 0.4.16 · left/right edge swipe page navigation
+
+    func test25_edgeSwipeNavigation() {
+        launchAndPair()
+        ensureHome()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 8), "从主页开始")
+
+        // Right-edge swipe left: chat → schedules → settings.
+        edgeSwipeForward()
+        XCTAssertTrue(button("schedules.tab.tasks").waitForExistence(timeout: 8), "右缘左滑进入定时任务页")
+        XCTAssertTrue(button("tab.schedules").isSelected, "底部选中定时任务")
+        edgeSwipeForward()
+        XCTAssertTrue(button("settings.row.chat").waitForExistence(timeout: 8), "再次右缘左滑进入设置页")
+        XCTAssertTrue(button("tab.settings").isSelected, "底部选中设置")
+
+        // Sub-page: left-edge swipe right backs out to Settings root, not another tab.
+        button("settings.row.notifications").tap()
+        waitFor(button("settings.notifications.back"), 8, "消息通知二级页")
+        attach("38a-swipe-settings-subpage")
+        edgeSwipeBack()
+        XCTAssertTrue(button("settings.row.chat").waitForExistence(timeout: 6), "左缘右滑从二级页返回设置主页")
+        XCTAssertFalse(button("settings.notifications.back").exists, "二级页已关闭")
+        XCTAssertTrue(button("tab.settings").isSelected, "仍停留在设置主 tab")
+        attach("38b-swipe-settings-root")
+
+        // At Settings root: left-edge swipe right goes to previous main tab (Schedules).
+        edgeSwipeBack()
+        XCTAssertTrue(button("schedules.tab.tasks").waitForExistence(timeout: 8), "设置根页左缘右滑返回定时任务")
+        XCTAssertTrue(button("tab.schedules").isSelected)
+
+        // Schedules Results is a sub-page: left-edge swipe right goes back to Tasks first.
+        button("schedules.tab.results").tap()
+        XCTAssertTrue(text(containing: "最近运行").waitForExistence(timeout: 8), "进入结果子页")
+        edgeSwipeBack()
+        XCTAssertTrue(field("schedule.row.sch_daily_digest").waitForExistence(timeout: 8), "结果子页左缘右滑返回任务子页")
+        XCTAssertTrue(button("schedules.tab.tasks").isSelected, "回到任务子页")
+        XCTAssertTrue(button("tab.schedules").isSelected, "没有直接退回会话 tab")
+
+        // Tasks is the Schedules root: another left-edge swipe right goes to Chat/Home.
+        edgeSwipeBack()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 8), "任务根页左缘右滑返回会话主页")
+        XCTAssertTrue(button("tab.chat").isSelected)
+
+        // Inside a session, left-edge swipe right closes the session and returns Home.
+        let homeInput = field("home.input")
+        homeInput.tap()
+        homeInput.typeText("你好")
+        button("home.send").tap()
+        XCTAssertTrue(field("composer.input").waitForExistence(timeout: 12), "进入新会话")
+        edgeSwipeBack()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 8), "会话页左缘右滑退回上级主页")
+        XCTAssertFalse(field("composer.input").exists, "会话已关闭")
+        attach("38c-swipe-session-back-home")
+    }
+
+    // MARK: - 0.4.16 · composer expands on focus and moves actions below multi-line text
+
+    func test26_composerExpansionAndToolbarLayout() {
+        let title = "输入框展开测试"
+        XCTAssertEqual(call("POST", "/admin/mock/seed-turns", ["turns": 1, "noise": 0, "title": title]).status, 200)
+        launchAndPair()
+        if !field("composer.input").waitForExistence(timeout: 4) {
+            ensureHome()
+            let row = text(containing: title)
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "找到测试会话")
+            row.firstMatch.tap()
+        }
+        waitFor(field("composer.input"), 12, "进入测试会话")
+        let input = field("composer.input")
+        usleep(500_000)
+
+        let compactH = input.frame.height
+        XCTAssertLessThan(compactH, 70, "未聚焦时空输入框保持紧凑单行：\(compactH)")
+        attach("39a-composer-compact")
+
+        input.tap()
+        let expandedDeadline = Date().addingTimeInterval(4)
+        while input.frame.height < compactH + 18 && Date() < expandedDeadline { usleep(100_000) }
+        let expandedH = input.frame.height
+        XCTAssertGreaterThan(expandedH, compactH + 18, "点击输入框后动画增高（约三行）：\(compactH) → \(expandedH)")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "点击后键盘出现")
+
+        let palette = button("composer.paletteButton")
+        let attachBtn = button("composer.attach")
+        let voiceBtn = button("composer.voice")
+        XCTAssertGreaterThanOrEqual(palette.frame.minY, input.frame.maxY - 1, "左侧按钮位于输入框下方，不在左侧形成空白列")
+        XCTAssertGreaterThanOrEqual(attachBtn.frame.minY, input.frame.maxY - 1, "附件按钮位于输入框下方")
+        XCTAssertGreaterThanOrEqual(voiceBtn.frame.minY, input.frame.maxY - 1, "语音按钮位于输入框下方")
+        XCTAssertTrue(button("composer.send").isHittable, "发送按钮可见可点")
+        attach("39b-composer-focused-expanded")
+
+        let longText = "第一段：请检查当前项目状态并总结重点。\n第二段：列出待办事项、风险点与下一步建议。\n第三段：用简洁中文输出结果，方便在手机上完整查看输入内容。"
+        input.typeText(longText)
+        usleep(500_000)
+        let typed = input.value as? String ?? ""
+        XCTAssertTrue(typed.contains("第三段"), "多行输入完整保留在输入框：\(typed.prefix(60))")
+        let multiH = input.frame.height
+        XCTAssertGreaterThanOrEqual(multiH, expandedH - 2, "多行文字使输入框继续增长或保持高度：\(multiH)")
+        XCTAssertGreaterThanOrEqual(multiH, 76, "文字较多时输入框保留多行高度：\(multiH)")
+        XCTAssertGreaterThanOrEqual(palette.frame.minY, input.frame.maxY - 1, "文字过多时按钮仍在下方，左侧无多余留白")
+        XCTAssertGreaterThanOrEqual(attachBtn.frame.minY, input.frame.maxY - 1)
+        XCTAssertGreaterThanOrEqual(voiceBtn.frame.minY, input.frame.maxY - 1)
+        attach("39c-composer-multiline-toolbar")
     }
 
 }

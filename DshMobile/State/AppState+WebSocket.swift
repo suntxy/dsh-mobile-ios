@@ -102,6 +102,7 @@ extension AppState {
             let scheduleId = d["scheduleId"]?.string ?? ""
             let deliveredAt = d["deliveredAt"]?.string ?? ""
             DSHNotifications.shared.notifyScheduledTask(scheduleId: scheduleId, scheduleTitle: title, sessionId: sid, deliveredAt: deliveredAt)
+            guard AppSettings.shared.isNotificationEnabled(.scheduledTask) else { break }
             let notice = ScheduledNotice(text: L10n.f("定时任务「%@」已触发", title.isEmpty ? L10n.t("定时任务") : title), sessionId: sid)
             scheduledNoticeTask?.cancel()
             scheduledNotice = notice

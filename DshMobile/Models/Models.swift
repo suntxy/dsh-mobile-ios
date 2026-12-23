@@ -707,6 +707,17 @@ struct SessionModelResponse: Codable, Equatable {
     var session: Session?
 }
 
+/// Response of the whitelisted host-default writes (`POST /settings/default-*`).
+struct DefaultPermissionResponse: Codable, Equatable {
+    var ok: Bool?
+    var defaultPreset: String?
+}
+
+struct DefaultModelResponse: Codable, Equatable {
+    var ok: Bool?
+    var model: SessionModel?
+}
+
 // MARK: - Error envelope
 
 struct ErrorEnvelope: Codable {

@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var settings: AppSettings
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack {
@@ -12,6 +13,8 @@ struct RootView: View {
             content.id(settings.revision)
             toastLayer
         }
+        .onAppear { settings.updateSystemColorScheme(colorScheme) }
+        .onChange(of: colorScheme) { _, scheme in settings.updateSystemColorScheme(scheme) }
         .onChange(of: app.toast) { _, _ in }
     }
 

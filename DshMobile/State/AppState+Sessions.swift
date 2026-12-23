@@ -320,7 +320,7 @@ extension AppState {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let wasRunning = session?.isRunning ?? false
-        let mode = wasRunning ? "steer" : "queue"
+        let mode = wasRunning ? AppSettings.shared.busyEnter.rawValue : "queue"
         sending = true
         defer { sending = false }
         do {
@@ -332,6 +332,8 @@ extension AppState {
             }
             if mode == "steer" {
                 toast(L10n.t("已插话 · 模型会在当前步骤后收到"), tone: .accent)
+            } else if wasRunning {
+                toast(L10n.t("已排队 · 当前轮结束后发送"), tone: .accent)
             } else if var s = session, !s.isRunning {
                 s.running = true
                 session = s

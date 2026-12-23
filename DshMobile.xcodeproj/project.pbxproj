@@ -19,6 +19,7 @@
 		241133A9FA3812CE16DE11E3 /* PairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4EE3D2B39BA1B10364FAE14 /* PairingView.swift */; };
 		24181932E92DEB675C09486E /* LocalizationEnglish.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55A89F542425473205CC8A06 /* LocalizationEnglish.swift */; };
 		293BBDA2534533105F7FEB13 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E58B33FE2FCB5606354978A /* Theme.swift */; };
+		2C9427FF5229637883EAE324 /* SettingsPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2469F3128A727496F0CAAB /* SettingsPreferencesTests.swift */; };
 		30E6D74AA7BB8C53BA3E01BF /* TimelineBuilderGroupingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 433A7521B49C47B6374D7008 /* TimelineBuilderGroupingTests.swift */; };
 		39A18E2226FD6959FF45371E /* AppState+Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D3BA1F147F328BADDBA543B /* AppState+Pairing.swift */; };
 		3CF16734BA7363460BE41439 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F0F56228466CE75E369140A /* APIClient.swift */; };
@@ -35,6 +36,7 @@
 		77990D4ED78161B568448D55 /* AppState+Devices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 633CEF8988EEFB82D5F9E002 /* AppState+Devices.swift */; };
 		80F74D070873A1C72C5B632F /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58110B267501FA9B03CCA1CE /* JSONValue.swift */; };
 		85D5E56A8111984193EFFDD5 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6753C486EEA24E38003A18E3 /* Models.swift */; };
+		8A7E5A986CB2A3CCA6ACC23F /* AppState+Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF2E347F83832DFD14016C7 /* AppState+Settings.swift */; };
 		8F1BA3531027E9BB38ED02B6 /* AppState+Schedules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7897E854FA555F96266C0B51 /* AppState+Schedules.swift */; };
 		951EDDE79436BE29E81A7998 /* LanDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64BBBC6F5000C0715D9F2E4C /* LanDiscovery.swift */; };
 		97173D2C8478DBE40181EF1C /* WorkspaceGroupingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC0D93262AEA8490889E591F /* WorkspaceGroupingTests.swift */; };
@@ -44,6 +46,7 @@
 		BF302BCA48F22E94E3CA2DF1 /* GroupsDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 552E10A5E8A4E829950ECF8A /* GroupsDrawer.swift */; };
 		C0E135943B5C484E0EC76DBD /* FileDownload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99208CF14D63609908B2C445 /* FileDownload.swift */; };
 		C1BE3704CEEFF68B1E5F6A73 /* OfflineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE47D24A83B5B6B39952336 /* OfflineView.swift */; };
+		C228E6BF537390C5BD9EE1FD /* ProcessView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2AC816DAF10C59B795DBCB6 /* ProcessView.swift */; };
 		CAE3BCD904602BCFB6C5FA31 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FC0C03C7DF948130005890F /* RootView.swift */; };
 		D32D45DA29A78B8190E18615 /* FileViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 907F61208C7651D1086FD49D /* FileViewer.swift */; };
 		D412F0950B5999D487A62E54 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57AB0A19592DEFA7FFD1A692 /* AppState.swift */; };
@@ -118,17 +121,20 @@
 		7897E854FA555F96266C0B51 /* AppState+Schedules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Schedules.swift"; sourceTree = "<group>"; };
 		866F0BA16E218458F0F6D46E /* MediaPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPlayer.swift; sourceTree = "<group>"; };
 		8D3BA1F147F328BADDBA543B /* AppState+Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Pairing.swift"; sourceTree = "<group>"; };
+		8F2469F3128A727496F0CAAB /* SettingsPreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPreferencesTests.swift; sourceTree = "<group>"; };
 		907F61208C7651D1086FD49D /* FileViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileViewer.swift; sourceTree = "<group>"; };
 		99208CF14D63609908B2C445 /* FileDownload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileDownload.swift; sourceTree = "<group>"; };
 		A0F94B3731783E097A245AE5 /* JobsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JobsView.swift; sourceTree = "<group>"; };
 		AA6B107436126A1C0D768493 /* TurnChangesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnChangesView.swift; sourceTree = "<group>"; };
 		AF3B57B9497A4374C9253728 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B2AC816DAF10C59B795DBCB6 /* ProcessView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessView.swift; sourceTree = "<group>"; };
 		B44C0A89B8E7ECF0FF977254 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
 		B4EE3D2B39BA1B10364FAE14 /* PairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingView.swift; sourceTree = "<group>"; };
 		BA6844DC92D6D73EEEDD3F13 /* ConnCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnCapsule.swift; sourceTree = "<group>"; };
 		BEBF28B33783A2E3EF2C3CE2 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		C2EE526AC07934594C0BCF11 /* AcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcceptanceTests.swift; sourceTree = "<group>"; };
 		C7A5566B10AB4A5A29ACE974 /* DshMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DshMobileApp.swift; sourceTree = "<group>"; };
+		CAF2E347F83832DFD14016C7 /* AppState+Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Settings.swift"; sourceTree = "<group>"; };
 		D15F091DD17C7C2AF869AD17 /* SyntaxHighlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntaxHighlight.swift; sourceTree = "<group>"; };
 		D2CE5DEA80D4B7394DAE298E /* WorkspaceChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceChanges.swift; sourceTree = "<group>"; };
 		D526BFB5145D3FA48AD05576 /* AppState+Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Connection.swift"; sourceTree = "<group>"; };
@@ -156,6 +162,7 @@
 			isa = PBXGroup;
 			children = (
 				78801342E0FC50935A0C425A /* PermissionPresetTests.swift */,
+				8F2469F3128A727496F0CAAB /* SettingsPreferencesTests.swift */,
 				2FF329FF8981524A046E3704 /* StepGroupSummaryTests.swift */,
 				433A7521B49C47B6374D7008 /* TimelineBuilderGroupingTests.swift */,
 				DC0D93262AEA8490889E591F /* WorkspaceGroupingTests.swift */,
@@ -232,6 +239,7 @@
 				866F0BA16E218458F0F6D46E /* MediaPlayer.swift */,
 				3CE47D24A83B5B6B39952336 /* OfflineView.swift */,
 				B4EE3D2B39BA1B10364FAE14 /* PairingView.swift */,
+				B2AC816DAF10C59B795DBCB6 /* ProcessView.swift */,
 				B44C0A89B8E7ECF0FF977254 /* QRScannerView.swift */,
 				4CBBD1DE39534B64D4E23C9D /* ResultViewer.swift */,
 				2FC0C03C7DF948130005890F /* RootView.swift */,
@@ -268,6 +276,7 @@
 				8D3BA1F147F328BADDBA543B /* AppState+Pairing.swift */,
 				7897E854FA555F96266C0B51 /* AppState+Schedules.swift */,
 				0416061DEB900CB84026D579 /* AppState+Sessions.swift */,
+				CAF2E347F83832DFD14016C7 /* AppState+Settings.swift */,
 				04393BE4014B7BEFC2B10B56 /* AppState+WebSocket.swift */,
 				495BE3F322A363F23FC189F7 /* TimelineBuilder.swift */,
 			);
@@ -404,6 +413,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E077E742EF701AD0A64B4B6E /* PermissionPresetTests.swift in Sources */,
+				2C9427FF5229637883EAE324 /* SettingsPreferencesTests.swift in Sources */,
 				451FACBDE26389FD6A1C7D46 /* StepGroupSummaryTests.swift in Sources */,
 				30E6D74AA7BB8C53BA3E01BF /* TimelineBuilderGroupingTests.swift in Sources */,
 				97173D2C8478DBE40181EF1C /* WorkspaceGroupingTests.swift in Sources */,
@@ -421,6 +431,7 @@
 				39A18E2226FD6959FF45371E /* AppState+Pairing.swift in Sources */,
 				8F1BA3531027E9BB38ED02B6 /* AppState+Schedules.swift in Sources */,
 				D5BEA0F6513AD45E7CA99A80 /* AppState+Sessions.swift in Sources */,
+				8A7E5A986CB2A3CCA6ACC23F /* AppState+Settings.swift in Sources */,
 				9A8E52F974555AF9C83D8AC2 /* AppState+WebSocket.swift in Sources */,
 				D412F0950B5999D487A62E54 /* AppState.swift in Sources */,
 				115DC7633FFCEE7AD60ED471 /* ChannelStatus.swift in Sources */,
@@ -443,6 +454,7 @@
 				C1BE3704CEEFF68B1E5F6A73 /* OfflineView.swift in Sources */,
 				241133A9FA3812CE16DE11E3 /* PairingView.swift in Sources */,
 				98F0A3576E1471769EA6558B /* PermissionPresets.swift in Sources */,
+				C228E6BF537390C5BD9EE1FD /* ProcessView.swift in Sources */,
 				DFE0B3AEB8FE8AFAC156243D /* QRScannerView.swift in Sources */,
 				ECE13B3F2C3A9B0A34F700D5 /* ResultViewer.swift in Sources */,
 				CAE3BCD904602BCFB6C5FA31 /* RootView.swift in Sources */,
@@ -499,7 +511,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_PREVIEWS = NO;
@@ -509,7 +521,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.10;
+				MARKETING_VERSION = 0.4.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;
@@ -549,7 +561,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 12;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DshMobile/Info.plist;
@@ -557,7 +569,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.10;
+				MARKETING_VERSION = 0.4.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;

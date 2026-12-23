@@ -148,13 +148,20 @@ struct ModeCapsule: View {
 
 /// dsh's two risky current-session selections: Full access / Auto review (experimental).
 /// Checkbox + explicit confirm, mirroring dsh's RiskConfirmation dialog copy.
+enum PermissionApplyScope {
+    case currentSession
+    case newSessionDefault
+}
+
 struct PermissionConfirmSheet: View {
     @EnvironmentObject var app: AppState
     @Environment(\.dismiss) private var dismiss
     let option: PermissionPresetOption
+    var scope: PermissionApplyScope = .currentSession
     @State private var acknowledged = false
 
     private var auto: Bool { option.value == "auto" }
+    private var busy: Bool { scope == .newSessionDefault ? app.defaultsBusy : app.permissionBusy }
     private var title: String { auto ? L10n.t("确认启用自动审查（实验）？") : L10n.t("确认启用完全权限？") }
     private var detail: String {
         auto
@@ -209,11 +216,14 @@ struct PermissionConfirmSheet: View {
                     .accessibilityIdentifier("permission.confirm.cancel")
                 Button {
                     Task {
-                        if await app.setPermissionPreset(option.value) { dismiss() }
+                        let ok = scope == .newSessionDefault
+                            ? await app.setDefaultPermissionPreset(option.value)
+                            : await app.setPermissionPreset(option.value)
+                        if ok { dismiss() }
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        if app.permissionBusy { ProgressView().controlSize(.mini).tint(.white) }
+                        if busy { ProgressView().controlSize(.mini).tint(.white) }
                         Text(enableText).font(Font.dshScaled(size: 13.5, weight: .semibold))
                     }
                     .frame(maxWidth: .infinity)
@@ -222,7 +232,7 @@ struct PermissionConfirmSheet: View {
                     .foregroundStyle(.white)
                 }
                 .buttonStyle(PressableStyle())
-                .disabled(!acknowledged || app.permissionBusy)
+                .disabled(!acknowledged || busy)
                 .opacity(acknowledged ? 1 : 0.45)
                 .accessibilityIdentifier("permission.confirm.enable")
             }

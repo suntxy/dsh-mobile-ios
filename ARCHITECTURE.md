@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.10）
+# dsh mobile iOS — 架构设计（v0.4.11）
 
 > English summary at the end. 配套文档：仓库根目录 `dsh-mobile-ios-plan.md`（产品与交互方案）、`../dsh-mobile-gateway/README.md`（网关协议）。
 
@@ -45,7 +45,7 @@
 
 ### 3.1 `DshMobile/App/`
 - `DshMobileApp.swift`：`@main` 入口，注入 `AppState` / `AppSettings`，处理 `onOpenURL`（`dshmobile://pair?...`）与前后台切换。
-- `AppSettings.swift`：外观（浅色/深色/跟随系统）、语言（中/英/跟随系统）、字号（小/中/大）；`revision` 变化触发整棵视图树重建，使 `L10n.t/f` 与 `Font.dshScaled` 即时生效。
+- `AppSettings.swift`：外观（浅色/深色/跟随系统，0.4.11 起 `effectiveIsDark` 按设备外观解析 `system`）、语言（中/英/跟随系统）、字号（小/中/大）、繁忙发送行为（`BusyEnterBehavior`：`steer` 默认 / `queue`，持久化 `dshm.busyEnter`）；`revision` 变化触发整棵视图树重建，使 `L10n.t/f` 与 `Font.dshScaled` 即时生效。
 - `Theme.swift`：语义色板 `Palette`（浅色对齐 dsh 风格）、字体缩放、`AppMotion`（`-uitest-static` 下关闭动画）。
 - `LocalizationEnglish.swift`：英文文案映射表；`Components.swift` / `MarkdownText.swift`：通用组件与 Markdown 渲染。
 
@@ -54,7 +54,7 @@
 - `WorkspaceGrouping.swift`：纯函数分组，对齐 dsh `client-ui-workspace/src/client/tree.ts` 的 `groupByWorkspace`：每个工作区按其 `sessionIds` 取成员，不在任何账本中的可见会话汇入末尾唯一的「未分组」；**不按 cwd 猜归属**；归档隐藏、blank「新会话」仅当前选中项可见；组内按更新时间倒序（dsh 默认 `updated`），工作区保持 host 顺序。旧网关无 `sessionIds` 时退回用 `Session.workspaceId`（同样来自 dsh 账本）。
 - `PermissionPresets.swift`：dsh 权限预设模型（`PermissionPresetOption` / `PermissionCatalog` / `PermissionPresetResponse`）与 `PermissionPresetDisplay`（对齐 `dsh client-ui-permission-presets`：内置 value → 仅可查看 / 工作区内修改 / 完全权限 / 自动审查 EXP；宿主自定义 name 优先；kebab-case → Title Case；`auto` 始终显示实验标签）。
 - `WorkspaceChanges.swift`：dsh `workspace/changes` 的本轮改动模型（`WorkspaceChangesSummary` / `WorkspaceChangedFile` / `WorkspaceFileDiff`）；`WorkspaceFileDiff.unifiedPatch` 把宿主 hunks 还原为既有 `DiffView` 使用的 unified diff。
-- `StepGroupSummary.swift`：对齐 dsh `process-activity.ts` / `step-process.ts` 的工具活动分类、计数排名与「已读取文件并执行了命令」式标题合成（含实时「正在…」文案）。
+- `StepGroupSummary.swift`：对齐 dsh `process-activity.ts` / `step-process.ts` 的工具活动分类、计数排名与「已读取文件并执行了命令」式标题合成（含实时「正在…」文案）；0.4.11 增加手机侧 `.retry` 活动类（模型重试也能占关键步骤名额），`liveTitle(for:)` 与 settled 标题分离。
 - `JSONValue.swift`：任意 JSON 值（`decode` 辅助）；`ChannelStatus.swift`：`ChannelKind` / `ChannelProbe` / `ChannelsPayload`。
 
 ### 3.3 `DshMobile/Networking/`
@@ -74,7 +74,8 @@
 | `AppState+Pairing.swift` | 主机探活 `/health`、`pair()` 依次尝试候选地址、深链解析 | `pair(host:code:deviceName:)` |
 | `AppState+Schedules.swift` | 定时任务列表/立即运行/启停/删除，按 id 记录 busy 集合 | `refreshSchedules()` |
 | `AppState+Devices.swift` | 已配对设备列表、本机改名、吊销其它设备、主机概览 | `refreshDevices()` |
-| `TimelineBuilder.swift` | 纯函数时间线：事件 → `[TimelineItem]`；系统提示剥离与用户消息可见性过滤；关键步骤按 dsh process-group 语义在阶段回复处切分为多个 `.steps` 组（思考/工具/中间说明在组内，最终回答与待审批工具保持外露）；按事件 `seq` 插入 `.turnChanges` 本轮改动卡片 | `build(...)`、`isRenderableEvent(_:)` |
+| `AppState+Settings.swift` | 宿主白名单设置：`setDefaultPermissionPreset`（`POST /settings/default-permission`，校验 `defaultOptions`/桌面授权，更新本地 catalog）、`setDefaultModel`（`POST /settings/default-model`，更新 overview/model catalog 并清 `lastModelKey` 让主页跟随）、`refreshDefaultSettings` | `setDefaultPermissionPreset(_:)`、`setDefaultModel(provider:model:)` |
+| `TimelineBuilder.swift` | 纯函数时间线：事件 → `[TimelineItem]`；系统提示剥离与用户消息可见性过滤；0.4.11 把一轮过程收敛为单个 `.process(id:run:)`：`ProcessRun`（起止时间/阶段/步骤）+ `ModelRetryStep`（`llm/retry` / `llm/retry-started`），阶段回复作为 `.note` 收纳，正常完成轮不产生分隔线；停止/错误/达到最大输出仍保留提示；工具运行中丢弃重复 stage 流式缓冲；按事件 `seq` 插入 `.turnChanges` | `build(...)`、`isRenderableEvent(_:)` |
 
 > 约定：`AppState` 的存储属性只能写在 `AppState.swift`；扩展文件仅通过内部方法修改状态。视图层禁止写入 `AppState` 的内部簿记属性（`lastFrameSeq`、`missedCursor`、`knownApprovalAids` 等）。
 
@@ -134,6 +135,12 @@ streamActive ───────┘
 - 权限预设：**唯一真源是 `Session.permissionPreset`**（dsh `permissionPresets.current`）；App 显示标签只由 `PermissionPresetDisplay` + 宿主 `GET /permission-presets` 目录得出（绝不再用 `approvalPolicy` 反推）。`canChangePermission` 同时受设备开关 `me.canToggleAuto`（网关字段 `allowToggleAuto`，语义现为允许切换权限目录）与会话 `session.canToggleAuto` 限制。`setPermissionPreset()` 调 `POST /sessions/:id/permission`，成功后合并返回 session 并更新列表/当前会话；不乐观改值，失败保留上一次已确认预设并 toast。`ModeCapsule` 列出宿主 options，选 `danger-full-access`/`auto` 先弹 dsh 同款风险确认。旧 `approvalPolicy` 仅用于审批卡/工具「自动通过」标记，与权限文案解耦。
 - 只读：`me.isReadOnly` 时 `effectivePolicy` 强制 `ask`，发送/审批/切模式入口按权限位拦截并提示。
 
+### 4.8 紧凑过程与宿主默认设置（0.4.11）
+- **单轮过程投影**：`collapseSteps` 在一个 turn 内合并思考/工具/阶段回复/重试，输出 `ProcessRun`。`steps` 保留原 `TimelineStep`（`.thinking` / `.tool` / `.note` / `.retry`）；`timed` 元数据来自 `BuildTiming` 的 `turn/start`、`turn/end`、工具 `durationMs`。`ProcessPresentation` 计算状态行（`已完成，用时 X` / `正在运行命令 · X` / `已停止` / `处理失败`）与最多 3 个活动类（按去重调用次数降序，首次顺序破平）；普通完成不输出 `.divider`。`cleanup` 场景（审批/中途输入/工具未完成）维持外露的 `InlineApprovalCard`/`ToolCard` 或 `.running` 直到 turn 结束。
+- **UI**：`Views/ProcessView.swift` 的 `ProcessStripView`（无卡片/无底色，tertiary 小字；状态+用时 + 流式 spinner + 至多 3 个轻量 key-step chip；整条与每个 chip 是独立可点按钮）与 `ProcessSheet`（medium/large 底部小窗：本轮过程/按活动过滤；思考默认单行预览、阶段回复 Markdown，工具展开复用 `ToolCard`，重试展示延迟/失败原因/错误码/状态；完整输出按钮先 dismiss 再打开结果查看器）。`TimelineView`/`TimelineRow` 只渲染 `.process -> ProcessStripView`，不再把 `ThinkingBlock` 或旧 `KeyStepsBlock` 放进主时间线。
+- **宿主默认写入**：网关新增 `routes/settings.js` 两个白名单 POST；`HostBridge` 通过 `settingsController.describe/mutate('permission', defaultPreset)` 与 `agentDefaultModel.saveSelection` 写宿主 profile；`MockBridge` 用 `defaultPermissionPreset` 驱动新会话、`defaultModel` 驱动 `createSession/model` 并暴露失败注入。`AppState+Settings` 更新本地 catalog/overview/models，清 `lastModelKey`；`HomeView` 的「默认」菜单项改为清除 pin，使后续新会话真正跟随宿主默认。默认权限菜单仅列 `defaultOptions`（不含 `auto`）；完全权限复用 `PermissionConfirmSheet(scope: .newSessionDefault)` 风险确认。
+- **发送行为**：`AppState.send` 运行中按 `AppSettings.shared.busyEnter` 发送 `steer`/`queue` 并给出对应 toast；输入区提示随设置切换（0.4.11 保留原有插话默认，不改老用户行为）。
+
 ### 4.7 错误处理与登出
 - 统一错误映射：`APIError`（`transport` / `http(status, code, message)` / `decoding` / `unauthorized`）经 `errorText(_:action:)` 转为用户可读中文。
 - 401 集中处理：REST 调用捕获 `APIError.unauthorized` 时 `signOut(toPairing: true)`；`handleUnauthorizedIfNeeded` 提供通用入口。
@@ -147,8 +154,8 @@ DshMobile/
 ├── App/            入口、设置、主题、组件、Markdown、英文文案
 ├── Models/         Codable 模型、JSONValue、通道状态
 ├── Networking/     APIClient、StreamClient、LanDiscovery、FileDownload、KeychainStore
-├── State/          AppState（核心 + 领域扩展 6 个文件）、TimelineBuilder
-├── Views/          页面与展示组件（仅依赖 AppState 公开状态与动作）
+├── State/          AppState（核心 + 领域扩展 7 个文件）、TimelineBuilder
+├── Views/          页面与展示组件（含 ProcessView 紧凑过程条与过程小窗）
 ├── Assets.xcassets / Info.plist / PrivacyInfo.xcprivacy / *.lproj
 DshMobileUITests/   端到端 XCUITest 验收
 project.yml         XcodeGen 工程定义（版本号、权限文案、URL Scheme）
@@ -165,10 +172,10 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 
 ## 7. 测试策略
 
-- **单元测试（`DshMobileTests`）**：15 条。`WorkspaceGroupingTests` 6 条；`StepGroupSummaryTests` 6 条（工具分类、计数排名、dsh 标题合成、实时标题）；`TimelineBuilderGroupingTests` 3 条（阶段回复断组、`workspace/changes` 卡片按 seq 插入、turn/end 之后宣告仍排在分隔线前）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉（含 0.4.8 未分组与 WS 实时改归属）、文件预览与上限、媒体播放、离线回滚等 16 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.9 关键步骤分组、本轮改动卡片 diff 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步）。0.4.9 起关键步骤默认折叠，`expandLastStep()` 会先点最新 `timeline.steps` 组标题。
+- **单元测试（`DshMobileTests`）**：29 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 2（0.4.11 system 主题解析、dsh enum 值）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 17 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
-- **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码）。
+- **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 
 ---
 

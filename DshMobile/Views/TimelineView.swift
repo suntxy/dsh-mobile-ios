@@ -485,7 +485,9 @@ struct TimelineView: View {
             ModeCapsule(compact: true)
 
             if running {
-                Text(L10n.t("运行中 · 发送即插话"))
+                Text(AppSettings.shared.busyEnter == .steer
+                     ? L10n.t("运行中 · 发送即插话")
+                     : L10n.t("运行中 · 发送将排队"))
                     .font(Font.dshScaled(size: 10.5, weight: .medium))
                     .foregroundStyle(Palette.faint)
                     .lineLimit(1)
@@ -665,10 +667,14 @@ struct TimelineRow: View {
             UserBubble(text: text)
         case .assistant(_, let text, let streaming):
             AssistantBlock(text: text, streaming: streaming)
-        case .thinking(_, let text, let streaming):
-            ThinkingBlock(text: text, streaming: streaming)
+        case .thinking:
+            // Builders always consume thinking into a compact `.process` record; never render a
+            // wall of chain-of-thought in the transcript if a stray flat item ever appears.
+            EmptyView()
         case .tool(let t):
             ToolCard(item: t)
+        case .retry:
+            EmptyView()
         case .approval(let a):
             InlineApprovalCard(approval: a)
         case .divider(_, let text, let tone):
@@ -677,8 +683,8 @@ struct TimelineRow: View {
             ResultsChipsCard(chips: chips)
         case .turnChanges(_, _, let summary):
             TurnChangesCard(summary: summary)
-        case .steps(_, let steps):
-            KeyStepsBlock(steps: steps)
+        case .process(_, let run):
+            ProcessStripView(run: run)
         }
     }
 }
@@ -734,6 +740,7 @@ struct AssistantBlock: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityIdentifier(streaming ? "timeline.assistant.live" : "timeline.assistant")
     }
 }
 

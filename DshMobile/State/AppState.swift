@@ -170,6 +170,8 @@ final class AppState: ObservableObject {
     @Published var streamActive = false
     @Published var decisionsInFlight: Set<String> = []
     @Published var permissionBusy = false
+    /// Gates host-default settings writes (permission preset / default model).
+    @Published var defaultsBusy = false
     @Published var timelineError: String?
     @Published var sending = false
 
@@ -350,6 +352,7 @@ final class AppState: ObservableObject {
         loadingOlder = false
         sending = false
         permissionBusy = false
+        defaultsBusy = false
         lastFrameSeq = 0
         missedCursor = nil
         latencyMs = nil

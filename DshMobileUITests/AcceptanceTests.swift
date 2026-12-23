@@ -188,49 +188,71 @@ final class AcceptanceTests: XCTestCase {
     /// Scrolls the current page up until `el` becomes hittable (max `maxSwipes`).
     @discardableResult
     func scrollToHittable(_ el: XCUIElement, maxSwipes: Int = 8) -> Bool {
+        func scrollSurface() -> XCUIElement {
+            // While the process sheet is up, the presented sheet's scroll view is last in
+            // the hierarchy; the timeline underneath is not the surface to drag.
+            let count = app.scrollViews.count
+            if button("process.sheet.close").exists, count > 0 {
+                return app.scrollViews.element(boundBy: count - 1)
+            }
+            return app.scrollViews.firstMatch
+        }
         var n = 0
         while !(el.exists && el.isHittable) && n < maxSwipes {
-            let scroll = app.scrollViews.firstMatch
+            let scroll = scrollSurface()
             if scroll.exists { scroll.swipeUp() } else { app.swipeUp() }
+            usleep(250_000)
+            n += 1
+        }
+        // Content already above the current sheet offset needs a downward drag.
+        n = 0
+        while !(el.exists && el.isHittable) && n < maxSwipes {
+            let scroll = scrollSurface()
+            if scroll.exists { scroll.swipeDown() } else { app.swipeDown() }
             usleep(250_000)
             n += 1
         }
         return el.exists && el.isHittable
     }
 
-    /// Expands the most recent collapsed key-step row whose identifier starts with `prefix`
-    /// (e.g. `step.tool.`), revealing its detail (output, decision trace, model notes...).
+    /// Closes the compact-process sheet if it is open (used before interacting with the
+    /// timeline or top-bar controls underneath).
+    func closeProcessSheet() {
+        let close = button("process.sheet.close")
+        if close.waitForExistence(timeout: 2) && close.isHittable {
+            close.tap()
+            usleep(450_000)
+        }
+    }
+
+    /// Opens the most recent compact process strip, enters its sheet and expands the last
+    /// step row whose identifier starts with `prefix` (e.g. `step.tool.`). 0.4.11 moved step
+    /// details out of the transcript into this small sheet; the sheet stays open so the caller
+    /// can assert the details and then call `closeProcessSheet()`.
     @discardableResult
     func expandLastStep(_ prefix: String = "step.tool.", timeout: TimeInterval = 12) -> XCUIElement? {
         dismissKeyboardIfNeeded()
-        // 0.4.9: dsh-style key-step groups start collapsed; tapping the group header reveals
-        // its step rows. Always target the last group (the one holding the latest tool call) —
-        // older groups may still be expanded from an earlier assertion in the same test.
+        closeProcessSheet()
         let headers = app.buttons.matching(identifier: "timeline.steps")
         let headerDeadline = Date().addingTimeInterval(timeout)
         while headers.count == 0 && Date() < headerDeadline { usleep(200_000) }
         if headers.count > 0 {
             let header = headers.element(boundBy: headers.count - 1)
-            if (header.value as? String) == "collapsed" {
-                if !(header.exists && header.isHittable) { _ = scrollToHittable(header, maxSwipes: 5) }
-                if header.exists && header.isHittable { header.tap(); usleep(350_000) }
-            }
+            if !(header.exists && header.isHittable) { _ = scrollToHittable(header, maxSwipes: 5) }
+            if header.exists && header.isHittable { header.tap() }
         }
+        let close = button("process.sheet.close")
+        if !close.waitForExistence(timeout: 4) { return nil }
+        usleep(350_000)
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
         let deadline = Date().addingTimeInterval(timeout)
         while rows.count == 0 && Date() < deadline { usleep(200_000) }
         guard rows.count > 0 else { return nil }
         let row = rows.element(boundBy: rows.count - 1)
-        var n = 0
-        while !(row.exists && row.isHittable) && n < 5 {
-            let scroll = app.scrollViews.firstMatch
-            if scroll.exists { scroll.swipeDown() } else { app.swipeDown() }
-            usleep(250_000)
-            n += 1
-        }
+        if !(row.exists && row.isHittable) { _ = scrollToHittable(row, maxSwipes: 5) }
         if row.exists && row.isHittable {
             row.tap()
-            usleep(350_000)
+            usleep(450_000)
         }
         return row
     }
@@ -245,6 +267,16 @@ final class AcceptanceTests: XCTestCase {
             usleep(200_000)
         }
         return capsule.exists && capsule.label.contains(expected)
+    }
+
+    /// Poll any element until its accessibility label contains `needle`.
+    func waitLabelContains(_ el: XCUIElement, _ needle: String, timeout: TimeInterval = 8) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if el.exists, el.label.contains(needle) { return true }
+            usleep(180_000)
+        }
+        return el.exists && el.label.contains(needle)
     }
 
     /// Choose one dsh permission preset from the permission menu. `确认启用完全权限？` /
@@ -343,13 +375,21 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertFalse(text(containing: "Time sampled while preparing").exists, "宿主注入的时间上下文不应显示")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "timeline.userBubble").count, 1, "会话窗口只应显示 1 条用户输入气泡")
 
-        // Thinking / intermediate text / tool calls are folded into a compact key-steps card;
-        // tapping a step reveals its detail (decision trace, exit code, output).
-        XCTAssertTrue(button("timeline.steps").waitForExistence(timeout: 8), "过程应折叠为关键步骤")
+        // 0.4.11: intermediate work is one quiet status+timing strip with at most three key
+        // steps; thinking / stage replies / tool detail live in the small process sheet.
+        XCTAssertTrue(button("timeline.steps").waitForExistence(timeout: 8), "过程应收敛为紧凑状态条")
         XCTAssertFalse(text(containing: "用户希望生成报告文件").exists, "思考过程应默认隐藏")
         XCTAssertFalse(text(containing: "好的，我来整理一份报告").exists, "中间文本应默认隐藏")
         XCTAssertFalse(text(containing: "已允许一次").exists, "工具决策留痕默认折叠")
-        XCTAssertTrue(expandLastStep() != nil, "关键步骤应包含工具调用")
+        let processLabel = button("timeline.steps").label
+        XCTAssertTrue(processLabel.contains("已完成") && processLabel.contains("用时"), "状态条应含完成状态与用时：\(processLabel)")
+        XCTAssertTrue(processLabel.contains("执行了命令") || processLabel.contains("已写入文件") || processLabel.contains("修改了文件"),
+                      "状态条摘要应来自 dsh 活动类别：\(processLabel)")
+        XCTAssertTrue(button("process.key.commands").waitForExistence(timeout: 4)
+                      || button("process.key.write").exists || button("process.key.edit").exists,
+                      "最多三个关键步骤应作为轻量摘要显示")
+        attach("04b-compact-process-strip")
+        XCTAssertTrue(expandLastStep() != nil, "点击状态条后应在小窗中打开并展开工具步骤")
         attach("04c-key-steps-expanded")
 
         // ⑦ decision trace + exit code (revealed inside the expanded tool step)
@@ -362,17 +402,12 @@ final class AcceptanceTests: XCTestCase {
         let thinkRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.thinking.'"))
         if thinkRows.count > 0 {
             let trow = thinkRows.element(boundBy: thinkRows.count - 1)
-            var k = 0
-            while !(trow.exists && trow.isHittable) && k < 5 {
-                app.scrollViews.firstMatch.swipeDown()
-                usleep(250_000)
-                k += 1
-            }
-            XCTAssertTrue(trow.isHittable, "思考步骤应可点按")
+            XCTAssertTrue(scrollToHittable(trow, maxSwipes: 5), "思考步骤应可滚动到并点按")
             trow.tap()
             XCTAssertTrue(text(containing: "用户希望生成报告文件").waitForExistence(timeout: 6), "点击思考步骤后显示思考细节")
             attach("04d-thinking-expanded")
         }
+        closeProcessSheet()
 
         // ⑧ result file chip
         let chip = button("fileChip.report.md")
@@ -402,7 +437,23 @@ final class AcceptanceTests: XCTestCase {
 
     func test02_resultFilesChangesAndPill() {
         launchAndPair()
-        openSessionFromHome()
+        ensureHome()
+        if app.staticTexts[defaultTitle].firstMatch.waitForExistence(timeout: 5) {
+            openSessionFromHome()
+        } else {
+            // Standalone run (test01 not before us in the same mock state): create the report
+            // turn ourselves so this test does not depend on another test's session.
+            let homeInput = field("home.input")
+            waitFor(homeInput, 8, "主页输入框")
+            homeInput.tap()
+            homeInput.typeText(defaultTitle)
+            button("home.send").tap()
+            waitFor(field("composer.input"), 12, "新建会话进入时间线")
+            waitFor(button("approve.allow"), 18, "报告写入审批")
+            button("approve.allow").tap()
+            XCTAssertTrue(text(containing: "报告已写入").waitForExistence(timeout: 20), "报告轮完成")
+            sleep(1)
+        }
 
         // Second turn with allow_session
         sendInTimeline("status check")
@@ -421,7 +472,12 @@ final class AcceptanceTests: XCTestCase {
             attach("09-floating-pill")
             pill.tap()
         } else {
-            XCTFail("⑨ 上滑离开底部后应出现回底浮条")
+            // 0.4.11 compact process: a short two-turn transcript (no inline thinking/tool
+            // cards anymore) may fit the viewport, so there is no scroll offset to show the
+            // back-to-bottom pill for. The pill is only expected when content overflows.
+            XCTAssertGreaterThanOrEqual(app.buttons.matching(identifier: "timeline.steps").count, 1,
+                                        "短会话仍应保留紧凑过程条")
+            attach("09-compact-short-transcript-fits")
         }
         sleep(1)
 
@@ -531,6 +587,7 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(text(containing: "自动通过 · 未提醒").waitForExistence(timeout: 10), "⑤ 宿主 auto 直接运行并显示未提醒标签")
         sleep(1)
         attach("05-auto-no-reminder")
+        closeProcessSheet()
 
         // switch back to dsh's workspace-write preset
         XCTAssertTrue(selectPermissionPreset("工作区内修改"), "切回工作区内修改")
@@ -546,6 +603,7 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertFalse(button("approve.allow").exists, "拒绝后确认卡应消失")
         sleep(1)
         attach("04c-denied")
+        closeProcessSheet()
 
         // ⑥ desktop turns off "allow phone to toggle auto" → capsule locked (read-only)
         patchPermissions(did, ["allowToggleAuto": false])
@@ -1510,32 +1568,59 @@ final class AcceptanceTests: XCTestCase {
         button("approve.allow").tap()
         XCTAssertTrue(text(containing: "报告已写入").waitForExistence(timeout: 20), "本轮完成")
 
-        // Key-step groups: dsh splits a turn at stage replies. The mock turn has an intro reply
-        // (with its thinking) and then the write_file step, so there should be two groups.
+        // 0.4.11 compact process: one quiet strip per turn (status + elapsed + up to three key
+        // step categories). Stage replies, thinking and tools never live in the main transcript.
+        XCTAssertFalse(text(containing: "第 1 轮完成").exists, "正常完成轮不再显示多余的轮完成分隔线")
         let headers = app.buttons.matching(identifier: "timeline.steps")
         let hDeadline = Date().addingTimeInterval(12)
-        while headers.count < 2 && Date() < hDeadline { usleep(200_000) }
-        XCTAssertGreaterThanOrEqual(headers.count, 2, "dsh 关键步骤应按阶段分成多组")
+        while headers.count < 1 && Date() < hDeadline { usleep(200_000) }
+        XCTAssertEqual(headers.count, 1, "一轮只保留一个紧凑过程条，不再按阶段回复拆成多组")
         for i in 0..<headers.count {
             XCTAssertEqual(headers.element(boundBy: i).value as? String, "collapsed",
-                           "关键步骤组 \(i) 应默认折叠")
+                           "过程条 \(i) 默认收起，不铺开步骤")
         }
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.'")).count, 0,
-                       "折叠时不应暴露步骤行")
+                       "主会话不应暴露步骤行")
         XCTAssertFalse(text(containing: "用户希望生成报告文件").exists, "思考过程应默认隐藏")
-        XCTAssertFalse(text(containing: "好的，我来整理一份报告").exists, "阶段回复作为折叠 note 默认隐藏")
-        XCTAssertTrue(headers.element(boundBy: headers.count - 1).label.contains("已写入文件"),
-                      "关键步骤标题应使用 dsh 的活动摘要：\(headers.element(boundBy: headers.count - 1).label)")
-        XCTAssertTrue(headers.element(boundBy: 0).label.contains("已完成分析"), "纯思考组标题")
-        attach("27a-key-step-groups-collapsed")
+        XCTAssertFalse(text(containing: "好的，我来整理一份报告").exists, "阶段回复不进入主会话")
+        let header = headers.firstMatch
+        XCTAssertTrue(header.label.contains("已完成") && header.label.contains("用时"),
+                      "过程条应显示完成状态与执行时间：\(header.label)")
+        XCTAssertTrue(header.label.contains("已写入文件") || header.label.contains("执行了命令"),
+                      "关键步骤摘要应使用 dsh 活动文案：\(header.label)")
+        let keyCount = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'process.key.'")).count
+        XCTAssertGreaterThan(keyCount, 0, "过程条第二行应展示关键步骤类别")
+        XCTAssertLessThanOrEqual(keyCount, 3, "主会话最多展示三个关键步骤")
+        attach("27a-compact-process-strip")
 
-        let lastHeader = headers.element(boundBy: headers.count - 1)
-        XCTAssertTrue(scrollToHittable(lastHeader, maxSwipes: 8), "滚到最后的关键步骤组")
-        lastHeader.tap()
-        XCTAssertTrue(waitValue(lastHeader, "expanded"), "点击关键步骤组才展开")
-        let toolRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.tool.'"))
-        XCTAssertGreaterThan(toolRows.count, 0, "展开后显示工具步骤")
-        attach("27b-key-step-groups-expanded")
+        // Key-step chip: opens the sheet filtered to that activity category.
+        let writeChip = button("process.key.write")
+        let commandsChip = button("process.key.commands")
+        let chip = writeChip.exists ? writeChip : commandsChip
+        XCTAssertTrue(chip.exists && chip.isHittable, "关键步骤摘要应可点按")
+        chip.tap()
+        XCTAssertTrue(button("process.sheet.close").waitForExistence(timeout: 5), "点击关键步骤打开过程小窗")
+        let filteredRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.tool.'"))
+        let fDeadline = Date().addingTimeInterval(5)
+        while filteredRows.count == 0 && Date() < fDeadline { usleep(200_000) }
+        XCTAssertGreaterThan(filteredRows.count, 0, "按类别过滤后显示该关键步骤的工具行")
+        attach("27b-key-step-sheet")
+        closeProcessSheet()
+
+        // Whole strip: the sheet holds every detail (thinking, stage reply, tools); the main
+        // chat never shows any of it expanded.
+        XCTAssertTrue(header.isHittable, "过程条仍在时间线可点位置")
+        header.tap()
+        XCTAssertTrue(button("process.sheet.close").waitForExistence(timeout: 5), "点状态/用时行打开本轮过程")
+        XCTAssertTrue(text(containing: "本轮过程").waitForExistence(timeout: 5), "小窗标题")
+        let allToolRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.tool.'"))
+        XCTAssertGreaterThan(allToolRows.count, 0, "本轮过程包含工具步骤")
+        let allThinkingRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.thinking.'"))
+        XCTAssertGreaterThan(allThinkingRows.count, 0, "思考保留在按需打开的过程小窗中")
+        let stageRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.note.'"))
+        XCTAssertGreaterThan(stageRows.count, 0, "阶段回复收纳在小窗明细中")
+        attach("27b2-turn-process-sheet")
+        closeProcessSheet()
 
         // 0.4.9 turn changes: dsh presents the files changed by this turn + line counts at the end.
         let cards = app.buttons.matching(NSPredicate(format:
@@ -1649,6 +1734,172 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertFalse(capsule.label.contains("EXP"), "dsh composer 触发器不展示 EXP badge")
         XCTAssertTrue(selectPermissionPreset("工作区内修改"), "测试结束后恢复工作区内修改")
         XCTAssertTrue(waitCapsuleLabel("工作区内修改"), "恢复工作区内修改")
+    }
+
+    // MARK: - 0.4.11 · DSH-aligned session settings + compact process in a real new-session flow
+
+    func test17_sessionDefaultsThemeAndCompactLiveProcess() {
+        launchAndPair()
+        guard let did = latestDeviceId() else { XCTFail("无设备"); return }
+        patchPermissions(did, ["allowToggleAuto": true, "followHost": true, "readOnly": false, "allowInput": true])
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        app.activate()
+        ensureHome()
+        sleep(2)
+
+        // ---- settings page: new-session defaults + busy-send behavior ----
+        button("home.settings").tap()
+        waitFor(button("settings.back"), 10, "设置页")
+        XCTAssertTrue(button("settings.row.chat").waitForExistence(timeout: 8), "设置主页新增「会话与交互」")
+        XCTAssertTrue(button("settings.row.chat").label.contains("工作区内修改"), "默认权限摘要来自宿主目录")
+        attach("30a-settings-with-session-row")
+        button("settings.row.chat").tap()
+        waitFor(button("settings.chat.back"), 8, "会话与交互二级页")
+        XCTAssertTrue(text(containing: "新会话默认").waitForExistence(timeout: 6), "新会话默认分组")
+        XCTAssertTrue(text(containing: "仅影响之后新建的会话").exists, "说明只影响之后新建会话")
+
+        // Default permission: ordinary preset writes without risk gate, also works while current session stays workspace-write.
+        let permMenu = button("settings.defaultPermission")
+        waitFor(permMenu, 6, "默认权限选择器")
+        XCTAssertTrue(permMenu.label.contains("工作区内修改"), "初始默认权限来自 catalog：\(permMenu.label)")
+        permMenu.tap()
+        let readOnlyOption = app.buttons["仅可查看"].firstMatch
+        waitFor(readOnlyOption, 5, "默认权限选项 · 仅可查看")
+        XCTAssertTrue(app.buttons["完全权限"].exists, "默认权限列出完全权限")
+        XCTAssertFalse(app.buttons["自动审查 EXP"].exists, "实验性自动审查不能设为新会话默认")
+        readOnlyOption.tap()
+        XCTAssertTrue(waitLabelContains(permMenu, "仅可查看"), "默认权限改为仅可查看，实际：\(permMenu.label)")
+
+        // Full access still requires the dsh-style explicit risk acknowledgement.
+        permMenu.tap()
+        let fullOption = app.buttons["完全权限"].firstMatch
+        waitFor(fullOption, 5, "默认权限选项 · 完全权限")
+        fullOption.tap()
+        let ack = field("permission.confirm.ack")
+        waitFor(ack, 6, "默认完全权限的风险确认")
+        attach("30b-default-full-access-risk")
+        ack.tap()
+        let enable = button("permission.confirm.enable")
+        waitFor(enable, 4, "启用默认完全权限按钮")
+        enable.tap()
+        XCTAssertTrue(waitLabelContains(permMenu, "完全权限", timeout: 10), "默认权限改为完全权限，实际：\(permMenu.label)")
+        XCTAssertFalse(field("permission.confirm.ack").exists, "确认后风险弹层关闭")
+
+        // Default model: host catalog picker; saves via agentDefaultModel.
+        let modelMenu = button("settings.defaultModel")
+        waitFor(modelMenu, 6, "默认模型选择器")
+        modelMenu.tap()
+        let reasoner = app.buttons["DeepSeek Reasoner"].firstMatch
+        waitFor(reasoner, 6, "默认模型选项 · DeepSeek Reasoner")
+        reasoner.tap()
+        XCTAssertTrue(waitLabelContains(modelMenu, "DeepSeek Reasoner", timeout: 10),
+                      "默认模型改为 DeepSeek Reasoner，实际：\(modelMenu.label)")
+
+        // Busy Enter: queue instead of the app's legacy steer default.
+        let steer = button("settings.busyEnter.steer")
+        let queue = button("settings.busyEnter.queue")
+        waitFor(steer, 5, "插话选项")
+        XCTAssertTrue(waitValue(steer, "已选择"), "老用户默认保持插话")
+        queue.tap()
+        XCTAssertTrue(waitValue(queue, "已选择"), "切换到排队发送")
+        XCTAssertTrue(waitValue(steer, ""), "插话取消选中")
+        XCTAssertTrue(field("settings.busyEnter.detail").label.contains("当前轮结束后"), "说明排队语义")
+        attach("30c-session-defaults-queue")
+
+        // Back to appearance: theme gains dsh's follow-system option; keep the explicit choice local.
+        button("settings.chat.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
+        XCTAssertTrue(button("settings.row.chat").label.contains("排队发送"), "主页摘要反映发送行为")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "外观二级页")
+        let systemTheme = button("settings.theme.system")
+        let darkTheme = button("settings.theme.dark")
+        XCTAssertTrue(systemTheme.waitForExistence(timeout: 6), "主题新增跟随系统")
+        systemTheme.tap()
+        XCTAssertTrue(waitValue(systemTheme, "已选择"), "主题切到跟随系统")
+        XCTAssertTrue(waitValue(darkTheme, ""), "显式深色取消选中")
+        attach("30d-theme-follow-system")
+        darkTheme.tap()
+        XCTAssertTrue(waitValue(darkTheme, "已选择"), "恢复深色以便后续截图一致")
+        button("settings.appearance.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
+        button("settings.back").tap()
+        waitFor(field("home.input"), 10, "返回主页")
+
+        // Default model flows into Home (cleared remembered model) and into new sessions.
+        let homeModel = button("home.model")
+        waitFor(homeModel, 8, "主页模型入口")
+        XCTAssertTrue(waitLabelContains(homeModel, "DeepSeek Reasoner", timeout: 8),
+                      "主页跟随新的宿主默认模型，实际：\(homeModel.label)")
+        attach("30e-home-model-follows-default")
+
+        // A brand-new session inherits default full access + default reasoning model; run a slow turn.
+        let homeInput = field("home.input")
+        homeInput.tap()
+        homeInput.typeText("slow task")
+        button("home.send").tap()
+        waitFor(field("composer.input"), 10, "新建会话进入时间线")
+        XCTAssertTrue(waitValue(button("composer.modelMenu"), "DeepSeek Reasoner", 10),
+                      "新会话采用新默认模型")
+        XCTAssertFalse(button("approve.allow").exists, "新会话采用默认完全权限，不再要求审批")
+
+        // Live compact strip: light current state + elapsed time + key-step chips, no big card.
+        let liveStrip = button("timeline.steps")
+        XCTAssertTrue(liveStrip.waitForExistence(timeout: 8), "运行中显示紧凑过程条")
+        let liveDeadline = Date().addingTimeInterval(5)
+        while Date() < liveDeadline && !(liveStrip.exists && (liveStrip.label.contains("秒") || liveStrip.label.contains("分"))) {
+            usleep(160_000)
+        }
+        XCTAssertTrue(liveStrip.label.contains("正在") || liveStrip.label.contains("运行"),
+                      "运行中应展示当前状态：\(liveStrip.label)")
+        XCTAssertTrue(liveStrip.label.contains("秒") || liveStrip.label.contains("分"),
+                      "运行中应展示耗时：\(liveStrip.label)")
+        XCTAssertTrue(button("process.key.commands").exists, "过程条最多三项关键步骤摘要，含执行命令")
+        XCTAssertFalse(text(containing: "用户发来一条指令").exists, "主会话不再大块展示思考过程")
+        XCTAssertFalse(text(containing: "收到，我来执行这条指令").exists, "阶段回复不占主会话版面")
+        attach("30f-live-compact-process")
+
+        // Queue send while busy (new busyEnter setting) -> queue toast, no steer toast.
+        let cin = field("composer.input")
+        cin.tap()
+        cin.typeText("more")
+        button("composer.send").tap()
+        XCTAssertTrue(text(containing: "已排队 · 当前轮结束后发送").waitForExistence(timeout: 6),
+                      "排队模式下运行中发送应提示已排队")
+        XCTAssertFalse(text(containing: "已插话").exists, "排队模式不应提示插话")
+        attach("30g-queued-toast")
+
+        XCTAssertTrue(text(containing: "执行完成").waitForExistence(timeout: 20), "慢任务完成")
+        let doneStrip = button("timeline.steps").firstMatch
+        XCTAssertTrue(waitLabelContains(doneStrip, "已完成", timeout: 10), "结束后状态条收敛为已完成：\(doneStrip.label)")
+        XCTAssertTrue(doneStrip.label.contains("用时"), "完成后显示总耗时：\(doneStrip.label)")
+        attach("30h-compact-process-done")
+
+        // Restore mock host defaults for other tests (permission, model, busy send).
+        ensureHome()
+        button("home.settings").tap()
+        waitFor(button("settings.back"), 10, "设置页 · 恢复")
+        button("settings.row.chat").tap()
+        waitFor(button("settings.chat.back"), 8, "会话与交互 · 恢复")
+        let restorePerm = button("settings.defaultPermission")
+        restorePerm.tap()
+        let wsOption = app.buttons["工作区内修改"].firstMatch
+        waitFor(wsOption, 5, "恢复默认权限选项")
+        wsOption.tap()
+        XCTAssertTrue(waitLabelContains(restorePerm, "工作区内修改", timeout: 8), "恢复默认权限")
+        let restoreModel = button("settings.defaultModel")
+        restoreModel.tap()
+        let chatOption = app.buttons["DeepSeek Chat"].firstMatch
+        waitFor(chatOption, 5, "恢复默认模型选项")
+        chatOption.tap()
+        XCTAssertTrue(waitLabelContains(restoreModel, "DeepSeek Chat", timeout: 8), "恢复默认模型")
+        button("settings.busyEnter.steer").tap()
+        XCTAssertTrue(waitValue(button("settings.busyEnter.steer"), "已选择"), "恢复插话发送")
+        button("settings.chat.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置主页")
+        button("settings.back").tap()
+        waitFor(field("home.input"), 8, "返回主页")
     }
 
 }

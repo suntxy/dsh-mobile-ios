@@ -7,7 +7,7 @@ struct SettingsView: View {
     @ObservedObject private var settings = AppSettings.shared
 
     enum Page: String, Identifiable {
-        case appearance, channels, host, device, permissions, devices
+        case appearance, chat, channels, host, device, permissions, devices
         var id: String { rawValue }
     }
 
@@ -23,6 +23,7 @@ struct SettingsView: View {
     @State private var loadingOverview = false
     @State private var revokeTarget: DeviceInfo?
     @State private var confirmUnpair = false
+    @State private var confirmDefaultPermission: PermissionPresetOption?
     @FocusState private var nameFocused: Bool
 
     var body: some View {
@@ -40,7 +41,7 @@ struct SettingsView: View {
         .task {
             syncName()
             await app.refreshDevices()
-            await app.refreshOverview()
+            await app.refreshDefaultSettings()
             await app.probeChannelsAndMaybeSwitch()
         }
         .onChange(of: app.me?.deviceName) { _, _ in if !editingName { syncName() } }
@@ -64,6 +65,10 @@ struct SettingsView: View {
             Button(L10n.t("取消"), role: .cancel) { confirmUnpair = false }
         } message: {
             Text(L10n.t("清除本机令牌并返回配对页；主机端仍保留此设备记录。"))
+        }
+        .sheet(item: $confirmDefaultPermission) { option in
+            PermissionConfirmSheet(option: option, scope: .newSessionDefault)
+                .environmentObject(app)
         }
     }
 
@@ -130,6 +135,13 @@ struct SettingsView: View {
                                        value: app.me?.displayName ?? app.store.deviceName,
                                        identifier: "settings.row.device") { page = .device }
                         }
+                    }
+
+                    Card(padding: 0) {
+                        settingRow(icon: "slider.horizontal.3", tint: Palette.accentInk,
+                                   title: L10n.t("会话与交互"),
+                                   value: "\(app.defaultPermissionLabel) · \(settings.busyEnter.label)",
+                                   identifier: "settings.row.chat") { page = .chat }
                     }
 
                     Card(padding: 0) {
@@ -235,6 +247,14 @@ struct SettingsView: View {
                         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
                 }
             }
+        case .chat:
+            VStack(spacing: 0) {
+                navBar(title: L10n.t("会话与交互"), backId: "settings.chat.back") { page = nil }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) { chatSection }
+                        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
+                }
+            }
         case .channels:
             VStack(spacing: 0) {
                 navBar(title: L10n.t("连接通道"), backId: "settings.channels.back") { page = nil }
@@ -335,6 +355,173 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    // MARK: - chat & interaction page (dsh General → Session preferences / Interaction)
+
+    @ViewBuilder
+    private var chatSection: some View {
+        SectionHeader(title: L10n.t("新会话默认"), trailing: L10n.t("仅影响之后新建的会话"))
+        Card(padding: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                defaultPermissionRow
+                Text(L10n.t("仅影响之后新建的会话，当前会话权限不变"))
+                    .font(Font.dshScaled(size: 10.5))
+                    .foregroundStyle(Palette.faint)
+                if !app.canSetDefaultPermission {
+                    Label(L10n.t("桌面端未允许这台手机修改默认权限"), systemImage: "lock.fill")
+                        .font(Font.dshScaled(size: 10.5))
+                        .foregroundStyle(Palette.amber)
+                        .accessibilityIdentifier("settings.defaultPermission.locked")
+                }
+                divider
+                defaultModelRow
+                Text(L10n.t("仅影响未指定模型的新会话；已有会话保持各自模型"))
+                    .font(Font.dshScaled(size: 10.5))
+                    .foregroundStyle(Palette.faint)
+                if !app.canSetDefaultModel {
+                    Label(L10n.t("当前设备只能查看，不能修改默认模型"), systemImage: "lock.fill")
+                        .font(Font.dshScaled(size: 10.5))
+                        .foregroundStyle(Palette.amber)
+                }
+            }
+        }
+
+        SectionHeader(title: L10n.t("交互"))
+        Card(padding: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                settingLabel(icon: "paperplane", title: L10n.t("繁忙时的发送行为"))
+                HStack(spacing: 6) {
+                    ForEach(BusyEnterBehavior.allCases) { behavior in
+                        appearanceOption(title: behavior.label, selected: settings.busyEnter == behavior,
+                                         identifier: "settings.busyEnter.\(behavior.rawValue)") {
+                            settings.busyEnter = behavior
+                        }
+                    }
+                }
+                Text(settings.busyEnter.detail)
+                    .font(Font.dshScaled(size: 10.5))
+                    .foregroundStyle(Palette.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settings.busyEnter.detail")
+            }
+        }
+    }
+
+    private var defaultPermissionRow: some View {
+        let current = app.defaultPermissionValue
+        return HStack(spacing: 8) {
+            settingLabel(icon: "checkmark.shield", title: L10n.t("默认权限"))
+            Spacer(minLength: 6)
+            Menu {
+                ForEach(app.defaultPermissionOptions) { option in
+                    Button {
+                        chooseDefaultPermission(option)
+                    } label: {
+                        Label(option.displayName,
+                              systemImage: option.value == current ? "checkmark.circle.fill" : "shield")
+                    }
+                    .accessibilityIdentifier("settings.defaultPermission.option.\(option.value)")
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    if app.defaultsBusy {
+                        ProgressView().controlSize(.mini).scaleEffect(0.75).frame(width: 12, height: 12)
+                    }
+                    Text(app.defaultPermissionLabel)
+                        .font(Font.dshScaled(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(Font.dshScaled(size: 8.5, weight: .bold))
+                        .opacity(0.7)
+                }
+                .foregroundStyle(app.canSetDefaultPermission ? Palette.accentInk : Palette.muted)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Palette.surface2))
+                .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier("settings.defaultPermission")
+            .accessibilityLabel(L10n.f("新会话默认权限：%@", app.defaultPermissionLabel))
+        }
+    }
+
+    private var defaultModelRow: some View {
+        HStack(spacing: 8) {
+            settingLabel(icon: "cpu", title: L10n.t("默认模型"))
+            Spacer(minLength: 6)
+            Menu {
+                defaultModelMenu
+            } label: {
+                HStack(spacing: 5) {
+                    if app.defaultsBusy {
+                        ProgressView().controlSize(.mini).scaleEffect(0.75).frame(width: 12, height: 12)
+                    }
+                    Text(app.defaultModelLabel)
+                        .font(Font.dshScaled(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(Font.dshScaled(size: 8.5, weight: .bold))
+                        .opacity(0.7)
+                }
+                .foregroundStyle(app.canSetDefaultModel ? Palette.accentInk : Palette.muted)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Palette.surface2))
+                .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier("settings.defaultModel")
+            .accessibilityLabel(L10n.f("新会话默认模型：%@", app.defaultModelLabel))
+        }
+    }
+
+    @ViewBuilder
+    private var defaultModelMenu: some View {
+        let current = app.defaultModelSelection
+        let groups = app.models?.groups ?? []
+        if groups.isEmpty {
+            Text(L10n.t("暂无可用模型"))
+        } else {
+            ForEach(groups) { group in
+                Section(group.name ?? group.id) {
+                    ForEach(group.models ?? []) { model in
+                        Button {
+                            chooseDefaultModel(provider: group.id, model: model)
+                        } label: {
+                            Label(model.displayName,
+                                  systemImage: (current?.provider == group.id && current?.model == model.id)
+                                    ? "checkmark.circle.fill" : "cpu")
+                        }
+                        .accessibilityIdentifier("settings.defaultModel.option.\(group.id).\(model.id)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func chooseDefaultPermission(_ option: PermissionPresetOption) {
+        guard app.canSetDefaultPermission else {
+            app.toast(L10n.t("桌面端未允许修改默认权限"), tone: .amber)
+            return
+        }
+        if option.value == "auto" { return }
+        if option.value == "danger-full-access" {
+            confirmDefaultPermission = option
+        } else {
+            Task { await app.setDefaultPermissionPreset(option.value) }
+        }
+    }
+
+    private func chooseDefaultModel(provider: String, model: ModelInfo) {
+        guard app.canSetDefaultModel else {
+            app.toast(L10n.t("当前设备权限不足，不能修改默认模型"), tone: .amber)
+            return
+        }
+        Task { await app.setDefaultModel(provider: provider, model: model.id) }
     }
 
     private func settingLabel(icon: String, title: String) -> some View {
@@ -1050,7 +1237,7 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        Text("dsh mobile 0.4.10 · API v\(app.me?.apiVersion ?? 1)")
+        Text("dsh mobile 0.4.11 · API v\(app.me?.apiVersion ?? 1)")
             .font(Typo.mono(10.5))
             .foregroundStyle(Palette.faint)
             .frame(maxWidth: .infinity)

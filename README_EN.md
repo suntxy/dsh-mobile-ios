@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.10%20(11)-lightgrey" alt="0.4.10 (10)">
+  <img src="https://img.shields.io/badge/version-0.4.11%20(12)-lightgrey" alt="0.4.11 (12)">
 </p>
 
 ---
@@ -32,18 +32,19 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
 - **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.10 (11)`, in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.11 (12)`, in beta.
 
 ## Features
 
 ### Sessions & interaction
 - Opens straight into the most recent session; bottom banner switches between Sessions / Schedules / Settings
 - Top-left groups button mirrors dsh's workspace browser: each workspace lists its sessions from its authoritative `sessionIds` ledger, and every independent session outside all workspaces goes into one “Ungrouped” bucket at the end (never split into fake workspaces by cwd); membership changes sync live over WebSocket; tap a session to open it
-- Live timeline over WebSocket: focused on your input and the model's final answer; "Key steps" groups follow dsh's process-group semantics (split at stage replies), titled by tool activity (e.g. "Read files and ran commands"), collapsed by default and opened by tapping the header
+- **Compact intermediate process** over WebSocket: the main transcript foregrounds your input and the model's final answer. Each turn's work settles into one quiet tertiary line with status and elapsed time, followed by at most three dsh activity summaries ("Ran commands", "Modified files", "Retried model request" — ranked by distinct call count). Tapping the status line or any key step opens a small bottom sheet with that turn's process details: thinking is a single-line preview until expanded, tool rows reuse the existing detail card, and interim replies, retry delays/failure reasons and full outputs stay on demand. Chain-of-thought, stage replies and tool cards no longer take over the transcript, and normal completed turns no longer add a "Turn N complete" rule
 - End-of-turn "Changes this turn": reads dsh's `workspace/changes` summary, lists the files changed in the turn with +/- line counts, and opens that turn's per-file diff on tap
 - Top-bar "Session panel": environment (working directory, workspace, model, permission preset, host) plus background jobs (cancellable) and terminal sessions, refreshing while open
 - Only valuable content is shown: harness-injected `user/message` context (`<system-reminder>` time/runtime context, skill catalog, model-switch notices, background job / subagent notices…) never appears in the session window, user-bubble count or exports
 - Tool-call approvals: inline "Approve / Allow for this session / Deny" cards; permissions come from and stay live-synced with dsh `permissionPresets`, and approval behaviour follows the host preset
+- Model retries stay visible: `llm/retry` / `llm/retry-started` become part of the compact process ("Retried model request ×2"); expanding the row shows delay, failure reason and error code
 - Model picker in the composer reads the live dsh model catalog; the choice applies to the next turn and sticks with the session
 - Permission preset switching: the top-bar capsule shows dsh's current preset (Read Only / Workspace Write / Full access / Auto review EXP …) and lists the host catalog verbatim. Selecting Full access or Auto review first shows the dsh-style risk acknowledgement; a failed switch keeps the last confirmed preset
 - Command palette, worktree / workspace switching
@@ -58,7 +59,11 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 
 ### Settings & polish
 - Icon-driven, compact Settings page: each option shows an icon plus its current value instead of long explanatory text
-- Theme: Dark / Light (light palette matches the dsh desktop look), applied instantly and persisted
+- **Conversation & interaction** (new Settings entry aligned with dsh General's session/interaction groups):
+  - **Default permission for new sessions**: choose from the host's `permissionPresets.defaultOptions` (same dsh setting; experimental `auto` can never be a default). Only sessions created afterwards change; the current session keeps its preset. Full access still goes through dsh's risk acknowledgement, then a whitelisted `POST /settings/default-permission` writes `permission.defaultPreset` on the host
+  - **Default model for new sessions**: choose from the live host catalog; `POST /settings/default-model` calls `agentDefaultModel.saveSelection` on the host. Only new sessions without an explicit model change, and Home / next new sessions pick it up immediately
+  - **Send behaviour while busy**: Steer / Queue (aligned with `ui-conversation.busyEnter`). The app keeps its legacy Steer default; choosing Queue updates the composer hint to "Sending will queue" and shows "Queued · Will send after this turn" on send
+- Theme: Dark / Light / **Follow System** (matching dsh's theme choices; follows the device appearance live and persists)
 - Three font-size steps (Small / Medium / Large, default Medium)
 - Language: Follow System / 简体中文 / English
 - Live connection pill with latency
@@ -153,7 +158,7 @@ Architecture overview: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Testing
 
-`DshMobileUITests` is an end-to-end XCUITest acceptance suite (pairing, sessions, approvals, file preview, syntax highlighting, media playback, download limits, settings persistence, etc.). It expects a mock gateway and launch arguments (`-uitest-*`). The mock gateway lives outside this repository, so to run the full suite after cloning you need to wire up your own gateway or mock.
+`DshMobileTests` contains 29 unit tests covering timeline functions (stage-reply folding, retries and timing, at most three key steps, stale live-stream suppression), dsh title derivation, permission mapping and theme/send preferences. `DshMobileUITests` is an end-to-end XCUITest acceptance suite (17 tests: pairing, sessions, approvals, compact process sheet, session defaults, file preview, syntax highlighting, media playback, download limits, settings persistence, etc.). It expects a mock gateway and launch arguments (`-uitest-*`). The mock gateway lives outside this repository, so to run the full suite after cloning you need to wire up your own gateway or mock.
 
 ```bash
 xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \

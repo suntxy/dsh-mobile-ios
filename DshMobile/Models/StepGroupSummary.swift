@@ -5,6 +5,9 @@ import Foundation
 enum StepActivityKind: String, CaseIterable {
     case read, readImage, search, write, edit, commands, code
     case webSearch, webFetch, subagents, plan, questions, tools, context
+    /// Model-request retries are not a tool category in dsh, but the phone surface lists
+    /// them beside command/file work so a retry is visible as one of the three key steps.
+    case retry
 
     var activeLabel: String {
         switch self {
@@ -22,6 +25,7 @@ enum StepActivityKind: String, CaseIterable {
         case .questions: return L10n.t("等待你的操作")
         case .tools: return L10n.t("正在调用工具")
         case .context: return L10n.t("正在分析请求")
+        case .retry: return L10n.t("正在重试模型请求")
         }
     }
 
@@ -41,6 +45,7 @@ enum StepActivityKind: String, CaseIterable {
         case .questions: return L10n.t("向用户提出了问题")
         case .tools: return L10n.t("已调用工具")
         case .context: return L10n.t("已注入上下文")
+        case .retry: return L10n.t("已重试模型请求")
         }
     }
 
@@ -58,6 +63,7 @@ enum StepActivityKind: String, CaseIterable {
         case .questions: return "questionmark.circle"
         case .tools: return "wrench.and.screwdriver"
         case .context: return "text.badge.plus"
+        case .retry: return "arrow.clockwise"
         }
     }
 }
@@ -94,12 +100,21 @@ enum StepGroupSummary {
         var totals: [StepActivityKind: Int] = [:]
         var seen = Set<String>()
         for step in steps {
-            guard case .tool(let t) = step else { continue }
-            let key = t.callId?.isEmpty == false ? t.callId! : t.id
+            let key: String
+            let activity: StepActivityKind
+            switch step {
+            case .tool(let t):
+                key = t.callId?.isEmpty == false ? t.callId! : t.id
+                activity = StepGroupSummary.kind(forToolName: t.name)
+            case .retry(let r):
+                key = r.id
+                activity = .retry
+            default:
+                continue
+            }
             guard seen.insert(key).inserted else { continue }
-            let kind = kind(forToolName: t.name)
-            if totals[kind] == nil { order.append(kind) }
-            totals[kind, default: 0] += 1
+            if totals[activity] == nil { order.append(activity) }
+            totals[activity, default: 0] += 1
         }
         var ranked = order.enumerated().map { (index: $0.offset, count: StepActivityCount(kind: $0.element, count: totals[$0.element] ?? 0)) }
         ranked.sort { a, b in
@@ -138,14 +153,20 @@ enum StepGroupSummary {
         completedTitle(counts: counts(for: steps))
     }
 
-    /// Title for a group, live or settled: running tool's activity, otherwise the completed
-    /// summary + “thinking…” while a step is still running/streaming.
-    static func title(for steps: [TimelineStep]) -> String {
+    /// Live title only, or nil when no step is currently running/streaming. This is what the
+    /// compact strip shows while the turn is still open; the view falls back to “generating
+    /// the answer” when the process itself has already settled.
+    static func liveTitle(for steps: [TimelineStep]) -> String? {
         if let running = steps.reversed().compactMap({ step -> StepActivityKind? in
             guard case .tool(let t) = step else { return nil }
             return (t.status == .running || t.status == .waitingApproval) ? kind(forToolName: t.name) : nil
         }).first {
             return running.activeLabel
+        }
+        // A pending/in-flight model retry is its own live state; once any following step
+        // exists it joins the settled activity counts like dsh's retry row.
+        if let last = steps.last, case .retry(let r) = last, !r.cancelled {
+            return r.started ? L10n.t("正在重试模型请求") : L10n.t("等待重试模型请求")
         }
         let counts = counts(for: steps)
         if steps.contains(where: { $0.isLive }) {
@@ -154,7 +175,13 @@ enum StepGroupSummary {
             }
             return L10n.t("正在分析请求")
         }
-        return completedTitle(counts: counts)
+        return nil
+    }
+
+    /// Title for a group, live or settled: running tool's activity, otherwise the completed
+    /// summary + “thinking…” while a step is still running/streaming.
+    static func title(for steps: [TimelineStep]) -> String {
+        liveTitle(for: steps) ?? completedTitle(counts: counts(for: steps))
     }
 
     /// Category whose icon leads the group header.

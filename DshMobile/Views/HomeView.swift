@@ -170,6 +170,7 @@ struct HomeView: View {
                 Menu { workspaceMenu } label: { contextChip(icon: "folder", text: workspaceTitle) }
                     .disabled(app.workspaces.isEmpty)
                 Menu { modelMenu } label: { contextChip(icon: "cpu", text: selectedModel.map { app.modelDisplayName(provider: $0.provider, model: $0.model) } ?? L10n.t("默认模型")) }
+                    .accessibilityIdentifier("home.model")
                 Spacer(minLength: 4)
                 Button {
                     submit()
@@ -232,7 +233,8 @@ struct HomeView: View {
     private var modelMenu: some View {
         if let d = app.models?.default {
             Button {
-                app.store.lastModelKey = "\(d.provider)/\(d.model)"
+                // Follow the host default dynamically; an explicit pick below pins lastModelKey.
+                app.store.lastModelKey = ""
             } label: {
                 Label(L10n.f("默认 · %@", app.modelDisplayName(provider: d.provider, model: d.model)), systemImage: "sparkles")
             }

@@ -5,7 +5,7 @@ import SwiftUI
 /// Dynamic palette. Every token resolves against `AppSettings.shared.theme`; changing the theme
 /// bumps `settings.revision`, which rebuilds the view tree so all tokens re-resolve.
 enum Palette {
-    static var isDark: Bool { AppSettings.shared.theme == .dark }
+    static var isDark: Bool { AppSettings.shared.effectiveIsDark }
 
     private static func pick(_ dark: Int, _ light: Int) -> Color {
         Color(hex: isDark ? dark : light)
@@ -25,6 +25,11 @@ enum Palette {
     static var text: Color { pick(0xE9ECF3, 0x0F1115) }
     static var muted: Color { pick(0x8991A3, 0x61666B) }
     static var faint: Color { pick(0x5D6577, 0x81858C) }
+    /// dsh tertiary label used for the compact intermediate-process strip: light #81858C,
+    /// dark #ADB2B8 (lighter than the older `faint` so activity rows read as quiet text).
+    static var tertiary: Color { pick(0xADB2B8, 0x81858C) }
+    /// dsh's live / deep-diving accent.
+    static var deepDive: Color { pick(0x7D9ADE, 0x345EBA) }
 
     // Accent: deepseek-500 #4176E6, text-safe deepseek-600 #3461C4.
     static var accent: Color { pick(0x4D6BFE, 0x4176E6) }
@@ -153,6 +158,26 @@ enum Fmt {
         guard let ms else { return "" }
         if ms < 1000 { return "\(ms) ms" }
         return String(format: "%.2f s", Double(ms) / 1000)
+    }
+
+    /// dsh-style process duration: whole seconds, e.g. `12秒` / `1分20秒` / `1小时2分3秒`
+    /// (en: `12s` / `1m 20s` / `1h 2m 3s`). Very short work keeps dsh's one-second floor.
+    static func processDuration(_ ms: Double?) -> String {
+        guard let ms, ms.isFinite else { return "" }
+        let total = max(1, Int((max(0, ms) / 1000).rounded(.down)))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        if L10n.isEnglish {
+            var parts: [String] = []
+            if hours > 0 { parts.append("\(hours)h") }
+            if total >= 60 { parts.append("\(minutes)m") }
+            parts.append("\(seconds)s")
+            return parts.joined(separator: " ")
+        }
+        if hours > 0 { return "\(hours)小时\(minutes)分\(seconds)秒" }
+        if total >= 60 { return "\(minutes)分\(seconds)秒" }
+        return "\(seconds)秒"
     }
 
     static func bytes(_ n: Int?) -> String {

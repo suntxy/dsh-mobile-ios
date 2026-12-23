@@ -102,7 +102,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.10", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.11", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -296,6 +296,18 @@ final class APIClient {
     /// Switch this live session to another dsh permission preset (`/permission <preset>`).
     func setPermissionPreset(_ sid: String, preset: String) async throws -> PermissionPresetResponse {
         try await request("POST", "/sessions/\(escape(sid))/permission", body: ["preset": .string(preset)])
+    }
+
+    /// Host-wide default permission preset for future sessions (`permission.defaultPreset`).
+    func setDefaultPermissionPreset(_ preset: String) async throws -> DefaultPermissionResponse {
+        try await request("POST", "/settings/default-permission", body: ["preset": .string(preset)])
+    }
+
+    /// Host-wide default model for future sessions (`agent-default-model`).
+    func setDefaultModel(provider: String, model: String, reasoningEffort: String? = nil) async throws -> DefaultModelResponse {
+        var body: [String: JSONValue] = ["provider": .string(provider), "model": .string(model)]
+        if let reasoningEffort, !reasoningEffort.isEmpty { body["reasoningEffort"] = .string(reasoningEffort) }
+        return try await request("POST", "/settings/default-model", body: .object(body))
     }
 
     /// Change the model used by the next turn of a session (dsh model catalog selection).

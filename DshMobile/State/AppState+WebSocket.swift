@@ -111,6 +111,8 @@ extension AppState {
                 guard !Task.isCancelled, let self, self.scheduledNotice?.id == notice.id else { return }
                 self.scheduledNotice = nil
             }
+        case "plugins_changed":
+            Task { [weak self] in await self?.refreshPlugins(silent: true) }
         case "resync":
             missedCursor = nil
             Task { [weak self] in

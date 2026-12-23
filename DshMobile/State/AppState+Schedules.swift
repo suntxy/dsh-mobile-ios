@@ -28,6 +28,32 @@ extension AppState {
 
     func isScheduleBusy(_ id: String) -> Bool { scheduleBusy.contains(id) }
 
+    /// Historical deliveries across all scheduled tasks (Results tab), newest first.
+    func refreshScheduleResults() async {
+        guard !loadingScheduleResults else { return }
+        loadingScheduleResults = true
+        defer { loadingScheduleResults = false }
+        do {
+            let res = try await api.scheduleResults()
+            scheduleResults = res.items ?? []
+            scheduleResultsTotal = res.total ?? scheduleResults.count
+            scheduleResultsAvailable = res.available ?? true
+            scheduleResultsError = nil
+        } catch let e as APIError {
+            if e.isUnauthorized {
+                signOut(message: L10n.t("设备已被吊销或令牌已失效，请重新配对"), toPairing: true)
+            } else if e.isNotFound {
+                scheduleResultsAvailable = false
+                scheduleResults = []
+                scheduleResultsError = L10n.t("当前网关不支持查看定时任务结果 · 请更新 dsh-mobile-gateway 插件")
+            } else {
+                scheduleResultsError = errorText(e, action: L10n.t("加载定时任务结果"))
+            }
+        } catch {
+            scheduleResultsError = error.localizedDescription
+        }
+    }
+
     func markScheduleBusy(_ id: String) { scheduleBusy.insert(id) }
     func clearScheduleBusy(_ id: String) { scheduleBusy.remove(id) }
 

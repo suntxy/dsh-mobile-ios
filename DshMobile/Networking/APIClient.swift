@@ -61,7 +61,8 @@ final class APIClient {
         self.token = token
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 12
-        cfg.timeoutIntervalForResource = 90
+        // Plugin installs run the host's pnpm flow and can legitimately take minutes.
+        cfg.timeoutIntervalForResource = 300
         cfg.waitsForConnectivity = false
         cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
         cfg.httpCookieAcceptPolicy = .never
@@ -102,7 +103,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.14", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.15", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -332,6 +333,26 @@ final class APIClient {
 
     func schedules() async throws -> ScheduleListResponse {
         try await request("GET", "/schedules", query: ["limit": "200"])
+    }
+
+    func scheduleResults(limit: Int = 100) async throws -> ScheduleResultsResponse {
+        try await request("GET", "/schedules/results", query: ["limit": String(limit)])
+    }
+
+    func plugins() async throws -> PluginsResponse {
+        try await request("GET", "/plugins", timeout: 20)
+    }
+
+    func setPluginEnabled(_ name: String, enabled: Bool) async throws -> PluginChangeEnvelope {
+        try await request("POST", "/plugins/enabled", body: ["name": .string(name), "enabled": .bool(enabled)], timeout: 90)
+    }
+
+    func inspectPlugin(_ spec: String) async throws -> PluginInspectEnvelope {
+        try await request("POST", "/plugins/inspect", body: ["spec": .string(spec)], timeout: 45)
+    }
+
+    func installPlugin(_ spec: String) async throws -> PluginChangeEnvelope {
+        try await request("POST", "/plugins/install", body: ["spec": .string(spec)], timeout: 240)
     }
 
     func runSchedule(_ id: String) async throws -> ScheduleActionResponse {

@@ -1,11 +1,17 @@
 import SwiftUI
 
+private enum ScheduleSection: String {
+    case tasks, results
+    var label: String { self == .tasks ? L10n.t("任务") : L10n.t("结果") }
+}
+
 /// Bottom banner tab 2 · 定时任务：列出 dsh 宿主的定时任务（启用中 / 已暂停 / 已结束），
 /// 支持立即运行、暂停/恢复与删除。
 struct SchedulesView: View {
     @EnvironmentObject var app: AppState
     @State private var deleteTarget: ScheduleEntry?
     @State private var editorTarget: ScheduleEditorTarget?
+    @State private var section: ScheduleSection = .tasks
 
     private var activeSchedules: [ScheduleEntry] { app.schedules.filter { $0.isActive } }
     private var pausedSchedules: [ScheduleEntry] { app.schedules.filter { $0.isPaused } }
@@ -14,36 +20,19 @@ struct SchedulesView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if !app.schedulesAvailable {
-                        unsupportedCard
-                    } else if let err = app.schedulesError, app.schedules.isEmpty {
-                        ErrorBanner(text: err) { Task { await app.refreshSchedules() } }
-                    } else if app.loadingSchedules && app.schedules.isEmpty {
-                        loadingHint
-                    } else if app.schedules.isEmpty {
-                        EmptyHint(icon: "calendar.badge.clock",
-                                  title: L10n.t("还没有定时任务"),
-                                  detail: L10n.t("点右上角 + 新建，或在桌面端 / 对话中让 dsh 创建"))
-                    } else {
-                        if !activeSchedules.isEmpty { section(title: L10n.t("启用中"), tone: .green, items: activeSchedules) }
-                        if !pausedSchedules.isEmpty { section(title: L10n.t("已暂停"), tone: .amber, items: pausedSchedules) }
-                        if !endedSchedules.isEmpty { section(title: L10n.t("已结束"), tone: .neutral, items: endedSchedules) }
-                        if let err = app.schedulesError {
-                            ErrorBanner(text: err) { Task { await app.refreshSchedules() } }
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 4)
-                .padding(.bottom, 28)
+            sectionBar
+            if section == .tasks {
+                tasksContent
+            } else {
+                ScheduleResultsView()
             }
-            .scrollDismissesKeyboard(.interactively)
-            .refreshable { await app.refreshSchedules() }
         }
         .background(Palette.bg.ignoresSafeArea())
         .task { await app.refreshSchedules() }
+        .onChange(of: section) { _, newValue in
+            if newValue == .results { Task { await app.refreshScheduleResults() } }
+            else { Task { await app.refreshSchedules() } }
+        }
         .sheet(item: $editorTarget) { target in
             ScheduleEditorSheet(existing: target.entry, workspaces: app.workspaces, currentSessionId: app.sessionId)
                 .environmentObject(app)
@@ -62,6 +51,82 @@ struct SchedulesView: View {
         } message: {
             Text(L10n.t("删除后无法恢复，已创建的历史会话不受影响。"))
         }
+    }
+
+    private var tasksContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                if !app.schedulesAvailable {
+                    unsupportedCard
+                } else if let err = app.schedulesError, app.schedules.isEmpty {
+                    ErrorBanner(text: err) { Task { await app.refreshSchedules() } }
+                } else if app.loadingSchedules && app.schedules.isEmpty {
+                    loadingHint
+                } else if app.schedules.isEmpty {
+                    EmptyHint(icon: "calendar.badge.clock",
+                              title: L10n.t("还没有定时任务"),
+                              detail: L10n.t("点右上角 + 新建，或在桌面端 / 对话中让 dsh 创建"))
+                } else {
+                    if !activeSchedules.isEmpty { section(title: L10n.t("启用中"), tone: .green, items: activeSchedules) }
+                    if !pausedSchedules.isEmpty { section(title: L10n.t("已暂停"), tone: .amber, items: pausedSchedules) }
+                    if !endedSchedules.isEmpty { section(title: L10n.t("已结束"), tone: .neutral, items: endedSchedules) }
+                    if let err = app.schedulesError {
+                        ErrorBanner(text: err) { Task { await app.refreshSchedules() } }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 28)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await app.refreshSchedules() }
+    }
+
+    /// Horizontal Tasks / Results switcher at the top of the Schedules page.
+    private var sectionBar: some View {
+        HStack(spacing: 4) {
+            sectionTab(.tasks, icon: "list.bullet", id: "schedules.tab.tasks")
+            sectionTab(.results, icon: "clock.arrow.circlepath", id: "schedules.tab.results")
+        }
+        .padding(3)
+        .background(Capsule().fill(Palette.surface2))
+        .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
+    private func sectionTab(_ target: ScheduleSection, icon: String, id: String) -> some View {
+        let selected = section == target
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) { section = target }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(Font.dshScaled(size: 11.5, weight: .semibold))
+                Text(target.label).font(Font.dshScaled(size: 13, weight: .semibold))
+                if target == .results, app.scheduleResultsTotal > 0 {
+                    Text("\(app.scheduleResultsTotal)")
+                        .font(Font.dshScaled(size: 10, weight: .bold))
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(Capsule().fill(Palette.accent.opacity(selected ? 0.2 : 0.1)))
+                }
+            }
+            .foregroundStyle(selected ? Palette.accentInk : Palette.muted)
+            .frame(maxWidth: .infinity)
+            .frame(height: 34)
+            .background(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(selected ? Palette.accent.opacity(0.16) : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .stroke(selected ? Palette.accent.opacity(0.5) : Color.clear, lineWidth: 0.9)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     // MARK: - top bar
@@ -87,27 +152,31 @@ struct SchedulesView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            Button {
-                editorTarget = ScheduleEditorTarget(entry: nil)
-            } label: {
-                ZStack {
-                    Circle().fill(Palette.accent.opacity(0.16))
-                    Image(systemName: "plus")
-                        .font(Font.dshScaled(size: 14, weight: .bold))
-                        .foregroundStyle(Palette.accentInk)
+            if section == .tasks {
+                Button {
+                    editorTarget = ScheduleEditorTarget(entry: nil)
+                } label: {
+                    ZStack {
+                        Circle().fill(Palette.accent.opacity(0.16))
+                        Image(systemName: "plus")
+                            .font(Font.dshScaled(size: 14, weight: .bold))
+                            .foregroundStyle(Palette.accentInk)
+                    }
+                    .frame(width: 34, height: 34)
+                    .overlay(Circle().stroke(Palette.accent.opacity(0.5), lineWidth: 0.8))
                 }
-                .frame(width: 34, height: 34)
-                .overlay(Circle().stroke(Palette.accent.opacity(0.5), lineWidth: 0.8))
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(L10n.t("新建定时任务"))
+                .accessibilityIdentifier("schedules.new")
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(L10n.t("新建定时任务"))
-            .accessibilityIdentifier("schedules.new")
             Button {
-                Task { await app.refreshSchedules() }
+                Task {
+                    if section == .tasks { await app.refreshSchedules() } else { await app.refreshScheduleResults() }
+                }
             } label: {
                 ZStack {
                     Circle().fill(Palette.surface2)
-                    if app.loadingSchedules {
+                    if app.loadingSchedules || app.loadingScheduleResults {
                         ProgressView().controlSize(.mini).tint(Palette.accentInk)
                     } else {
                         Image(systemName: "arrow.clockwise")
@@ -119,7 +188,7 @@ struct SchedulesView: View {
                 .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
             }
             .buttonStyle(PressableStyle())
-            .disabled(app.loadingSchedules)
+            .disabled(app.loadingSchedules || app.loadingScheduleResults)
             .accessibilityLabel(L10n.t("刷新定时任务"))
             .accessibilityIdentifier("schedules.refresh")
         }

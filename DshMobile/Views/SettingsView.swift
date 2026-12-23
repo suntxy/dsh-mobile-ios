@@ -9,7 +9,7 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     enum Page: String, Identifiable {
-        case appearance, chat, notifications, channels, host, device, permissions, devices
+        case appearance, chat, notifications, plugins, channels, host, device, permissions, devices
         var id: String { rawValue }
     }
 
@@ -43,6 +43,7 @@ struct SettingsView: View {
         .task {
             syncName()
             await notifications.refreshAuthorizationStatus()
+            Task { await app.refreshPlugins(silent: true) }
             await app.refreshDevices()
             await app.refreshDefaultSettings()
             await app.probeChannelsAndMaybeSwitch()
@@ -161,6 +162,13 @@ struct SettingsView: View {
                     }
 
                     Card(padding: 0) {
+                        settingRow(icon: "puzzlepiece.extension.fill", tint: Palette.purple,
+                                   title: L10n.t("插件"),
+                                   value: pluginsSummary,
+                                   identifier: "settings.row.plugins") { page = .plugins }
+                    }
+
+                    Card(padding: 0) {
                         VStack(spacing: 0) {
                             settingRow(icon: "checkmark.shield", tint: app.isReadOnly ? Palette.amber : Palette.green,
                                        title: L10n.t("权限与审批"),
@@ -213,6 +221,15 @@ struct SettingsView: View {
         guard notifications.isAuthorized else { return L10n.t("未开启") }
         if settings.enabledNotificationTypeCount == 0 { return L10n.t("已开启 · 类型全关") }
         return L10n.f("已开启 · %@ 类", "\(settings.enabledNotificationTypeCount)")
+    }
+
+    private var pluginsSummary: String {
+        if app.pluginsAvailable == false { return L10n.t("不可用") }
+        let visible = app.plugins.filter { p in
+            p.isSelfGateway || p.isCoreManaged ? false : (p.isOfficial || p.isOptional || p.isInstalled || p.isEnabled)
+        }
+        if visible.isEmpty { return L10n.t("管理插件") }
+        return L10n.f("%@ 个已启用", "\(visible.filter(\.isEnabled).count)")
     }
 
     private var rowDivider: some View {
@@ -285,6 +302,8 @@ struct SettingsView: View {
                         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
                 }
             }
+        case .plugins:
+            PluginsView(onBack: { page = nil })
         case .channels:
             VStack(spacing: 0) {
                 navBar(title: L10n.t("连接通道"), backId: "settings.channels.back") { page = nil }
@@ -1365,7 +1384,7 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        Text("dsh mobile 0.4.14 · API v\(app.me?.apiVersion ?? 1)")
+        Text("dsh mobile 0.4.15 · API v\(app.me?.apiVersion ?? 1)")
             .font(Typo.mono(10.5))
             .foregroundStyle(Palette.faint)
             .frame(maxWidth: .infinity)

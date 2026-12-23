@@ -2159,4 +2159,114 @@ final class AcceptanceTests: XCTestCase {
         attach("35a-scheduled-task-notice")
     }
 
+    // MARK: - 0.4.15 · plugin management (list / toggle / install)
+
+    func test23_pluginManagementToggleAndInstall() {
+        launchAndPair()
+        ensureHome()
+        button("home.settings").tap()
+        waitFor(button("settings.back"), 10, "设置页")
+
+        let row = button("settings.row.plugins")
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "设置主页出现「插件」入口")
+        attach("36a-settings-plugin-row")
+        row.tap()
+        waitFor(button("plugins.back"), 8, "插件管理页")
+        XCTAssertTrue(text(containing: "已安装插件").waitForExistence(timeout: 10), "已安装插件分组")
+        XCTAssertTrue(text(containing: "官方可选插件").waitForExistence(timeout: 6), "官方可选插件分组")
+
+        let noteToggle = app.switches["plugins.toggle.mock-plugin-notes"]
+        XCTAssertTrue(noteToggle.waitForExistence(timeout: 8), "示例笔记插件开关")
+        func isOn(_ e: XCUIElement) -> Bool {
+            let v = e.value as? String ?? ""
+            return v == "1" || v.lowercased() == "on"
+        }
+        XCTAssertFalse(isOn(noteToggle), "示例笔记插件默认关闭")
+        attach("36b-plugins-list")
+        noteToggle.tap()
+        let onDeadline = Date().addingTimeInterval(10)
+        while !isOn(noteToggle) && Date() < onDeadline { usleep(250_000) }
+        XCTAssertTrue(isOn(noteToggle), "开关切换到已启用")
+        let afterToggle = call("GET", "/admin/mock/plugins").json?["plugins"] as? [[String: Any]] ?? []
+        let notes = afterToggle.first { ($0["name"] as? String) == "mock-plugin-notes" }
+        XCTAssertEqual(notes?["enabled"] as? Bool, true, "mock 宿主收到启用结果")
+        attach("36c-plugin-enabled")
+
+        // Install a new bundle: inspect first, then install & enable; the list refreshes.
+        button("plugins.install").tap()
+        let specField = field("plugin.install.spec")
+        XCTAssertTrue(specField.waitForExistence(timeout: 8), "安装表单")
+        specField.tap()
+        specField.typeText("mock-plugin-demo")
+        if app.buttons["plugin.install.keyboard.done"].waitForExistence(timeout: 3) {
+            app.buttons["plugin.install.keyboard.done"].tap()
+        }
+        button("plugin.install.inspect").tap()
+        XCTAssertTrue(text(containing: "检查通过 · 可安装").waitForExistence(timeout: 10), "安装前检查通过")
+        XCTAssertTrue(text(containing: "mock-plugin-demo").exists, "预览显示包名")
+        attach("36d-plugin-install-preview")
+        button("plugin.install.confirm").tap()
+        let installedToggle = app.switches["plugins.toggle.mock-plugin-demo"]
+        XCTAssertTrue(installedToggle.waitForExistence(timeout: 20), "安装完成后新插件出现在列表")
+        XCTAssertTrue(installedToggle.exists, "新插件开关存在")
+        let afterInstall = call("GET", "/admin/mock/plugins").json?["plugins"] as? [[String: Any]] ?? []
+        let demo = afterInstall.first { ($0["name"] as? String) == "mock-plugin-demo" }
+        XCTAssertEqual(demo?["installed"] as? Bool, true, "mock 宿主已安装新插件")
+        XCTAssertEqual(demo?["enabled"] as? Bool, true, "安装后默认启用")
+        attach("36e-plugin-installed")
+
+        installedToggle.tap()
+        let offDeadline = Date().addingTimeInterval(10)
+        while isOn(installedToggle) && Date() < offDeadline { usleep(250_000) }
+        XCTAssertFalse(isOn(installedToggle), "新装插件可停用")
+        let afterOff = call("GET", "/admin/mock/plugins").json?["plugins"] as? [[String: Any]] ?? []
+        XCTAssertEqual(afterOff.first { ($0["name"] as? String) == "mock-plugin-demo" }?["enabled"] as? Bool, false, "停用写入宿主")
+        attach("36f-plugin-disabled")
+    }
+
+    // MARK: - 0.4.15 · schedules Tasks / Results switcher + history results
+
+    func test24_scheduleTasksResultsBarAndHistory() {
+        let title = "定时结果会话"
+        XCTAssertEqual(call("POST", "/admin/mock/seed-turns", ["turns": 1, "noise": 0, "title": title]).status, 200)
+        launchAndPair()
+        ensureHome()
+        button("tab.schedules").tap()
+        XCTAssertTrue(text(containing: "自动触发 · 立即运行").waitForExistence(timeout: 10), "定时任务页")
+        let tasksTab = button("schedules.tab.tasks")
+        let resultsTab = button("schedules.tab.results")
+        XCTAssertTrue(tasksTab.waitForExistence(timeout: 8), "顶部横条 · 任务")
+        XCTAssertTrue(resultsTab.exists, "顶部横条 · 结果")
+        XCTAssertTrue(tasksTab.isSelected, "默认选中任务")
+        XCTAssertTrue(field("schedule.row.sch_daily_digest").waitForExistence(timeout: 8), "任务页展示现有定时任务")
+        attach("37a-schedules-tasks-tab")
+
+        resultsTab.tap()
+        XCTAssertTrue(text(containing: "最近运行").waitForExistence(timeout: 10), "切到结果页")
+        XCTAssertTrue(resultsTab.isSelected, "结果 tab 选中")
+        XCTAssertTrue(field("schedule.result.0").waitForExistence(timeout: 8), "历史运行结果列表")
+        XCTAssertTrue(text(containing: "工作区健康检查").exists, "历史结果包含健康检查任务")
+        XCTAssertTrue(text(containing: "每日进度摘要").exists, "历史结果包含每日摘要任务")
+        XCTAssertTrue(text(containing: "已触发").exists, "历史结果展示触发状态")
+        XCTAssertFalse(field("schedule.row.sch_daily_digest").exists, "结果页不混入任务列表")
+        attach("37b-schedule-results")
+
+        // Switching back preserves the Tasks page.
+        tasksTab.tap()
+        XCTAssertTrue(tasksTab.isSelected)
+        XCTAssertTrue(field("schedule.row.sch_daily_digest").waitForExistence(timeout: 6), "切回任务页")
+
+        // Tapping a history item opens the session where that delivery ran. The oldest
+        // seeded delivery (每周代码审查) targets the seeded fixture session even when
+        // earlier tests left newer manual-run results in the same mock.
+        resultsTab.tap()
+        XCTAssertTrue(field("schedule.result.1").waitForExistence(timeout: 8), "历史记录列表")
+        let resultRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "schedule.result."))
+        XCTAssertGreaterThanOrEqual(resultRows.count, 4, "历史记录条数")
+        resultRows.element(boundBy: resultRows.count - 1).tap()
+        waitFor(field("composer.input"), 12, "打开历史结果会话")
+        XCTAssertTrue(text(containing: title).waitForExistence(timeout: 8), "进入目标会话：\(title)")
+        attach("37c-result-opened-session")
+    }
+
 }

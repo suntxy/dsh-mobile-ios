@@ -163,6 +163,17 @@ final class AppState: ObservableObject {
     @Published var pendingApprovals: [Approval] = []
     @Published var pendingQuestions: [PendingQuestion] = []
     @Published var questionsInFlight: Set<String> = []
+    @Published var scheduleResults: [ScheduleResultItem] = []
+    @Published var scheduleResultsTotal = 0
+    @Published var scheduleResultsAvailable = true
+    @Published var loadingScheduleResults = false
+    @Published var scheduleResultsError: String?
+    @Published var plugins: [PluginBundle] = []
+    @Published var pluginsAvailable: Bool?
+    @Published var loadingPlugins = false
+    @Published var pluginBusy: Set<String> = []
+    @Published var pluginInstallBusy = false
+    @Published var pluginsError: String?
     @Published var resolved: [String: ResolvedApproval] = [:]
     @Published var diffMap: [String: DiffFileItem] = [:]
     @Published var diffsInfo: DiffsResponse?
@@ -348,6 +359,17 @@ final class AppState: ObservableObject {
         pendingApprovals = []
         pendingQuestions = []
         questionsInFlight = []
+        scheduleResults = []
+        scheduleResultsTotal = 0
+        scheduleResultsAvailable = true
+        loadingScheduleResults = false
+        scheduleResultsError = nil
+        plugins = []
+        pluginsAvailable = nil
+        loadingPlugins = false
+        pluginBusy = []
+        pluginInstallBusy = false
+        pluginsError = nil
         resolved = [:]
         knownApprovalAids = []
         diffMap = [:]

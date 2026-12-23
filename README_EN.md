@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.13%20(14)-lightgrey" alt="0.4.13 (14)">
+  <img src="https://img.shields.io/badge/version-0.4.14%20(15)-lightgrey" alt="0.4.14 (15)">
 </p>
 
 ---
@@ -32,7 +32,7 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
 - **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.13 (14)`, in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.14 (15)`, in beta.
 
 ## Features
 
@@ -45,6 +45,7 @@ It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobi
 - **Attachments & voice input**: new paperclip and microphone in the composer. Pick photos (auto-resized to 1600px JPEG, HEIC-safe) or Files (≤6 MB each, up to 8 files, ≤20 MB total); pending attachments appear as removable chips and send with the message — images travel as native image content blocks, files go through the host `fileUploads` receipt flow, and the user bubble keeps `📎 image/file: name`. Voice dictation uses Apple's on-device Speech framework and drops editable text into the composer (microphone/speech permissions requested on first use)
 - **Interactive `ask_user_question` / plan review**: when the agent asks a question or submits a plan, a card appears above the composer (single/multi-select, free-text note, Markdown plan preview); the host turn resumes only after the answer is submitted and the answer joins the same turn's transcript. In plan review, `Approve` approves; a written note asks for plan changes instead of approving. With no phone online the desktop answerer takes over
 - **Local notifications & lock-screen approvals**: background approval requests, questions and normal completion of the current turn raise a local notification/sound; approval notifications carry "Approve once / Allow for this session / Deny" actions that can be handled straight from the notification (device unlock required), and tapping opens the session. Works while the app is still alive in the background with its WebSocket; true wake-up after suspension needs an APNs relay
+- **Notification settings**: a new "Notifications" entry in Settings opens a page that shows whether the app's notifications are currently on (from the system authorization state). When off, it offers "Turn on notifications" / "Open in system Settings" to request permission or jump to this app's system Settings page; the status refreshes when returning. Users can toggle "Task result notifications", "Task confirmation notifications" and "Scheduled task notifications" independently, all **on by default** and persisted in UserDefaults. Turning a type off only suppresses that local notification; task execution and approval/question cards are unaffected. Scheduled deliveries arrive via the gateway's `scheduled_task` frame (tap opens the target session), with a non-blocking top banner in the foreground
 - **History paged by whole user turns**: the first load fetches the latest 8 user rounds, each with its question, full process, final answer and end-of-turn changes. Even when a turn contains hundreds of tool events its question stays in the page. Scrolling up and tapping “Load earlier messages” fetches 8 more complete earlier rounds (repeatable back to the start); the button shows progress and disappears after the oldest round loads
 - End-of-turn "Changes this turn": reads dsh's `workspace/changes` summary and is **collapsed by default**, showing only the changed-file count and +/- totals; tap to reveal the file rows and line counts, then tap a file for that turn's diff
 - Top-bar "Session panel": environment (working directory, workspace, model, permission preset, host) plus background jobs (cancellable) and terminal sessions, refreshing while open

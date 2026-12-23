@@ -5,9 +5,11 @@ import UIKit
 struct SettingsView: View {
     @EnvironmentObject var app: AppState
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var notifications = DSHNotifications.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     enum Page: String, Identifiable {
-        case appearance, chat, channels, host, device, permissions, devices
+        case appearance, chat, notifications, channels, host, device, permissions, devices
         var id: String { rawValue }
     }
 
@@ -40,9 +42,15 @@ struct SettingsView: View {
         .animation(.easeInOut(duration: 0.2), value: page)
         .task {
             syncName()
+            await notifications.refreshAuthorizationStatus()
             await app.refreshDevices()
             await app.refreshDefaultSettings()
             await app.probeChannelsAndMaybeSwitch()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await notifications.refreshAuthorizationStatus() }
+            }
         }
         .onChange(of: app.me?.deviceName) { _, _ in if !editingName { syncName() } }
         .confirmationDialog(L10n.t("吊销这台设备？"), isPresented: Binding(get: { revokeTarget != nil }, set: { if !$0 { revokeTarget = nil } }), titleVisibility: .visible) {
@@ -145,6 +153,14 @@ struct SettingsView: View {
                     }
 
                     Card(padding: 0) {
+                        settingRow(icon: notifications.isAuthorized ? "bell.badge.fill" : "bell.slash.fill",
+                                   tint: notifications.isAuthorized ? Palette.green : Palette.amber,
+                                   title: L10n.t("消息通知"),
+                                   value: notificationSummary,
+                                   identifier: "settings.row.notifications") { page = .notifications }
+                    }
+
+                    Card(padding: 0) {
                         VStack(spacing: 0) {
                             settingRow(icon: "checkmark.shield", tint: app.isReadOnly ? Palette.amber : Palette.green,
                                        title: L10n.t("权限与审批"),
@@ -191,6 +207,12 @@ struct SettingsView: View {
 
     private var permissionSummaryValue: String {
         app.currentPermissionValue.isEmpty ? L10n.t("未知") : app.currentPermissionLabel
+    }
+
+    private var notificationSummary: String {
+        guard notifications.isAuthorized else { return L10n.t("未开启") }
+        if settings.enabledNotificationTypeCount == 0 { return L10n.t("已开启 · 类型全关") }
+        return L10n.f("已开启 · %@ 类", "\(settings.enabledNotificationTypeCount)")
     }
 
     private var rowDivider: some View {
@@ -252,6 +274,14 @@ struct SettingsView: View {
                 navBar(title: L10n.t("会话与交互"), backId: "settings.chat.back") { page = nil }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) { chatSection }
+                        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
+                }
+            }
+        case .notifications:
+            VStack(spacing: 0) {
+                navBar(title: L10n.t("消息通知"), backId: "settings.notifications.back") { page = nil }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) { notificationsSection }
                         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
                 }
             }
@@ -406,6 +436,104 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.busyEnter.detail")
             }
         }
+    }
+
+    // MARK: - notifications page (system permission status + per-type switches)
+
+    @ViewBuilder
+    private var notificationsSection: some View {
+        SectionHeader(title: L10n.t("系统通知"))
+        Card(padding: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill((notifications.isAuthorized ? Palette.green : Palette.amber).opacity(0.15))
+                            .frame(width: 38, height: 38)
+                        Image(systemName: notifications.isAuthorized ? "bell.badge.fill" : "bell.slash.fill")
+                            .font(Font.dshScaled(size: 16, weight: .semibold))
+                            .foregroundStyle(notifications.isAuthorized ? Palette.green : Palette.amber)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.t("App 通知"))
+                            .font(Font.dshScaled(size: 14.5, weight: .semibold))
+                            .foregroundStyle(Palette.text)
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(notifications.isAuthorized ? Palette.green : Palette.amber)
+                                .frame(width: 6, height: 6)
+                            Text(notifications.authorizationTitle)
+                                .font(Font.dshScaled(size: 12.5, weight: .bold))
+                                .foregroundStyle(notifications.isAuthorized ? Palette.green : Palette.amber)
+                                .accessibilityIdentifier("settings.notifications.status")
+                        }
+                    }
+                    Spacer(minLength: 4)
+                }
+                Text(notifications.authorizationDetail)
+                    .font(Font.dshScaled(size: 12))
+                    .foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("settings.notifications.detail")
+                if !notifications.isAuthorized {
+                    Button {
+                        Task { await notifications.requestOrOpenSystemSettings() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: notifications.authorizationStatus == .notDetermined ? "bell.badge" : "gearshape.fill")
+                                .font(Font.dshScaled(size: 12, weight: .semibold))
+                            Text(notifications.authorizationStatus == .notDetermined ? L10n.t("打开通知") : L10n.t("去系统设置打开"))
+                                .font(Font.dshScaled(size: 13, weight: .semibold))
+                        }
+                        .foregroundStyle(Palette.onAccent)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 38)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.accent))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityIdentifier("settings.notifications.open")
+                }
+            }
+        }
+
+        SectionHeader(title: L10n.t("通知类型"), trailing: L10n.t("默认全部开启"))
+        Card(padding: 12) {
+            VStack(spacing: 0) {
+                ForEach(Array(AppNotificationType.allCases.enumerated()), id: \.element.id) { idx, type in
+                    if idx > 0 { divider.padding(.vertical, 5) }
+                    Toggle(isOn: Binding(
+                        get: { settings.isNotificationEnabled(type) },
+                        set: { settings.setNotificationEnabled(type, $0) }
+                    )) {
+                        HStack(spacing: 9) {
+                            Image(systemName: type.icon)
+                                .font(Font.dshScaled(size: 12.5, weight: .semibold))
+                                .foregroundStyle(Palette.accentInk)
+                                .frame(width: 22)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(type.label)
+                                    .font(Font.dshScaled(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(Palette.text)
+                                Text(type.detail)
+                                    .font(Font.dshScaled(size: 10.5))
+                                    .foregroundStyle(Palette.faint)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .toggleStyle(.switch)
+                    .tint(Palette.accent)
+                    .padding(.vertical, 5)
+                    .accessibilityIdentifier("settings.notify.type.\(type.rawValue)")
+                    .accessibilityValue(settings.isNotificationEnabled(type) ? L10n.t("已开启") : L10n.t("已关闭"))
+                }
+            }
+        }
+        Text(L10n.t("关闭某一类后，这类本地通知不再弹出；不影响任务本身与审批/回答卡片。通知仅在 App 仍保活后台连接时送达，系统设置中也可以调整提醒方式。"))
+            .font(Font.dshScaled(size: 10.5))
+            .foregroundStyle(Palette.faint)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
     }
 
     private var defaultPermissionRow: some View {
@@ -1237,7 +1365,7 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        Text("dsh mobile 0.4.13 · API v\(app.me?.apiVersion ?? 1)")
+        Text("dsh mobile 0.4.14 · API v\(app.me?.apiVersion ?? 1)")
             .font(Typo.mono(10.5))
             .foregroundStyle(Palette.faint)
             .frame(maxWidth: .infinity)

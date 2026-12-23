@@ -96,6 +96,41 @@ enum BusyEnterBehavior: String, CaseIterable, Identifiable {
     }
 }
 
+/// Local notification categories the user can opt out of separately. They all default on.
+enum AppNotificationType: String, CaseIterable, Identifiable {
+    case taskResult
+    case taskConfirmation
+    case scheduledTask
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .taskResult: return L10n.t("任务结果通知")
+        case .taskConfirmation: return L10n.t("任务待确认通知")
+        case .scheduledTask: return L10n.t("定时任务通知")
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .taskResult: return L10n.t("当前会话正常完成时提醒，点按回到结果")
+        case .taskConfirmation: return L10n.t("审批或提问正在等你处理时提醒")
+        case .scheduledTask: return L10n.t("定时任务触发时提醒，点按进入对应会话")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .taskResult: return "checkmark.circle.fill"
+        case .taskConfirmation: return "hand.raised.fill"
+        case .scheduledTask: return "calendar.badge.clock"
+        }
+    }
+
+    var key: String { "dshm.notify.\(rawValue)" }
+}
+
 /// Persisted user preferences shared by all views. Changing `fontSize` or `language` bumps
 /// `revision`, which re-creates the view tree so static font helpers / `L10n` pick up new values.
 final class AppSettings: ObservableObject {
@@ -138,6 +173,50 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    @Published var notifyTaskResult: Bool {
+        didSet {
+            guard notifyTaskResult != oldValue else { return }
+            UserDefaults.standard.set(notifyTaskResult, forKey: AppNotificationType.taskResult.key)
+            bumpRevision()
+        }
+    }
+
+    @Published var notifyTaskConfirmation: Bool {
+        didSet {
+            guard notifyTaskConfirmation != oldValue else { return }
+            UserDefaults.standard.set(notifyTaskConfirmation, forKey: AppNotificationType.taskConfirmation.key)
+            bumpRevision()
+        }
+    }
+
+    @Published var notifyScheduledTask: Bool {
+        didSet {
+            guard notifyScheduledTask != oldValue else { return }
+            UserDefaults.standard.set(notifyScheduledTask, forKey: AppNotificationType.scheduledTask.key)
+            bumpRevision()
+        }
+    }
+
+    func isNotificationEnabled(_ type: AppNotificationType) -> Bool {
+        switch type {
+        case .taskResult: return notifyTaskResult
+        case .taskConfirmation: return notifyTaskConfirmation
+        case .scheduledTask: return notifyScheduledTask
+        }
+    }
+
+    func setNotificationEnabled(_ type: AppNotificationType, _ enabled: Bool) {
+        switch type {
+        case .taskResult: notifyTaskResult = enabled
+        case .taskConfirmation: notifyTaskConfirmation = enabled
+        case .scheduledTask: notifyScheduledTask = enabled
+        }
+    }
+
+    var enabledNotificationTypeCount: Int {
+        AppNotificationType.allCases.filter { isNotificationEnabled($0) }.count
+    }
+
     /// Live system appearance, pushed in by RootView from the SwiftUI environment. `theme`
     /// stays the user's explicit preference (dark / light / system); this resolves `system`.
     @Published private(set) var systemIsDark: Bool
@@ -175,16 +254,23 @@ final class AppSettings: ObservableObject {
             defaults.removeObject(forKey: AppSettings.languageKey)
             defaults.removeObject(forKey: AppSettings.themeKey)
             defaults.removeObject(forKey: AppSettings.busyEnterKey)
+            for type in AppNotificationType.allCases { defaults.removeObject(forKey: type.key) }
             theme = .dark
             fontSize = .medium
             language = .system
             busyEnter = .steer
+            notifyTaskResult = true
+            notifyTaskConfirmation = true
+            notifyScheduledTask = true
             return
         }
         theme = AppTheme(rawValue: defaults.string(forKey: AppSettings.themeKey) ?? "") ?? .dark
         fontSize = AppFontSize(rawValue: defaults.string(forKey: AppSettings.fontSizeKey) ?? "") ?? .medium
         language = AppLanguage(rawValue: defaults.string(forKey: AppSettings.languageKey) ?? "") ?? .system
         busyEnter = BusyEnterBehavior(rawValue: defaults.string(forKey: AppSettings.busyEnterKey) ?? "") ?? .steer
+        notifyTaskResult = defaults.object(forKey: AppNotificationType.taskResult.key) as? Bool ?? true
+        notifyTaskConfirmation = defaults.object(forKey: AppNotificationType.taskConfirmation.key) as? Bool ?? true
+        notifyScheduledTask = defaults.object(forKey: AppNotificationType.scheduledTask.key) as? Bool ?? true
     }
 
     var isDarkTheme: Bool { effectiveIsDark }

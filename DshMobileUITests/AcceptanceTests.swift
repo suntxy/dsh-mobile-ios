@@ -2082,4 +2082,81 @@ final class AcceptanceTests: XCTestCase {
         attach("33e-schedule-deleted")
     }
 
+    // MARK: - 0.4.14 · notification settings (system status + per-type switches)
+
+    func test21_notificationSettingsStatusAndTypeToggles() {
+        launchAndPair(extra: ["-uitest-notify-denied"])
+        ensureHome()
+        button("home.settings").tap()
+        waitFor(button("settings.back"), 10, "设置页")
+
+        let row = button("settings.row.notifications")
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "设置主页出现「消息通知」入口")
+        XCTAssertTrue(row.label.contains("未开启"), "系统通知关闭时主页摘要显示未开启：\(row.label)")
+        attach("34a-settings-notifications-row")
+        row.tap()
+
+        waitFor(button("settings.notifications.back"), 8, "消息通知二级页")
+        let status = field("settings.notifications.status")
+        XCTAssertTrue(status.waitForExistence(timeout: 6), "显示当前 App 通知状态")
+        XCTAssertEqual(status.label, "未开启", "未授权时显示未开启")
+        XCTAssertTrue(text(containing: "当前 App 通知未打开").exists, "说明当前通知未打开")
+        let openBtn = button("settings.notifications.open")
+        XCTAssertTrue(openBtn.exists, "未打开时提供打开按钮")
+        XCTAssertTrue(openBtn.label.contains("去系统设置打开"), "已拒绝时按钮去系统设置：\(openBtn.label)")
+
+        func switchOn(_ type: String) -> Bool {
+            let v = app.switches["settings.notify.type.\(type)"].value as? String ?? ""
+            return v == "1" || v == "已开启"
+        }
+        for type in ["taskResult", "taskConfirmation", "scheduledTask"] {
+            let sw = app.switches["settings.notify.type.\(type)"]
+            XCTAssertTrue(sw.waitForExistence(timeout: 5), "通知类型开关存在：\(type)")
+            XCTAssertTrue(switchOn(type), "通知类型默认开启：\(type)")
+        }
+        XCTAssertTrue(text(containing: "任务结果通知").exists, "显示任务结果通知")
+        XCTAssertTrue(text(containing: "任务待确认通知").exists, "显示任务待确认通知")
+        XCTAssertTrue(text(containing: "定时任务通知").exists, "显示定时任务通知")
+        attach("34b-notifications-off-with-types")
+
+        // Opening from the page returns to an enabled state (UI-test path simulates granting
+        // in system Settings; the real path opens the app's system Settings page).
+        openBtn.tap()
+        let enabledDeadline = Date().addingTimeInterval(6)
+        while (status.label != "已开启") && Date() < enabledDeadline { usleep(200_000) }
+        XCTAssertEqual(status.label, "已开启", "打开后显示已开启")
+        XCTAssertFalse(button("settings.notifications.open").exists, "已开启后不再显示打开按钮")
+        XCTAssertTrue(text(containing: "当前 App 通知已打开").exists, "说明通知已打开")
+        attach("34c-notifications-enabled")
+
+        // Turn off 任务结果通知 only; other types stay on and the main-page summary reflects it.
+        app.switches["settings.notify.type.taskResult"].tap()
+        let offDeadline = Date().addingTimeInterval(6)
+        while switchOn("taskResult") && Date() < offDeadline { usleep(200_000) }
+        XCTAssertFalse(switchOn("taskResult"), "任务结果通知可关闭")
+        XCTAssertTrue(switchOn("taskConfirmation"), "关闭一类不影响任务待确认通知")
+        XCTAssertTrue(switchOn("scheduledTask"), "关闭一类不影响定时任务通知")
+        attach("34d-notification-result-off")
+
+        button("settings.notifications.back").tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 6), "返回设置主页")
+        XCTAssertTrue(row.label.contains("已开启 · 2 类"), "主页摘要反映开启类型数：\(row.label)")
+        row.tap()
+        waitFor(button("settings.notifications.back"), 6, "再次进入消息通知")
+        XCTAssertFalse(switchOn("taskResult"), "重新进入后关闭态仍保持")
+    }
+
+    // MARK: - 0.4.14 · scheduled task delivery raises the scheduled notification path
+
+    func test22_scheduledTaskDeliveryNotice() {
+        launchAndPair()
+        ensureHome()
+        button("tab.schedules").tap()
+        XCTAssertTrue(text(containing: "自动触发 · 立即运行").waitForExistence(timeout: 10), "进入定时任务页")
+        button("schedule.run.sch_daily_digest").tap()
+        XCTAssertTrue(text(containing: "定时任务「每日进度摘要」已触发").waitForExistence(timeout: 12),
+                      "宿主 lastDelivery 变化经 schedule/changed 广播后 App 收到定时任务通知事件")
+        attach("35a-scheduled-task-notice")
+    }
+
 }

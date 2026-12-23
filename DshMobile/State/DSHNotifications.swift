@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import UIKit
 import UserNotifications
 
@@ -10,7 +11,7 @@ import UserNotifications
 /// background (WebSocket still connected). True wake-up after iOS suspends the app
 /// needs a remote-push relay configured with an Apple key, which is a separate service.
 @MainActor
-final class DSHNotifications: NSObject, UNUserNotificationCenterDelegate {
+final class DSHNotifications: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
     static let shared = DSHNotifications()
 
     static let approvalCategory = "DSH_APPROVAL"
@@ -27,9 +28,60 @@ final class DSHNotifications: NSObject, UNUserNotificationCenterDelegate {
     private var pendingOpenSessions: [String] = []
     private var notifiedApprovalAids: Set<String> = []
     private var notifiedQuestionIds: Set<String> = []
+    private var notifiedScheduleKeys: Set<String> = []
+    private var testGranted = false
+
+    /// Mirrors the system notification permission so Settings can show whether the app's
+    /// notifications are currently on and offer to open the system page when they are not.
+    @Published private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
 
     /// `-uitest-static` never touches the system notification center or asks for permission.
     var isTestMode: Bool { ProcessInfo.processInfo.arguments.contains("-uitest-static") }
+
+    var isAuthorized: Bool {
+        switch authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return true
+        default: return false
+        }
+    }
+
+    var authorizationTitle: String { isAuthorized ? L10n.t("已开启") : L10n.t("未开启") }
+
+    var authorizationDetail: String {
+        switch authorizationStatus {
+        case .authorized:
+            return L10n.t("当前 App 通知已打开，任务提醒可以正常送达；提醒方式与声音可在系统设置中调整")
+        case .provisional:
+            return L10n.t("当前 App 通知为静默送达；点按下方按钮可在系统设置中打开横幅提醒")
+        case .ephemeral:
+            return L10n.t("当前 App 通知已临时打开，可以在系统设置中调整")
+        case .denied:
+            return L10n.t("当前 App 通知未打开；点按下方按钮前往系统设置打开通知")
+        case .notDetermined:
+            return L10n.t("当前 App 尚未打开通知；点按下方按钮打开通知权限")
+        @unknown default:
+            return L10n.t("当前 App 通知未打开；点按下方按钮前往系统设置打开通知")
+        }
+    }
+
+    /// UI-test hooks: `-uitest-notify-denied` (default), `-uitest-notify-notdetermined`,
+    /// `-uitest-notify-authorized`. Without a hook `-uitest-static` behaves as denied.
+    private func applyTestAuthorization(_ status: UNAuthorizationStatus) {
+        guard isTestMode else { return }
+        if testGranted { authorizationStatus = .authorized; return }
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-uitest-notify-authorized") { authorizationStatus = .authorized }
+        else if args.contains("-uitest-notify-notdetermined") { authorizationStatus = .notDetermined }
+        else { authorizationStatus = status == .authorized ? .authorized : .denied }
+    }
+
+    /// Re-read the system permission; call on entering Settings and when returning from
+    /// the system Settings app (scenePhase active).
+    func refreshAuthorizationStatus() async {
+        if isTestMode { applyTestAuthorization(.denied); return }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        authorizationStatus = settings.authorizationStatus
+    }
 
     func prepare() {
         guard !prepared else { return }
@@ -48,17 +100,54 @@ final class DSHNotifications: NSObject, UNUserNotificationCenterDelegate {
     /// Called once after pairing/main boot. In the simulator UI-test mode this is a no-op.
     @discardableResult
     func requestAuthorizationIfNeeded() async -> Bool {
-        guard !isTestMode else { return false }
+        if isTestMode {
+            refreshAuthorizationStatusSync()
+            return isAuthorized
+        }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
+        var granted = false
         switch settings.authorizationStatus {
         case .notDetermined:
-            return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         case .denied:
-            return false
+            granted = false
         default:
-            return true
+            granted = true
         }
+        await refreshAuthorizationStatus()
+        return isAuthorized || granted
+    }
+
+    private func refreshAuthorizationStatusSync() {
+        guard isTestMode else { return }
+        applyTestAuthorization(.denied)
+    }
+
+    /// From the Settings page: ask the system when undecided, otherwise open the app's
+    /// page in iOS Settings where a denied notification switch can be turned on.
+    @discardableResult
+    func requestOrOpenSystemSettings() async -> Bool {
+        if isAuthorized { return true }
+        if authorizationStatus == .notDetermined, !isTestMode {
+            return await requestAuthorizationIfNeeded()
+        }
+        if authorizationStatus == .notDetermined || authorizationStatus == .denied {
+            openSystemSettings()
+        }
+        return isAuthorized
+    }
+
+    /// Open this app's notification page in system Settings (UI tests simulate the return
+    /// with notifications granted so the settings UI can be asserted without leaving the app).
+    func openSystemSettings() {
+        if isTestMode {
+            testGranted = true
+            authorizationStatus = .authorized
+            return
+        }
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
     }
 
     func bind(approvalHandler: @escaping (String, String, String) -> Void,
@@ -74,7 +163,8 @@ final class DSHNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func notifyApproval(_ approval: Approval, sessionTitle: String) {
-        guard !isTestMode, !notifiedApprovalAids.contains(approval.aid) else { return }
+        guard AppSettings.shared.isNotificationEnabled(.taskConfirmation),
+              !isTestMode, !notifiedApprovalAids.contains(approval.aid) else { return }
         notifiedApprovalAids.insert(approval.aid)
         let content = UNMutableNotificationContent()
         content.title = L10n.f("%@ · 需要审批", sessionTitle.isEmpty ? L10n.t("会话") : sessionTitle)
@@ -93,7 +183,8 @@ final class DSHNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func notifyQuestion(sessionId: String, questionId: String, sessionTitle: String, prompt: String) {
-        guard !isTestMode, !notifiedQuestionIds.contains(questionId) else { return }
+        guard AppSettings.shared.isNotificationEnabled(.taskConfirmation),
+              !isTestMode, !notifiedQuestionIds.contains(questionId) else { return }
         notifiedQuestionIds.insert(questionId)
         let content = UNMutableNotificationContent()
         content.title = L10n.f("%@ · 等你回答", sessionTitle.isEmpty ? L10n.t("会话") : sessionTitle)
@@ -106,7 +197,7 @@ final class DSHNotifications: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func notifyTurnFinished(sessionId: String, sessionTitle: String, detail: String) {
-        guard !isTestMode else { return }
+        guard AppSettings.shared.isNotificationEnabled(.taskResult), !isTestMode else { return }
         // Foreground users already see the result; only notify when they left the app.
         guard UIApplication.shared.applicationState != .active else { return }
         let content = UNMutableNotificationContent()
@@ -116,6 +207,28 @@ final class DSHNotifications: NSObject, UNUserNotificationCenterDelegate {
         content.threadIdentifier = "dsh-finish-\(sessionId)"
         content.userInfo = ["kind": "finished", "sessionId": sessionId]
         deliver(content, id: "finished-\(sessionId)-\(Int(Date().timeIntervalSince1970))")
+    }
+
+    /// A scheduled task was delivered by the host into its target session. The gateway's
+    /// `scheduled_task` WS frame carries the schedule title + target session for deep-linking.
+    func notifyScheduledTask(scheduleId: String, scheduleTitle: String, sessionId: String, deliveredAt: String) {
+        guard AppSettings.shared.isNotificationEnabled(.scheduledTask), !isTestMode else { return }
+        let key = "\(scheduleId)|\(deliveredAt)"
+        guard !notifiedScheduleKeys.contains(key) else { return }
+        notifiedScheduleKeys.insert(key)
+        let content = UNMutableNotificationContent()
+        let title = scheduleTitle.isEmpty ? L10n.t("定时任务") : scheduleTitle
+        content.title = L10n.f("定时任务 · %@", title)
+        content.body = L10n.t("已按计划触发，点按查看运行中的会话")
+        content.sound = .default
+        content.threadIdentifier = "dsh-schedule-\(scheduleId)"
+        content.userInfo = [
+            "kind": "scheduled",
+            "sessionId": sessionId,
+            "scheduleId": scheduleId,
+            "deliveredAt": deliveredAt,
+        ]
+        deliver(content, id: "scheduled-\(scheduleId)-\(deliveredAt)")
     }
 
     private func deliver(_ content: UNNotificationContent, id: String) {

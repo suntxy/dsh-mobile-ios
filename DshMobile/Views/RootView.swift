@@ -12,6 +12,7 @@ struct RootView: View {
             // so every `L10n.t/f` literal and `Font.dshScaled` call picks up the new values.
             content.id(settings.revision)
             toastLayer
+            scheduledNoticeLayer
         }
         .onAppear { settings.updateSystemColorScheme(colorScheme) }
         .onChange(of: colorScheme) { _, scheme in settings.updateSystemColorScheme(scheme) }
@@ -47,6 +48,22 @@ struct RootView: View {
             }
             .animation(.spring(response: 0.32, dampingFraction: 0.86), value: t.id)
             .allowsHitTesting(true)
+        }
+    }
+
+    /// Top banner for scheduled-task deliveries; non-interactive so it never blocks a row
+    /// action or replaces the bottom toast. Notification-center delivery is handled separately.
+    @ViewBuilder
+    private var scheduledNoticeLayer: some View {
+        if let notice = app.scheduledNotice {
+            VStack {
+                ToastBanner(toast: ToastMessage(text: notice.text, tone: .accent, icon: "bell.badge.fill"))
+                    .padding(.top, 6)
+                Spacer()
+            }
+            .allowsHitTesting(false)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .animation(.easeOut(duration: 0.2), value: notice.id)
         }
     }
 

@@ -93,6 +93,23 @@ extension AppState {
             if let qid = v["data"]?["question"]?["qid"]?.string {
                 removeQuestion(qid)
             }
+        case "scheduled_task":
+            // A host schedule was delivered into its target session (gateway diffs the
+            // schedule's lastDelivery). Notify by the user's "定时任务通知" preference;
+            // in the foreground the in-app toast stands in for a banner.
+            guard let d = v["data"], let sid = d["sessionId"]?.string, !sid.isEmpty else { break }
+            let title = d["title"]?.string ?? ""
+            let scheduleId = d["scheduleId"]?.string ?? ""
+            let deliveredAt = d["deliveredAt"]?.string ?? ""
+            DSHNotifications.shared.notifyScheduledTask(scheduleId: scheduleId, scheduleTitle: title, sessionId: sid, deliveredAt: deliveredAt)
+            let notice = ScheduledNotice(text: L10n.f("定时任务「%@」已触发", title.isEmpty ? L10n.t("定时任务") : title), sessionId: sid)
+            scheduledNoticeTask?.cancel()
+            scheduledNotice = notice
+            scheduledNoticeTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 3_200_000_000)
+                guard !Task.isCancelled, let self, self.scheduledNotice?.id == notice.id else { return }
+                self.scheduledNotice = nil
+            }
         case "resync":
             missedCursor = nil
             Task { [weak self] in

@@ -216,6 +216,15 @@ struct ToastMessage: Identifiable, Equatable {
     let id = UUID()
     var text: String
     var tone: Tone = .neutral
+    var icon: String? = nil
+}
+
+/// In-app banner for a fired scheduled task. Kept separate from `AppState.toast` so it does
+/// not overwrite an action toast such as "已立即运行" when the host's schedule callback lands.
+struct ScheduledNotice: Identifiable, Equatable {
+    let id = UUID()
+    var text: String
+    var sessionId: String
 }
 
 struct ToastBanner: View {
@@ -244,6 +253,7 @@ struct ToastBanner: View {
     }
 
     private var iconName: String {
+        if let icon = toast.icon { return icon }
         switch toast.tone {
         case .green: return "checkmark.circle.fill"
         case .red: return "xmark.octagon.fill"

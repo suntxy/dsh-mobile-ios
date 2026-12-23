@@ -113,6 +113,7 @@ final class AppState: ObservableObject {
     @Published var skills: [SkillItem] = []
     @Published var devices: [DeviceInfo] = []
     @Published var toast: ToastMessage?
+    @Published var scheduledNotice: ScheduledNotice?
     @Published var pairPrefill: PairPrefill?
     /// Candidate origins parsed from a `dshmobile://pair?...&endpoints=...` link.
     @Published var pairLinkEndpoints: [String] = []
@@ -187,6 +188,7 @@ final class AppState: ObservableObject {
     var latencyMs: Int?
     var knownApprovalAids = Set<String>()
     var toastTask: Task<Void, Never>?
+    var scheduledNoticeTask: Task<Void, Never>?
     var bound = false
     var sessionsRefreshTask: Task<Void, Never>?
     var sessionsRefreshGeneration = 0
@@ -319,6 +321,9 @@ final class AppState: ObservableObject {
         toastTask?.cancel()
         toastTask = nil
         toast = nil
+        scheduledNoticeTask?.cancel()
+        scheduledNoticeTask = nil
+        scheduledNotice = nil
         channelProbeInFlight = false
         channelProbing = false
         channelProbes = [:]

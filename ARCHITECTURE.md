@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.13）
+# dsh mobile iOS — 架构设计（v0.4.14）
 
 > English summary at the end. 配套文档：仓库根目录 `dsh-mobile-ios-plan.md`（产品与交互方案）、`../dsh-mobile-gateway/README.md`（网关协议）。
 
@@ -156,6 +156,16 @@ streamActive ───────┘
 - **定时任务 CRUD**：`ScheduleDraft` 映射 DSH `ScheduleCreateRequest` / `ScheduleEditRequest`（daily/weekly/every/cron/at/after；`at` 用 `{date,time,time_zone}`；新建目标用 `new_once` 首次创建后复用；`expectedUpdatedAt` 乐观锁）；`ScheduleEditorSheet`（标题、Prompt、规则、工作区/指定会话、错误提示）由 SchedulesView 的 `schedules.new`/`schedule.edit.<id>` 打开；网关 `POST /schedules`、`PATCH /schedules/:id`；`wrapHostError` 将 bare `ScheduleInputError` 映射为 400 `SCHEDULE_INPUT_INVALID`，`session/attachment-invalid`→400 `ATTACHMENT_INVALID`。Mock 新增 `GET /admin/mock/schedules` 供 UI 测试核对。
 - **其他**：`TimelineView.topBar` 移除 `ModeCapsule`（仅 composerContextBar 保留一个 `mode.capsule`）；`AppState+WebSocket` 对 `turn/end` 仅在 `reason.kind=='completed'` 时通知；`PendingAttachment` 本地总预算与网关一致。图标改为 Aurora Whale（`tools/make_app_icon.py`，默认/dark/tinted 无 alpha，内容/终端标签检查通过）。测试：iOS 单测 **33**、UI **20** 条（新增 test19 markdown/attachments/voice/question、test20 schedules create/edit/delete）。
 
+### 4.11 消息通知设置与定时任务触发通知（0.4.14）
+- **偏好模型**：`AppSettings` 新增 `AppNotificationType`（`taskResult` / `taskConfirmation` / `scheduledTask`，默认全 `true`）、三个 `@Published` 开关与 `dshm.notify.<type>` UserDefaults key；`-uitest-reset` 一并恢复默认。`enabledNotificationTypeCount` 供设置主页摘要。
+- **权限状态**：`DSHNotifications` 改为 `ObservableObject`，`@Published authorizationStatus` 镜像 `UNUserNotificationCenter.notificationSettings()`；`refreshAuthorizationStatus()` 在进入设置、App 回前台（`SettingsView` `scenePhase == .active`）时刷新。`requestOrOpenSystemSettings()`：未询问→系统授权弹窗；已拒绝→`UIApplication.openSettingsURLString`；`isAuthorized` 覆盖 authorized/provisional/ephemeral。Computed `authorizationTitle/detail` 供页面显示「已开启/未开启」与说明。
+- **设置 UI**：`SettingsView.Page.notifications`；主页面新增 `settings.row.notifications`（值 `未开启` / `已开启 · N 类` / `已开启 · 类型全关`）；二级页 `settings.notifications.back`：系统通知状态卡（`settings.notifications.status/detail`、`settings.notifications.open` 按钮）+ 三个 Toggle（`settings.notify.type.<rawValue>`，`.switch`，`toggleStyle` + `accessibilityValue` 已开启/已关闭）。
+- **通知门控**：`notifyApproval`/`notifyQuestion` 读 `taskConfirmation`，`notifyTurnFinished` 读 `taskResult`，`notifyScheduledTask` 读 `scheduledTask`；被关闭时直接 return（不写去重集合）。
+- **定时任务触发链路**：dsh-schedule 在投递后 emit `schedule/changed`；`HostBridge._wireEvents` 转发 `callbacks.onSchedulesChanged`；网关 `_seedScheduleDeliveries()` 在 `start()` 建立 `lastDelivery` 基线，`_scheduleDeliveriesChanged()`（单飞+重入合并）读取 `bridge.schedules({limit:200})`，`_recordScheduleDeliveries()` 对比 key `deliveredAt|messageId|targetSessionId`，仅新投递广播 `scheduled_task`（`{scheduleId,title,kind,sessionId,deliveredAt,messageId}`，`scope:'all'`）。mock `runSchedule` 同样调用回调。
+- **App 消费**：`AppState+WebSocket` `case "scheduled_task"` → `notifyScheduledTask`（`scheduleId|deliveredAt` 去重，点通知打开目标会话）+ 独立 `AppState.scheduledNotice` 顶部非交互 banner（`RootView.scheduledNoticeLayer`，3.2s 自动消失；复用 `ToastMessage.icon`），不覆盖 `AppState.toast`。`resetAllState` 清理该状态与 task。
+- **测试钩子**：`-uitest-notify-denied`（默认）、`-uitest-notify-notdetermined`、`-uitest-notify-authorized`；`-uitest-static` 下 `openSystemSettings` 模拟授权成功回写 `.authorized`，避免测试离开 App 进入系统设置。真实路径仍调用 `requestAuthorization` / 系统设置 URL。
+- **测试**：`SettingsPreferencesTests` 新增通知开关独立持久化（单测 **34**）；UI 新增 `test21_notificationSettingsStatusAndTypeToggles`、`test22_scheduledTaskDeliveryNotice`（UI **22** 条）；test08 的「已立即运行」toast 与 `scheduled_task` 顶部提醒分离后回归通过。网关 **89** 项测试（新增 scheduled_task 基线/首次/二次投递/编辑不误报）。
+
 ### 4.7 错误处理与登出
 - 统一错误映射：`APIError`（`transport` / `http(status, code, message)` / `decoding` / `unauthorized`）经 `errorText(_:action:)` 转为用户可读中文。
 - 401 集中处理：REST 调用捕获 `APIError.unauthorized` 时 `signOut(toPairing: true)`；`handleUnauthorizedIfNeeded` 提供通用入口。
@@ -187,8 +197,8 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 
 ## 7. 测试策略
 
-- **单元测试（`DshMobileTests`）**：33 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 2（0.4.11 system 主题解析、dsh enum 值）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 20 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
+- **单元测试（`DshMobileTests`）**：34 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 22 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 

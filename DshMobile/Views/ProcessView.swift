@@ -129,14 +129,21 @@ struct ProcessStripView: View {
     }
 
     private func strip(nowMs: Double?) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             headerButton(nowMs: nowMs)
-            if !keyCounts.isEmpty {
+            // Completed turns collapse to one quiet line; the key-step chips stay in the
+            // process sheet. Live work (and stopped/failed work) keeps the light chips so
+            // the user can see what is happening / what went wrong without opening a sheet.
+            if showsKeySteps, !keyCounts.isEmpty {
                 keyStepsRow
             }
         }
         .padding(.vertical, 1)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var showsKeySteps: Bool {
+        run.isLive || run.phase == .error || run.phase == .cancelled
     }
 
     private func headerButton(nowMs: Double?) -> some View {
@@ -148,13 +155,13 @@ struct ProcessStripView: View {
             HStack(spacing: 5) {
                 liveIcon
                 Text(line)
-                    .font(Font.dshScaled(size: 11.5, weight: .regular))
+                    .font(Font.dshScaled(size: 12.5, weight: run.isLive ? .medium : .regular))
                     .foregroundStyle(statusColor)
                     .lineLimit(1)
                     .monospacedDigit()
                 if let detail = liveDetail {
                     Text("· \(detail)")
-                        .font(Font.dshScaled(size: 11.5))
+                        .font(Font.dshScaled(size: 12))
                         .foregroundStyle(Palette.tertiary)
                         .lineLimit(1)
                 }
@@ -165,16 +172,16 @@ struct ProcessStripView: View {
                         .tint(Palette.deepDive)
                         .scaleEffect(0.72)
                         .frame(width: 12, height: 12)
-                } else {
+                } else if run.phase != .completed {
                     Image(systemName: statusIcon)
-                        .font(Font.dshScaled(size: 9.5, weight: .semibold))
+                        .font(Font.dshScaled(size: 9.5, weight: .medium))
                         .foregroundStyle(statusColor.opacity(0.75))
                 }
                 Image(systemName: "chevron.right")
-                    .font(Font.dshScaled(size: 8, weight: .semibold))
-                    .foregroundStyle(Palette.faint.opacity(0.8))
+                    .font(Font.dshScaled(size: 8.5, weight: .semibold))
+                    .foregroundStyle(Palette.faint.opacity(0.9))
             }
-            .frame(minHeight: 24)
+            .frame(minHeight: 26)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -228,11 +235,11 @@ struct ProcessStripView: View {
     }
 
     private var statusColor: Color {
-        if run.isLive { return Palette.deepDive }
+        if run.isLive { return Palette.accentInk }
         switch run.phase {
         case .error: return Palette.red
         case .cancelled: return Palette.amber
-        default: return Palette.tertiary
+        default: return Palette.muted
         }
     }
 

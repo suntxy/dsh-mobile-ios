@@ -207,10 +207,14 @@ struct MarkdownText: View {
     var baseSize: CGFloat = 15
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 9) {
             let blocks = MarkdownParser.parse(text)
             if blocks.isEmpty && !text.isEmpty {
-                Text(text).font(Font.dshScaled(size: baseSize)).foregroundStyle(Palette.text).textSelection(.enabled)
+                Text(text)
+                    .font(Font.dshScaled(size: baseSize))
+                    .foregroundStyle(Palette.text)
+                    .lineSpacing(5)
+                    .textSelection(.enabled)
             }
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 blockView(block)
@@ -227,68 +231,84 @@ struct MarkdownText: View {
             InlineMarkdown(text: text)
                 .font(Font.dshScaled(size: size, weight: .semibold))
                 .foregroundStyle(Palette.text)
-                .padding(.top, 2)
+                .lineSpacing(3)
+                .padding(.top, level <= 2 ? 7 : 4)
+                .padding(.bottom, 1)
+                .textSelection(.enabled)
         case .bullet(let text):
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text("•").font(Font.dshScaled(size: baseSize)).foregroundStyle(Palette.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("•")
+                    .font(Font.dshScaled(size: baseSize, weight: .semibold))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 7, alignment: .leading)
                 InlineMarkdown(text: text)
                     .font(Font.dshScaled(size: baseSize))
                     .foregroundStyle(Palette.text)
+                    .lineSpacing(4.5)
+                    .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.leading, 2)
+            .padding(.leading, 1)
+            .padding(.vertical, 1)
         case .taskItem(let text, let done):
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: done ? "checkmark.square.fill" : "square")
                     .font(Font.dshScaled(size: baseSize - 1, weight: .semibold))
                     .foregroundStyle(done ? Palette.green : Palette.muted)
                 InlineMarkdown(text: text)
                     .font(Font.dshScaled(size: baseSize))
                     .foregroundStyle(done ? Palette.muted : Palette.text)
+                    .lineSpacing(4.5)
                     .strikethrough(done, color: Palette.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.leading, 2)
+            .padding(.leading, 1)
         case .ordered(let number, let text):
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(number).").font(Font.dshScaled(size: baseSize, weight: .medium).monospacedDigit()).foregroundStyle(Palette.muted)
+                Text("\(number).")
+                    .font(Font.dshScaled(size: baseSize, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Palette.muted)
                 InlineMarkdown(text: text)
                     .font(Font.dshScaled(size: baseSize))
                     .foregroundStyle(Palette.text)
+                    .lineSpacing(4.5)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .code(let code, let lang):
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 if let lang, !lang.isEmpty {
-                    Text(lang).font(Font.dshScaled(size: 10, weight: .semibold)).foregroundStyle(Palette.faint)
+                    Text(lang).font(Font.dshScaled(size: 10.5, weight: .semibold)).foregroundStyle(Palette.faint)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     Text(code.isEmpty ? " " : code)
-                        .font(Typo.mono(12.5))
+                        .font(Typo.mono(13))
                         .foregroundStyle(Palette.text)
+                        .lineSpacing(4)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: true, vertical: false)
                 }
             }
-            .padding(10)
+            .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Palette.codeBg))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 0.8))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.codeBg))
         case .quote(let text):
-            HStack(alignment: .top, spacing: 8) {
-                RoundedRectangle(cornerRadius: 1.5).fill(Palette.muted.opacity(0.6)).frame(width: 3)
+            HStack(alignment: .top, spacing: 10) {
+                RoundedRectangle(cornerRadius: 1.5).fill(Palette.line2).frame(width: 3)
                 InlineMarkdown(text: text)
                     .font(Font.dshScaled(size: baseSize - 1))
                     .foregroundStyle(Palette.muted)
+                    .lineSpacing(4)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.vertical, 2)
         case .paragraph(let text):
             InlineMarkdown(text: text)
                 .font(Font.dshScaled(size: baseSize))
                 .foregroundStyle(Palette.text)
-                .lineSpacing(3)
+                .lineSpacing(5)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 1)
         case .table(let headers, let rows):
             ScrollView(.horizontal, showsIndicators: false) {
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 7) {
@@ -315,8 +335,8 @@ struct MarkdownText: View {
                 .padding(10)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Palette.surface2))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 0.8))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.surface2))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.line, lineWidth: 0.6))
         case .divider:
             Rectangle().fill(Palette.line).frame(height: 1)
         }

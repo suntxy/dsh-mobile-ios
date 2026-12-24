@@ -1,9 +1,12 @@
 import SwiftUI
 
-// MARK: - Palette (dark = original dsh mobile look, light = DeepSeek Harness design tokens)
+// MARK: - Palette (quiet, content-first reading surfaces)
 
-/// Dynamic palette. Every token resolves against `AppSettings.shared.theme`; changing the theme
-/// bumps `settings.revision`, which rebuilds the view tree so all tokens re-resolve.
+/// Dynamic palette. Light is the default (new installs): a neutral, low-chroma reading canvas
+/// inspired by WorkBuddy's light conversation screen — near-white canvas, white floating
+/// surfaces, neutral-gray user bubbles, near-black type and blue reserved for real actions.
+/// Dark keeps the same hierarchy with neutral charcoal surfaces (no blue colour washes).
+/// Every token resolves against `AppSettings.shared.theme`.
 enum Palette {
     static var isDark: Bool { AppSettings.shared.effectiveIsDark }
 
@@ -11,46 +14,47 @@ enum Palette {
         Color(hex: isDark ? dark : light)
     }
 
-    // Surfaces: light uses white canvas, neutral-bluish-50 panels, neutral-bluish-60/150 inputs.
-    static var bg: Color { pick(0x07080C, 0xFFFFFF) }
-    static var surface: Color { pick(0x0F1117, 0xF9FAFB) }
-    static var surface2: Color { pick(0x161922, 0xF5F6F7) }
-    static var surface3: Color { pick(0x1D2130, 0xE9ECF2) }
+    // Surfaces
+    static var bg: Color { pick(0x0B0C0F, 0xF8F8F8) }
+    static var surface: Color { pick(0x14161A, 0xFFFFFF) }
+    static var surface2: Color { pick(0x1B1E23, 0xF1F2F4) }
+    static var surface3: Color { pick(0x24282E, 0xE8EAED) }
+    /// Floating composer / top-bar controls (white on the light canvas, charcoal in dark).
+    static var floating: Color { pick(0x17191D, 0xFFFFFF) }
 
-    // Borders: light uses rgba(0,0,0,0.08) / rgba(0,0,0,0.14) per dsh border-l2/l4.
-    static var line: Color { isDark ? Color.white.opacity(0.08) : Color(hex: 0x0F1115, alpha: 0.08) }
-    static var line2: Color { isDark ? Color.white.opacity(0.14) : Color(hex: 0x0F1115, alpha: 0.14) }
+    // Hairlines: light rgba(0,0,0,0.06 / 0.10), dark white 0.06 / 0.11.
+    static var line: Color { isDark ? Color.white.opacity(0.06) : Color(hex: 0x1A1B1E, alpha: 0.06) }
+    static var line2: Color { isDark ? Color.white.opacity(0.11) : Color(hex: 0x1A1B1E, alpha: 0.10) }
 
-    // Text: light uses label primary #0F1115 / secondary #61666B / tertiary #81858C.
-    static var text: Color { pick(0xE9ECF3, 0x0F1115) }
-    static var muted: Color { pick(0x8991A3, 0x61666B) }
-    static var faint: Color { pick(0x5D6577, 0x81858C) }
-    /// dsh tertiary label used for the compact intermediate-process strip: light #81858C,
-    /// dark #ADB2B8 (lighter than the older `faint` so activity rows read as quiet text).
-    static var tertiary: Color { pick(0xADB2B8, 0x81858C) }
-    /// dsh's live / deep-diving accent.
-    static var deepDive: Color { pick(0x7D9ADE, 0x345EBA) }
+    // Text: primary near-black / soft white, secondary gray, tertiary lighter gray.
+    static var text: Color { pick(0xECEDEF, 0x1A1B1E) }
+    static var muted: Color { pick(0x9A9FA8, 0x6B7078) }
+    static var faint: Color { pick(0x6E737C, 0x9A9EA6) }
+    static var tertiary: Color { pick(0x838892, 0x92969E) }
+    static var deepDive: Color { pick(0x9DB0FF, 0x345EBA) }
 
-    // Accent: deepseek-500 #4176E6, text-safe deepseek-600 #3461C4.
-    static var accent: Color { pick(0x4D6BFE, 0x4176E6) }
-    static var accentInk: Color { pick(0x9DB0FF, 0x3461C4) }
+    // Accent: actions, links and live state only.
+    static var accent: Color { pick(0x5B7CFF, 0x4D6BFE) }
+    static var accentInk: Color { pick(0xAFC0FF, 0x2F5BD3) }
 
-    static var green: Color { pick(0x30D158, 0x16A34A) }
-    static var amber: Color { pick(0xFF9F0A, 0xD97706) }
-    static var red: Color { pick(0xFF453A, 0xDC2626) }
-    static var purple: Color { pick(0xBF5AF2, 0x7C3AED) }
+    static var green: Color { pick(0x4ADE80, 0x18A058) }
+    static var amber: Color { pick(0xF6B44A, 0xC27403) }
+    static var red: Color { pick(0xFF6B6B, 0xD93A3A) }
+    static var purple: Color { pick(0xC084FC, 0x7C4DDB) }
 
     /// Code / log / command block background.
-    static var codeBg: Color { isDark ? Color.black.opacity(0.28) : Color(hex: 0xF1F3F5) }
-    /// Drop shadows (lighter in light mode).
-    static var shadow: Color { isDark ? Color.black.opacity(0.45) : Color.black.opacity(0.12) }
+    static var codeBg: Color { isDark ? Color.black.opacity(0.28) : Color(hex: 0xF0F1F3) }
+    /// Subtle shadow used only on floating controls and sheets.
+    static var shadow: Color { isDark ? Color.black.opacity(0.38) : Color(hex: 0x1A1B1E, alpha: 0.08) }
     /// Text/icon color on top of a filled accent button.
     static var onAccent: Color { Color.white }
-    /// User message bubble (deepseek-50 / deepseek-200 in light).
-    static var bubble: Color { isDark ? Color(hex: 0x4D6BFE, alpha: 0.22) : Color(hex: 0xEDF3FE) }
-    static var bubbleStroke: Color { isDark ? Color(hex: 0x4D6BFE, alpha: 0.40) : Color(hex: 0xD3E2FF) }
+    /// User message bubble: neutral warm gray in light (no blue wash), neutral charcoal in dark.
+    static var bubble: Color { pick(0x25282D, 0xEFEFF1) }
+    static var bubbleStroke: Color { Color.clear }
     /// Bottom tab bar / floating panel fill.
-    static var barFill: Color { isDark ? Color(hex: 0x0F1117, alpha: 0.96) : Color(hex: 0xFFFFFF, alpha: 0.97) }
+    static var barFill: Color { isDark ? Color(hex: 0x101114, alpha: 0.96) : Color(hex: 0xFFFFFF, alpha: 0.97) }
+    /// Very light raised wash for quiet secondary groups inside the transcript.
+    static var quietSurface: Color { isDark ? Color(hex: 0x15171B, alpha: 0.82) : Color(hex: 0xFFFFFF, alpha: 0.72) }
 }
 
 extension Color {

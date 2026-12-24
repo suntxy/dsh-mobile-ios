@@ -400,9 +400,10 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(processLabel.contains("已完成") && processLabel.contains("用时"), "状态条应含完成状态与用时：\(processLabel)")
         XCTAssertTrue(processLabel.contains("执行了命令") || processLabel.contains("已写入文件") || processLabel.contains("修改了文件"),
                       "状态条摘要应来自 dsh 活动类别：\(processLabel)")
-        XCTAssertTrue(button("process.key.commands").waitForExistence(timeout: 4)
-                      || button("process.key.write").exists || button("process.key.edit").exists,
-                      "最多三个关键步骤应作为轻量摘要显示")
+        // 0.4.18: completed turns collapse to one quiet status line; key-step chips live
+        // inside the process sheet instead of adding a second row to the transcript.
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'process.key.'")).count, 0,
+                       "完成后的关键步骤默认折叠，不再占用主会话第二行")
         attach("04b-compact-process-strip")
         XCTAssertTrue(expandLastStep() != nil, "点击状态条后应在小窗中打开并展开工具步骤")
         attach("04c-key-steps-expanded")
@@ -1064,30 +1065,30 @@ final class AcceptanceTests: XCTestCase {
         let light = button("settings.theme.light")
         XCTAssertTrue(light.waitForExistence(timeout: 8), "主题选项 · 浅色")
         XCTAssertTrue(button("settings.theme.dark").exists, "主题选项 · 深色")
-        XCTAssertTrue(waitValue(button("settings.theme.dark"), "已选择"), "默认深色主题")
-        attach("23-theme-dark-settings")
-        light.tap()
-        XCTAssertTrue(waitValue(button("settings.theme.light"), "已选择"), "切到浅色主题")
+        XCTAssertTrue(waitValue(light, "已选择"), "新安装默认浅色主题")
+        attach("23-theme-light-default-settings")
+        button("settings.theme.dark").tap()
+        XCTAssertTrue(waitValue(button("settings.theme.dark"), "已选择"), "切到深色主题")
         sleep(1)
-        attach("23b-theme-light-settings")
+        attach("23b-theme-dark-settings")
 
-        // Cold relaunch: opens the most recent session automatically and keeps the light theme.
+        // Cold relaunch: opens the most recent session automatically and keeps the dark theme.
         app.terminate()
         launch(reset: false)
         XCTAssertTrue(field("composer.input").waitForExistence(timeout: 25), "冷启动应直接进入最近一次会话")
-        attach("23c-light-latest-session")
+        attach("23c-dark-latest-session")
         ensureHome()
         XCTAssertTrue(tabChat.isSelected, "冷启动后仍在会话任务 tab")
-        attach("23d-light-home")
+        attach("23d-dark-home")
         button("home.settings").tap()
         waitFor(button("settings.back"), 10, "重启后设置页")
         button("settings.row.appearance").tap()
         waitFor(button("settings.appearance.back"), 8, "重启后外观二级页")
-        XCTAssertTrue(waitValue(button("settings.theme.light"), "已选择"), "重启后主题保持浅色")
-        button("settings.theme.dark").tap()
-        XCTAssertTrue(waitValue(button("settings.theme.dark"), "已选择"), "恢复深色主题")
+        XCTAssertTrue(waitValue(button("settings.theme.dark"), "已选择"), "重启后主题保持深色")
+        button("settings.theme.light").tap()
+        XCTAssertTrue(waitValue(button("settings.theme.light"), "已选择"), "恢复浅色主题")
         sleep(1)
-        attach("23e-theme-dark-restored")
+        attach("23e-theme-light-restored")
         button("settings.appearance.back").tap()
         waitFor(button("settings.back"), 8, "返回设置主页")
         button("settings.back").tap()
@@ -1611,30 +1612,17 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(header.label.contains("已写入文件") || header.label.contains("执行了命令"),
                       "关键步骤摘要应使用 dsh 活动文案：\(header.label)")
         let keyCount = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'process.key.'")).count
-        XCTAssertGreaterThan(keyCount, 0, "过程条第二行应展示关键步骤类别")
-        XCTAssertLessThanOrEqual(keyCount, 3, "主会话最多展示三个关键步骤")
+        XCTAssertEqual(keyCount, 0, "完成后只保留一行安静状态，关键步骤收进过程小窗")
         attach("27a-compact-process-strip")
 
-        // Key-step chip: opens the sheet filtered to that activity category.
-        let writeChip = button("process.key.write")
-        let commandsChip = button("process.key.commands")
-        let chip = writeChip.exists ? writeChip : commandsChip
-        XCTAssertTrue(chip.exists && chip.isHittable, "关键步骤摘要应可点按")
-        chip.tap()
-        XCTAssertTrue(button("process.sheet.close").waitForExistence(timeout: 5), "点击关键步骤打开过程小窗")
-        let filteredRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.tool.'"))
-        let fDeadline = Date().addingTimeInterval(5)
-        while filteredRows.count == 0 && Date() < fDeadline { usleep(200_000) }
-        XCTAssertGreaterThan(filteredRows.count, 0, "按类别过滤后显示该关键步骤的工具行")
-        attach("27b-key-step-sheet")
-        closeProcessSheet()
-
-        // Whole strip: the sheet holds every detail (thinking, stage reply, tools); the main
-        // chat never shows any of it expanded.
+        // Whole strip: the sheet holds the key-step summary and every detail (thinking,
+        // stage reply, tools); the main chat never shows any of it expanded.
         XCTAssertTrue(header.isHittable, "过程条仍在时间线可点位置")
         header.tap()
         XCTAssertTrue(button("process.sheet.close").waitForExistence(timeout: 5), "点状态/用时行打开本轮过程")
         XCTAssertTrue(text(containing: "本轮过程").waitForExistence(timeout: 5), "小窗标题")
+        XCTAssertTrue(text(containing: "关键步骤").waitForExistence(timeout: 5), "小窗内展示关键步骤摘要")
+        attach("27b-key-steps-sheet")
         let allToolRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.tool.'"))
         XCTAssertGreaterThan(allToolRows.count, 0, "本轮过程包含工具步骤")
         let allThinkingRows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'step.thinking.'"))
@@ -1849,8 +1837,9 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(waitValue(systemTheme, "已选择"), "主题切到跟随系统")
         XCTAssertTrue(waitValue(darkTheme, ""), "显式深色取消选中")
         attach("30d-theme-follow-system")
-        darkTheme.tap()
-        XCTAssertTrue(waitValue(darkTheme, "已选择"), "恢复深色以便后续截图一致")
+        let lightTheme = button("settings.theme.light")
+        lightTheme.tap()
+        XCTAssertTrue(waitValue(lightTheme, "已选择"), "恢复默认浅色以便后续截图一致")
         button("settings.appearance.back").tap()
         waitFor(button("settings.back"), 8, "返回设置主页")
         button("settings.back").tap()
@@ -2534,6 +2523,74 @@ final class AcceptanceTests: XCTestCase {
         let archivedPins = (call("GET", "/admin/mock/pins").json?["sessions"] as? [[String: Any]]) ?? []
         XCTAssertEqual(archivedPins.first { ($0["sessionId"] as? String) == pinnedSid }?["pinned"] as? Bool, false, "归档清除置顶")
         attach("40g-home-after-archive")
+    }
+
+    // MARK: - 0.4.18 · quiet reading surface (default light) + answer actions
+
+    func test28_readingSurfaceDefaultLightAndAnswerActions() {
+        let title = "阅读体验测试"
+        let seeded = call("POST", "/admin/mock/seed-turns", ["turns": 1, "noise": 0, "title": title])
+        XCTAssertEqual(seeded.status, 200, "seed reading fixture")
+        launchAndPair()
+        ensureHome()
+        let row = text(containing: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 12), "主页出现测试会话")
+        row.firstMatch.tap()
+        waitFor(field("composer.input"), 12, "进入测试会话")
+        XCTAssertTrue(field("timeline.assistant").waitForExistence(timeout: 10), "回答正文")
+
+        // Answer actions: local copy / read aloud (TTS) / share, quiet icon row under the answer.
+        let copy = button("answer.copy")
+        let speak = button("answer.readAloud")
+        let share = button("answer.share")
+        XCTAssertTrue(copy.waitForExistence(timeout: 8), "回答操作行 · 复制")
+        XCTAssertTrue(speak.exists, "回答操作行 · 朗读")
+        XCTAssertTrue(share.exists, "回答操作行 · 分享")
+        attach("41a-reading-surface-light")
+
+        copy.tap()
+        XCTAssertTrue(waitValue(copy, "已复制", 4), "点按复制后显示已复制反馈")
+        attach("41b-answer-copied")
+
+        // Read aloud starts local TTS and toggles to stop; tapping again stops immediately.
+        speak.tap()
+        XCTAssertTrue(waitValue(speak, "朗读中", 4), "点按朗读进入朗读中状态")
+        attach("41c-answer-reading-aloud")
+        speak.tap()
+        XCTAssertTrue(waitValue(speak, "", 4), "再次点按停止朗读")
+        XCTAssertTrue(share.isHittable || share.exists, "分享入口保留")
+
+        // The light reading surface is the new-install default (Settings → 外观).
+        button("timeline.newSession").tap()
+        waitFor(field("home.input"), 10, "加号返回主页")
+        button("home.settings").tap()
+        waitFor(button("settings.back"), 10, "设置页")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "外观页")
+        XCTAssertTrue(waitValue(button("settings.theme.light"), "已选择"), "新安装默认浅色主题")
+        attach("41d-default-light-appearance")
+        button("settings.appearance.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置")
+        button("settings.back").tap()
+        waitFor(field("home.input"), 8, "返回主页")
+
+        // Same quiet reading hierarchy on the optional refined dark theme.
+        button("home.settings").tap()
+        waitFor(button("settings.back"), 10, "设置页（切深色）")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "外观页（切深色）")
+        button("settings.theme.dark").tap()
+        XCTAssertTrue(waitValue(button("settings.theme.dark"), "已选择"), "切到深色主题")
+        button("settings.appearance.back").tap()
+        waitFor(button("settings.back"), 8, "返回设置（深色）")
+        button("settings.back").tap()
+        waitFor(field("home.input"), 8, "返回主页（深色）")
+        let rowAgain = text(containing: title)
+        XCTAssertTrue(rowAgain.waitForExistence(timeout: 8), "主页仍能看到测试会话")
+        rowAgain.firstMatch.tap()
+        waitFor(field("composer.input"), 12, "深色主题下重进会话")
+        XCTAssertTrue(button("answer.copy").waitForExistence(timeout: 8), "深色下回答操作行可用")
+        attach("41e-reading-surface-dark")
     }
 
 }

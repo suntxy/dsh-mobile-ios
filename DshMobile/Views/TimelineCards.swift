@@ -389,8 +389,8 @@ struct ResultsChipsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "doc.on.doc.fill").font(Font.dshScaled(size: 12)).foregroundStyle(Palette.accentInk)
-                Text(L10n.f("结果文件 · %@ 个", "\(chips.count)")).font(Font.dshScaled(size: 12.5, weight: .semibold)).foregroundStyle(Palette.text)
+                Image(systemName: "doc.on.doc.fill").font(Font.dshScaled(size: 11.5, weight: .medium)).foregroundStyle(Palette.muted)
+                Text(L10n.f("结果文件 · %@ 个", "\(chips.count)")).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
                     .accessibilityIdentifier("files.card")
                 Spacer()
                 Button {
@@ -415,8 +415,8 @@ struct ResultsChipsCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.quietSurface))
+        .shadow(color: Palette.shadow.opacity(0.55), radius: 10, y: 3)
     }
 
     private func chipButton(_ chip: FileChip) -> some View {
@@ -425,8 +425,8 @@ struct ResultsChipsCard: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: chip.isImage ? "photo" : "doc.text")
-                    .font(Font.dshScaled(size: 11, weight: .semibold))
-                    .foregroundStyle(Palette.accentInk)
+                    .font(Font.dshScaled(size: 11, weight: .medium))
+                    .foregroundStyle(Palette.muted)
                 Text(chip.title)
                     .font(Font.dshScaled(size: 12, weight: .medium))
                     .foregroundStyle(Palette.text)
@@ -440,7 +440,7 @@ struct ResultsChipsCard: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.surface2))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.line2, lineWidth: 0.8))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Palette.line, lineWidth: 0.6))
         }
         .buttonStyle(PressableStyle())
         .accessibilityIdentifier("fileChip.\(chip.title)")

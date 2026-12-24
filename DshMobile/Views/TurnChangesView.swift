@@ -27,17 +27,17 @@ struct TurnChangesCard: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "doc.on.doc.fill")
-                        .font(Font.dshScaled(size: 12, weight: .semibold))
-                        .foregroundStyle(Palette.accentInk)
+                        .font(Font.dshScaled(size: 11.5, weight: .semibold))
+                        .foregroundStyle(Palette.muted)
                         .frame(width: 24, height: 24)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.accent.opacity(0.14)))
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Palette.surface2))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(title)
-                            .font(Font.dshScaled(size: 12.5, weight: .semibold))
+                            .font(Font.dshScaled(size: 13, weight: .semibold))
                             .foregroundStyle(Palette.text)
                             .lineLimit(1)
                         Text(L10n.t("本轮改动"))
-                            .font(Font.dshScaled(size: 10.5))
+                            .font(Font.dshScaled(size: 11))
                             .foregroundStyle(Palette.faint)
                     }
                     Spacer(minLength: 4)
@@ -89,8 +89,8 @@ struct TurnChangesCard: View {
                 .padding(.bottom, 8)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Palette.surface.opacity(0.82)))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(Palette.line, lineWidth: 0.9))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.quietSurface))
+        .shadow(color: Palette.shadow.opacity(0.55), radius: 10, y: 3)
         .sheet(item: $selected) { selection in
             TurnChangesSheet(summary: summary, initialIndex: selection.index)
                 .environmentObject(app)

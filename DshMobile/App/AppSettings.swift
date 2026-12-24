@@ -29,11 +29,12 @@ enum AppFontSize: String, CaseIterable, Identifiable {
     }
 }
 
-/// App color theme. Dark is the original dsh-mobile look; Light mirrors the DeepSeek Harness
-/// desktop light tokens (white canvas, neutral-bluish surfaces, deepseek-500 blue accent).
+/// App color theme. Light is the default for new installs: a quiet neutral reading canvas
+/// (near-white canvas, white floating surfaces, neutral-gray bubbles, near-black type).
+/// Dark is an optional refined charcoal theme; system follows the device.
 enum AppTheme: String, CaseIterable, Identifiable {
-    case dark
     case light
+    case dark
     case system
 
     var id: String { rawValue }
@@ -255,7 +256,7 @@ final class AppSettings: ObservableObject {
             defaults.removeObject(forKey: AppSettings.themeKey)
             defaults.removeObject(forKey: AppSettings.busyEnterKey)
             for type in AppNotificationType.allCases { defaults.removeObject(forKey: type.key) }
-            theme = .dark
+            theme = .light
             fontSize = .medium
             language = .system
             busyEnter = .steer
@@ -264,7 +265,7 @@ final class AppSettings: ObservableObject {
             notifyScheduledTask = true
             return
         }
-        theme = AppTheme(rawValue: defaults.string(forKey: AppSettings.themeKey) ?? "") ?? .dark
+        theme = AppTheme(rawValue: defaults.string(forKey: AppSettings.themeKey) ?? "") ?? .light
         fontSize = AppFontSize(rawValue: defaults.string(forKey: AppSettings.fontSizeKey) ?? "") ?? .medium
         language = AppLanguage(rawValue: defaults.string(forKey: AppSettings.languageKey) ?? "") ?? .system
         busyEnter = BusyEnterBehavior(rawValue: defaults.string(forKey: AppSettings.busyEnterKey) ?? "") ?? .steer

@@ -86,7 +86,7 @@ struct TimelineView: View {
                         ScrollView {
                             // Plain VStack (not LazyVStack): opening a keyboard while appending
                             // streamed rows repeatedly hit a LazyStack placement loop in SwiftUI.
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 14) {
                                 historyHeader
                                 timelineContent
                                 Color.clear
@@ -98,9 +98,9 @@ struct TimelineView: View {
                                         }
                                     )
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.top, 8)
-                            .padding(.bottom, 16)
+                            .padding(.horizontal, 18)
+                            .padding(.top, 10)
+                            .padding(.bottom, 24)
                         }
                         .coordinateSpace(name: "timelineScroll")
                         .scrollDismissesKeyboard(.interactively)
@@ -252,26 +252,27 @@ struct TimelineView: View {
     // MARK: - top bar
 
     private var topBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Button {
                 inputFocused = false
                 app.showGroups = true
             } label: {
                 Image(systemName: "square.stack.3d.up.fill")
-                    .font(Font.dshScaled(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.muted)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                    .font(Font.dshScaled(size: 13.5, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.floating))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("分组与会话"))
             .accessibilityIdentifier("groups.open")
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
                     Text(titleText)
-                        .font(Font.dshScaled(size: 15.5, weight: .semibold))
+                        .font(Font.dshScaled(size: 17, weight: .semibold))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
                     if app.session?.isPinned == true {
@@ -282,37 +283,44 @@ struct TimelineView: View {
                             .accessibilityIdentifier("timeline.pinnedBadge")
                     }
                 }
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     StatusDot(color: dotTone.color, pulsing: running && app.pendingApprovals.isEmpty)
                     Text(statusText)
-                        .font(Font.dshScaled(size: 11.5, weight: .medium))
+                        .font(Font.dshScaled(size: 11.5, weight: .regular))
                         .foregroundStyle(dotTone == .amber || dotTone == .accent ? dotTone.color : Palette.muted)
                         .lineLimit(1)
                     if let ws = workspaceLabel {
-                        Text("· \(ws)").font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint).lineLimit(1)
+                        Text("· \(ws)").font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.faint).lineLimit(1)
                     }
                 }
             }
             Spacer(minLength: 4)
-            // Primary action: start a new conversation (opens the Home / new-session page).
-            Button {
-                inputFocused = false
-                app.closeSession()
-            } label: {
-                Image(systemName: "plus")
-                    .font(Font.dshScaled(size: 14, weight: .bold))
-                    .foregroundStyle(Palette.accentInk)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Palette.accent.opacity(0.14)))
-                    .overlay(Circle().stroke(Palette.accent.opacity(0.4), lineWidth: 0.8))
+            // One quiet floating pill for the two top-right actions: new session (plus) and
+            // session settings (gear). Keeps the title area dominant like WorkBuddy's header.
+            HStack(spacing: 0) {
+                Button {
+                    inputFocused = false
+                    Haptics.soft()
+                    app.closeSession()
+                } label: {
+                    Image(systemName: "plus")
+                        .font(Font.dshScaled(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .frame(width: 34, height: 34)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(L10n.t("新建会话"))
+                .accessibilityIdentifier("timeline.newSession")
+                sessionMenu
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(L10n.t("新建会话"))
-            .accessibilityIdentifier("timeline.newSession")
-            sessionMenu
+            .padding(2)
+            .background(Capsule().fill(Palette.floating))
+            .overlay(Capsule().stroke(Palette.line, lineWidth: 0.6))
+            .shadow(color: Palette.shadow.opacity(0.9), radius: 10, y: 3)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 4)
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
         .padding(.bottom, 8)
     }
 
@@ -349,11 +357,10 @@ struct TimelineView: View {
             }
         } label: {
             Image(systemName: "gearshape")
-                .font(Font.dshScaled(size: 13, weight: .semibold))
+                .font(Font.dshScaled(size: 14, weight: .medium))
                 .foregroundStyle(Palette.muted)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(Palette.surface2))
-                .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                .frame(width: 34, height: 34)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel(L10n.t("会话设置"))
         .accessibilityIdentifier("timeline.sessionSettings")
@@ -445,27 +452,34 @@ struct TimelineView: View {
                 hasNewBelow = false
                 scrollToBottom(proxy, animated: true)
             } label: {
-                HStack(spacing: 6) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "arrow.down")
+                        .font(Font.dshScaled(size: 14, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Palette.floating))
+                        .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                        .shadow(color: Palette.shadow, radius: 12, y: 4)
                     if pending > 0 {
-                        Image(systemName: "shield.fill").font(Font.dshScaled(size: 11, weight: .semibold))
-                        Text(L10n.f("%@ 项待确认 · 点此查看", "\(pending)")).font(Font.dshScaled(size: 12.5, weight: .semibold))
+                        Text("\(pending)")
+                            .font(Font.dshScaled(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(minWidth: 17, minHeight: 17)
+                            .background(Circle().fill(Palette.amber))
+                            .overlay(Circle().stroke(Palette.floating, lineWidth: 1.5))
+                            .offset(x: 3, y: -3)
                     } else if app.streamActive || hasNewBelow {
-                        Image(systemName: "arrow.down").font(Font.dshScaled(size: 11, weight: .bold))
-                        Text(L10n.t("有新内容 · 回到底部")).font(Font.dshScaled(size: 12.5, weight: .semibold))
-                    } else {
-                        Image(systemName: "arrow.down").font(Font.dshScaled(size: 11, weight: .bold))
-                        Text(L10n.t("回到底部")).font(Font.dshScaled(size: 12.5, weight: .semibold))
+                        Circle()
+                            .fill(Palette.accent)
+                            .frame(width: 8, height: 8)
+                            .overlay(Circle().stroke(Palette.floating, lineWidth: 1.2))
+                            .offset(x: 2, y: -1)
                     }
-                    Image(systemName: "chevron.down").font(Font.dshScaled(size: 9, weight: .bold)).opacity(0.65)
                 }
-                .foregroundStyle(pending > 0 ? Palette.amber : Palette.accentInk)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 8)
-                .background(Capsule(style: .continuous).fill(Palette.surface3).shadow(color: Palette.shadow, radius: 12, y: 4))
-                .overlay(Capsule(style: .continuous).stroke((pending > 0 ? Palette.amber : Palette.accent).opacity(0.45), lineWidth: 0.9))
             }
             .buttonStyle(PressableStyle())
-            .padding(.bottom, 8)
+            .accessibilityLabel(pending > 0 ? L10n.f("%@ 项待确认 · 点此查看", "\(pending)") : ((app.streamActive || hasNewBelow) ? L10n.t("有新内容 · 回到底部") : L10n.t("回到底部")))
+            .padding(.bottom, 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .accessibilityIdentifier("timeline.floatingPill")
         }
@@ -476,7 +490,6 @@ struct TimelineView: View {
     @ViewBuilder
     private var composerArea: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Palette.line).frame(height: 1)
             if paletteActive {
                 CommandPalette(
                     query: draft,
@@ -552,16 +565,15 @@ struct TimelineView: View {
                     if app.modelBusy {
                         ProgressView().controlSize(.mini).tint(Palette.accentInk)
                     } else {
-                        Image(systemName: "cpu").font(Font.dshScaled(size: 9, weight: .semibold))
+                        Image(systemName: "cpu").font(Font.dshScaled(size: 9, weight: .medium))
                     }
-                    Text(app.currentModelLabel).font(Font.dshScaled(size: 11, weight: .semibold)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(Font.dshScaled(size: 7.5, weight: .bold)).opacity(0.55)
+                    Text(app.currentModelLabel).font(Font.dshScaled(size: 11.5, weight: .medium)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(Font.dshScaled(size: 7.5, weight: .semibold)).opacity(0.5)
                 }
                 .foregroundStyle(Palette.muted)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(Palette.surface2))
-                .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
+                .padding(.horizontal, 4)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
             .disabled(app.modelBusy || readOnlyInput)
             .accessibilityLabel(L10n.t("切换模型"))
@@ -583,9 +595,9 @@ struct TimelineView: View {
                 Pill(text: L10n.t("只读"), tone: .amber, icon: "lock.fill")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.horizontal, 18)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
     }
 
     /// Tapping the field grows it from one compact line to a ~3-line editor (growing up
@@ -600,15 +612,13 @@ struct TimelineView: View {
         VStack(alignment: .leading, spacing: 6) {
             TextField("", text: $draft, prompt: Text(placeholder).foregroundStyle(Palette.faint), axis: .vertical)
                 .lineLimit(composerExpanded ? 3...9 : 1...1)
-                .font(Font.dshScaled(size: 15))
+                .font(Font.dshScaled(size: 16))
                 .foregroundStyle(Palette.text)
                 .focused($inputFocused)
                 .disabled(readOnlyInput)
                 .frame(minHeight: composerExpanded ? 76 : 32, alignment: composerExpanded ? .topLeading : .leading)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface2))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(inputFocused ? Palette.accent.opacity(0.62) : Palette.line, lineWidth: inputFocused ? 1.1 : 0.8))
                 .accessibilityIdentifier("composer.input")
 
             HStack(spacing: 8) {
@@ -620,9 +630,18 @@ struct TimelineView: View {
                 sendButton
             }
         }
+        .padding(.horizontal, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Palette.floating))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(inputFocused ? Palette.accent.opacity(0.32) : Palette.line, lineWidth: inputFocused ? 1 : 0.6)
+        )
+        .shadow(color: Palette.shadow, radius: 16, y: 5)
         .padding(.horizontal, 12)
-        .padding(.top, 4)
-        .padding(.bottom, 6)
+        .padding(.top, 2)
+        .padding(.bottom, 8)
         .animation(.easeOut(duration: 0.24), value: composerExpanded)
     }
 
@@ -635,7 +654,6 @@ struct TimelineView: View {
                 .foregroundStyle(paletteActive ? Palette.muted : Palette.accentInk)
                 .frame(width: 34, height: 34)
                 .background(Circle().fill(Palette.surface2))
-                .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
         }
         .buttonStyle(PressableStyle())
         .disabled(readOnlyInput)
@@ -652,7 +670,6 @@ struct TimelineView: View {
                 .foregroundStyle(Palette.red)
                 .frame(width: 34, height: 34)
                 .background(Circle().fill(Palette.red.opacity(0.16)))
-                .overlay(Circle().stroke(Palette.red.opacity(0.4), lineWidth: 0.8))
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel(L10n.t("停止任务"))
@@ -711,10 +728,9 @@ struct TimelineView: View {
     private var attachIcon: some View {
         Image(systemName: "paperclip")
             .font(Font.dshScaled(size: 13, weight: .semibold))
-            .foregroundStyle(readOnlyInput ? Palette.faint : Palette.accentInk)
+            .foregroundStyle(readOnlyInput ? Palette.faint : Palette.muted)
             .frame(width: 32, height: 34)
             .background(Circle().fill(Palette.surface2))
-            .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
     }
 
     private var voiceButton: some View {
@@ -724,7 +740,6 @@ struct TimelineView: View {
                 .foregroundStyle(speech.isRecording ? Palette.red : (readOnlyInput ? Palette.faint : Palette.muted))
                 .frame(width: 32, height: 34)
                 .background(Circle().fill(speech.isRecording ? Palette.red.opacity(0.16) : Palette.surface2))
-                .overlay(Circle().stroke(speech.isRecording ? Palette.red.opacity(0.55) : Palette.line, lineWidth: 0.8))
         }
         .buttonStyle(PressableStyle())
         .disabled(readOnlyInput)
@@ -925,17 +940,16 @@ struct UserBubble: View {
 
     var body: some View {
         HStack {
-            Spacer(minLength: 44)
+            Spacer(minLength: 42)
             Text(text)
-                .font(Font.dshScaled(size: 15))
+                .font(Font.dshScaled(size: 16))
                 .foregroundStyle(Palette.text)
-                .lineSpacing(3)
+                .lineSpacing(4)
                 .multilineTextAlignment(.leading)
                 .textSelection(.enabled)
-                .padding(.horizontal, 13)
-                .padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.bubble))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Palette.bubbleStroke, lineWidth: 0.8))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(UnevenRoundedRectangle(topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 7, topTrailingRadius: 20, style: .continuous).fill(Palette.bubble))
         }
         .accessibilityIdentifier("timeline.userBubble")
     }
@@ -948,7 +962,7 @@ struct AssistantBlock: View {
     var body: some View {
         // Plain full-width Markdown: no avatar/sparkles gutter, so the answer starts at the
         // same left edge as the compact process strip and uses the whole transcript width.
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
             if text.isEmpty && streaming {
                 HStack(spacing: 5) {
                     ForEach(0..<3, id: \.self) { _ in
@@ -958,9 +972,12 @@ struct AssistantBlock: View {
                 }
                 .padding(.vertical, 4)
             } else if !text.isEmpty {
-                MarkdownText(text: text, baseSize: 15)
+                MarkdownText(text: text, baseSize: 16)
                 if streaming {
                     BlinkingCursor()
+                } else {
+                    AnswerActionsView(text: text)
+                        .padding(.top, 2)
                 }
             }
         }

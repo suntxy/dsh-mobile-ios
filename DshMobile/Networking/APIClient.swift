@@ -103,7 +103,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.16", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.17", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -275,6 +275,10 @@ final class APIClient {
 
     func archiveSession(_ sid: String, archived: Bool) async throws -> SimpleOkResponse {
         try await request("POST", "/sessions/\(escape(sid))/archive", body: ["archived": .bool(archived)])
+    }
+
+    func pinSession(_ sid: String, pinned: Bool) async throws -> SimpleOkResponse {
+        try await request("POST", "/sessions/\(escape(sid))/pin", body: ["pinned": .bool(pinned)])
     }
 
     func input(_ sid: String, text: String, mode: String, attachments: [PendingAttachment] = []) async throws -> InputResponse {

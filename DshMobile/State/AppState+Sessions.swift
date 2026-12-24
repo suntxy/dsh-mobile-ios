@@ -137,8 +137,17 @@ extension AppState {
         for s in archivedSessions { known[s.sessionId] = s }
         for s in sessions { known[s.sessionId] = s }
         if let session { known[session.sessionId] = session }
-        return incoming.map { normalizeIncoming($0, existing: known[$0.sessionId]) }
-            .sorted { $0.updatedAt > $1.updatedAt }
+        return sortSessionsForDisplay(incoming.map { normalizeIncoming($0, existing: known[$0.sessionId]) })
+    }
+
+    /// Pinned sessions lead their section; ties (and all unpinned rows) use recency.
+    /// Ordering mirrors dsh's workspace tree (`sectionMembers`: blank, pinned, rest).
+    func sortSessionsForDisplay(_ list: [Session]) -> [Session] {
+        list.sorted { a, b in
+            if a.isPinned != b.isPinned { return a.isPinned }
+            if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
+            return a.sessionId < b.sessionId
+        }
     }
 
     func updateSessionEverywhere(_ s: Session) {
@@ -612,6 +621,35 @@ extension AppState {
             return false
         } catch {
             toast(L10n.f("新建会话失败 · %@", "\(error.localizedDescription)"), tone: .red)
+            return false
+        }
+    }
+
+    /// Pin/unpin through dsh's persisted registry-global pin set. The host exposes the
+    /// result on `Session.pinned`; the list (recent + workspace drawer) leads pinned rows
+    /// with a pin marker. Archived sessions are rejected by the host and keep no pin.
+    @discardableResult
+    func setSessionPinned(_ sid: String, pinned: Bool) async -> Bool {
+        do {
+            let res = try await api.pinSession(sid, pinned: pinned)
+            let actual = res.pinned ?? pinned
+            if var s = session(by: sid) {
+                s.pinned = actual
+                updateSessionEverywhere(s)
+            }
+            sessions = sortSessionsForDisplay(sessions)
+            archivedSessions = sortSessionsForDisplay(archivedSessions)
+            toast(actual ? L10n.t("已置顶") : L10n.t("已取消置顶"), tone: .green)
+            await refreshSessions()
+            return true
+        } catch let e as APIError {
+            if e.isUnauthorized { signOut(message: L10n.t("设备已被吊销，请重新配对"), toPairing: true) }
+            else {
+                toast(L10n.f("%@失败 · %@", "\(pinned ? L10n.t("置顶") : L10n.t("取消置顶"))", "\(errorText(e, action: pinned ? L10n.t("置顶") : L10n.t("取消置顶")))"), tone: .red)
+            }
+            return false
+        } catch {
+            toast(L10n.f("%@失败 · %@", "\(pinned ? L10n.t("置顶") : L10n.t("取消置顶"))", "\(error.localizedDescription)"), tone: .red)
             return false
         }
     }

@@ -1066,5 +1066,13 @@ extension L10n {
         "查看结果": "View result",
         "今天 %@": "Today %@",
         "昨天 %@": "Yesterday %@",
+        "已置顶": "Pinned",
+        "已取消置顶": "Unpinned",
+        "置顶": "Pin",
+        "取消置顶": "Unpin",
+        "置顶会话": "Pin session",
+        "加载运行环境": "load runtime environment",
+        "结果文件（全部产物）": "Result files (all artifacts)",
+        "会话设置": "Session settings",
     ]
 }

@@ -81,7 +81,10 @@ enum WorkspaceGrouping {
     /// dsh's default `updated` order, with the selected provisional blank session
     /// pinned first (`pinCurrentBlank` in dsh's tree.ts).
     private static func sortedByRecency(_ sessions: [Session], currentSessionId: String?) -> [Session] {
+        // dsh's tree.ts `sectionMembers`: the selected blank row first, then pinned
+        // rows (registry-global pin set), then the remaining rows by recency.
         var sorted = sessions.sorted { a, b in
+            if a.isPinned != b.isPinned { return a.isPinned }
             if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
             return a.sessionId < b.sessionId
         }

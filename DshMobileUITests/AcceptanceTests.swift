@@ -510,11 +510,11 @@ final class AcceptanceTests: XCTestCase {
         waitFor(field("composer.input"), 8, "回到时间线")
 
         // FileViewer tabs via session menu
-        let menu = app.buttons["会话菜单"]
+        let menu = button("timeline.sessionSettings")
         waitFor(menu, 6, "会话菜单")
         menu.tap()
-        let entry = app.buttons["结果文件与变更"]
-        waitFor(entry, 6, "结果文件与变更")
+        let entry = app.buttons["结果文件（全部产物）"]
+        waitFor(entry, 6, "结果文件（全部产物）")
         entry.tap()
         waitFor(button("viewer.back"), 10, "文件查看器")
 
@@ -737,12 +737,19 @@ final class AcceptanceTests: XCTestCase {
         dismissKeyboardIfNeeded()
         sleep(1)
 
-        // Jobs & terminals
-        let menu = app.buttons["会话菜单"]
-        waitFor(menu, 6, "会话菜单")
+        // Jobs & terminals now live behind 会话设置 → 运行环境 → 查看全部任务与终端.
+        XCTAssertEqual(call("POST", "/admin/mock/session-job", [
+            "jobId": "job_ui_04", "title": "UI 测试后台任务", "command": "npm run dev", "status": "running",
+        ]).status, 200, "seed a running background job for the environment panel")
+        let menu = button("timeline.sessionSettings")
+        waitFor(menu, 6, "会话设置入口")
         menu.tap()
-        let jobsItem = app.buttons["任务与终端"]
-        waitFor(jobsItem, 6, "任务与终端入口")
+        let environmentItem = app.buttons["运行环境"]
+        waitFor(environmentItem, 6, "运行环境入口")
+        environmentItem.tap()
+        XCTAssertTrue(field("panel.environment").waitForExistence(timeout: 10), "运行环境面板")
+        let jobsItem = button("panel.jobs.all")
+        XCTAssertTrue(scrollToHittable(jobsItem, maxSwipes: 4), "查看全部任务与终端")
         jobsItem.tap()
         waitFor(button("jobs.back"), 10, "任务与终端页")
         XCTAssertTrue(text(containing: "后台任务").waitForExistence(timeout: 8), "任务列表")
@@ -763,7 +770,7 @@ final class AcceptanceTests: XCTestCase {
 
     // MARK: - 文件预览：代码高亮 / 媒体播放 / 大图与上限（0.4.2–0.4.3）
 
-    /// From the timeline: session menu → 结果文件与变更 → 文件 tab.
+    /// From the timeline: session settings → 结果文件（全部产物） → 文件 tab.
     func openViewerFilesTab() {
         ensureHome()
         let existing = app.staticTexts[defaultTitle].firstMatch
@@ -779,11 +786,11 @@ final class AcceptanceTests: XCTestCase {
             waitFor(field("composer.input"), 12, "新建会话后进入时间线")
             waitFor(field("composer.input"), 8, "时间线输入框")
         }
-        let menu = app.buttons["会话菜单"]
+        let menu = button("timeline.sessionSettings")
         waitFor(menu, 6, "会话菜单")
         menu.tap()
-        let entry = app.buttons["结果文件与变更"]
-        waitFor(entry, 6, "结果文件与变更")
+        let entry = app.buttons["结果文件（全部产物）"]
+        waitFor(entry, 6, "结果文件（全部产物）")
         entry.tap()
         waitFor(button("viewer.back"), 10, "文件查看器")
         waitFor(button("viewer.tab.文件"), 5, "文件分段")
@@ -1667,9 +1674,12 @@ final class AcceptanceTests: XCTestCase {
             "jobId": "job_ui_1", "title": "UI 测试后台任务", "command": "npm run dev", "status": "running",
         ])
         XCTAssertEqual(seeded.status, 200, "seed mock job: \(seeded.text)")
-        XCTAssertTrue(button("timeline.panel").waitForExistence(timeout: 8), "会话面板入口")
-        button("timeline.panel").tap()
-        XCTAssertTrue(field("panel.environment").waitForExistence(timeout: 10), "会话面板 · 运行环境")
+        XCTAssertTrue(button("timeline.sessionSettings").waitForExistence(timeout: 8), "会话设置入口")
+        button("timeline.sessionSettings").tap()
+        let environmentItem = app.buttons["运行环境"]
+        waitFor(environmentItem, 6, "运行环境入口")
+        environmentItem.tap()
+        XCTAssertTrue(field("panel.environment").waitForExistence(timeout: 10), "运行环境面板")
         for t in ["工作目录", "工作区", "模型", "权限预设", "宿主"] {
             XCTAssertTrue(text(containing: t).exists, "会话面板应有 \(t)")
         }
@@ -2387,6 +2397,143 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(attachBtn.frame.minY, input.frame.maxY - 1)
         XCTAssertGreaterThanOrEqual(voiceBtn.frame.minY, input.frame.maxY - 1)
         attach("39c-composer-multiline-toolbar")
+    }
+
+    // MARK: - 0.4.17 · session top bar (plus / settings), 运行环境, 全部产物, pin
+
+    func test27_sessionTopBarSettingsPinAndAllArtifacts() {
+        let title = "置顶与菜单测试"
+        XCTAssertEqual(call("POST", "/admin/mock/seed-turns", ["turns": 1, "noise": 0, "title": title]).status, 200)
+        launchAndPair()
+        ensureHome()
+        let titleRow = text(containing: title)
+        XCTAssertTrue(titleRow.waitForExistence(timeout: 12), "主页出现测试会话")
+        titleRow.firstMatch.tap()
+        waitFor(field("composer.input"), 12, "进入测试会话")
+
+        // Top-right: plus = new session page; gear = session settings. The old direct
+        // 会话面板 button / ellipsis menu are gone.
+        let newSession = button("timeline.newSession")
+        let settings = button("timeline.sessionSettings")
+        XCTAssertTrue(newSession.waitForExistence(timeout: 8), "右上角第一个按钮：加号新建会话")
+        XCTAssertTrue(settings.waitForExistence(timeout: 8), "右上角第二个按钮：会话设置")
+        XCTAssertEqual(newSession.label, "新建会话", "加号按钮语义")
+        XCTAssertEqual(settings.label, "会话设置")
+        XCTAssertFalse(button("timeline.panel").exists, "旧会话面板按钮已移除")
+        attach("40a-session-topbar")
+
+        // Settings menu: 运行环境 / 结果文件（全部产物） / 重命名 / 导出 Markdown /
+        // 置顶会话 / 归档并返回; removed clutter is gone.
+        settings.tap()
+        let environmentItem = app.buttons["运行环境"]
+        XCTAssertTrue(environmentItem.waitForExistence(timeout: 8), "运行环境入口")
+        XCTAssertTrue(app.buttons["结果文件（全部产物）"].exists, "结果文件（全部产物）入口")
+        XCTAssertTrue(app.buttons["重命名"].exists, "重命名入口")
+        XCTAssertTrue(app.buttons["导出 Markdown"].exists, "导出 Markdown 入口")
+        XCTAssertTrue(app.buttons["置顶会话"].exists, "置顶会话入口")
+        XCTAssertTrue(app.buttons["归档并返回"].exists, "归档并返回入口")
+        XCTAssertFalse(app.buttons["任务与终端"].exists, "任务与终端不再占用会话设置（改由运行环境进入）")
+        XCTAssertFalse(app.buttons["刷新时间线"].exists, "旧刷新时间线入口已移除")
+        attach("40b-session-settings-menu")
+
+        // 运行环境 (formerly 会话面板)
+        environmentItem.tap()
+        XCTAssertTrue(field("panel.environment").waitForExistence(timeout: 10), "打开运行环境面板")
+        XCTAssertTrue(text(containing: "运行环境").waitForExistence(timeout: 5), "运行环境标题")
+        attach("40c-run-environment")
+        button("panel.close").tap()
+        waitFor(field("composer.input"), 8, "关闭运行环境")
+        XCTAssertFalse(field("panel.environment").exists)
+
+        // 结果文件（全部产物）: opens FileViewer on the 结果与产物 tab with every result/artifact.
+        settings.tap()
+        let artifactsItem = app.buttons["结果文件（全部产物）"]
+        XCTAssertTrue(artifactsItem.waitForExistence(timeout: 8), "结果文件入口")
+        artifactsItem.tap()
+        XCTAssertTrue(button("viewer.back").waitForExistence(timeout: 10), "打开结果文件页")
+        XCTAssertTrue(text(containing: "结果与产物").waitForExistence(timeout: 8), "默认定位结果与产物页")
+        XCTAssertTrue(button("viewer.tab.结果").exists, "结果分段")
+        XCTAssertTrue(text(containing: "产物").exists, "展示全部产物区域")
+        attach("40d-results-all-artifacts")
+        button("viewer.back").tap()
+        waitFor(field("composer.input"), 8, "返回会话")
+
+        // Pin: host pin set gets the id, list badge shows; unpin reverses both.
+        settings.tap()
+        let pinItem = app.buttons["置顶会话"]
+        XCTAssertTrue(pinItem.waitForExistence(timeout: 8), "置顶会话菜单项")
+        pinItem.tap()
+        var pinnedEntry: [String: Any]?
+        let pinDeadline = Date().addingTimeInterval(8)
+        while Date() < pinDeadline {
+            let sessions = (call("GET", "/admin/mock/pins").json?["sessions"] as? [[String: Any]]) ?? []
+            pinnedEntry = sessions.first { ($0["title"] as? String) == title && ($0["pinned"] as? Bool) == true }
+            if pinnedEntry != nil { break }
+            usleep(200_000)
+        }
+        XCTAssertNotNil(pinnedEntry, "mock 宿主置顶集合包含该会话")
+        let pinnedSid = pinnedEntry?["sessionId"] as? String ?? ""
+        XCTAssertFalse(pinnedSid.isEmpty, "取得置顶会话 id")
+        XCTAssertTrue(field("timeline.pinnedBadge").waitForExistence(timeout: 6), "时间线标题显示置顶标记")
+        attach("40e-session-pinned")
+
+        settings.tap()
+        let unpinItem = app.buttons["取消置顶"]
+        XCTAssertTrue(unpinItem.waitForExistence(timeout: 8), "已置顶时菜单显示取消置顶")
+        unpinItem.tap()
+        let unpinDeadline = Date().addingTimeInterval(8)
+        var isStillPinned = true
+        while Date() < unpinDeadline {
+            let sessions = (call("GET", "/admin/mock/pins").json?["sessions"] as? [[String: Any]]) ?? []
+            isStillPinned = sessions.first { ($0["sessionId"] as? String) == pinnedSid }?["pinned"] as? Bool == true
+            if !isStillPinned { break }
+            usleep(200_000)
+        }
+        XCTAssertFalse(isStillPinned, "取消置顶写回宿主")
+        let badgeGone = Date().addingTimeInterval(5)
+        while field("timeline.pinnedBadge").exists && Date() < badgeGone { usleep(150_000) }
+        XCTAssertFalse(field("timeline.pinnedBadge").exists, "取消置顶后标题标记消失")
+
+        // Pin again, then use the plus button: it goes to the new-session Home page and the
+        // pinned session is marked in the recent list.
+        settings.tap()
+        XCTAssertTrue(app.buttons["置顶会话"].waitForExistence(timeout: 8))
+        app.buttons["置顶会话"].tap()
+        let rePinDeadline = Date().addingTimeInterval(8)
+        var rePinned = false
+        while Date() < rePinDeadline {
+            let sessions = (call("GET", "/admin/mock/pins").json?["sessions"] as? [[String: Any]]) ?? []
+            rePinned = sessions.first { ($0["sessionId"] as? String) == pinnedSid }?["pinned"] as? Bool == true
+            if rePinned { break }
+            usleep(200_000)
+        }
+        XCTAssertTrue(rePinned, "再次置顶写入宿主")
+        newSession.tap()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 10), "加号进入新会话页面")
+        XCTAssertFalse(field("composer.input").exists, "已离开当前会话")
+        XCTAssertTrue(field("home.pinned.\(pinnedSid)").waitForExistence(timeout: 8), "主页该会话行显示置顶标记")
+        attach("40f-home-pinned-marker")
+
+        // Reopen and archive & return through the settings menu.
+        text(containing: title).firstMatch.tap()
+        waitFor(field("composer.input"), 12, "重新进入测试会话")
+        settings.tap()
+        let archiveItem = app.buttons["归档并返回"]
+        XCTAssertTrue(archiveItem.waitForExistence(timeout: 8), "归档并返回入口")
+        archiveItem.tap()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 10), "归档后返回主页")
+        let archiveDeadline = Date().addingTimeInterval(8)
+        var archived = false
+        while Date() < archiveDeadline {
+            let sessions = (call("GET", "/admin/mock/pins").json?["sessions"] as? [[String: Any]]) ?? []
+            archived = sessions.first { ($0["sessionId"] as? String) == pinnedSid }?["archived"] as? Bool == true
+            if archived { break }
+            usleep(200_000)
+        }
+        XCTAssertTrue(archived, "归档并返回写回宿主")
+        let archivedPins = (call("GET", "/admin/mock/pins").json?["sessions"] as? [[String: Any]]) ?? []
+        XCTAssertEqual(archivedPins.first { ($0["sessionId"] as? String) == pinnedSid }?["pinned"] as? Bool, false, "归档清除置顶")
+        attach("40g-home-after-archive")
     }
 
 }

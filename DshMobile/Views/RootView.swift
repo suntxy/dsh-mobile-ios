@@ -223,6 +223,8 @@ struct RouteHost: View {
                 FileViewer(initialTab: .files, initialPath: path)
             case .changes:
                 FileViewer(initialTab: .changes)
+            case .results:
+                FileViewer(initialTab: .results)
             case .jobs:
                 JobsView()
             }

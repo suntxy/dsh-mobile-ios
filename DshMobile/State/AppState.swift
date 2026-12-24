@@ -61,6 +61,7 @@ enum AppRoute: Identifiable, Equatable {
     case result(String)      // rid in the current session
     case file(String)        // workspace-relative path, opened in FileViewer → 文件
     case changes             // FileViewer → 变更
+    case results             // FileViewer → 结果与产物（全部产物）
     case jobs                // jobs & terminals
 
     var id: String {
@@ -69,6 +70,7 @@ enum AppRoute: Identifiable, Equatable {
         case .result(let rid): return "result:\(rid)"
         case .file(let path): return "file:\(path)"
         case .changes: return "changes"
+        case .results: return "results"
         case .jobs: return "jobs"
         }
     }

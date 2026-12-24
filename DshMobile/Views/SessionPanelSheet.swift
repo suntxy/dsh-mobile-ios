@@ -51,7 +51,7 @@ struct SessionPanelSheet: View {
                 .padding(.bottom, 34)
             }
             .background(Palette.bg.ignoresSafeArea())
-            .navigationTitle(L10n.t("会话面板"))
+            .navigationTitle(L10n.t("运行环境"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -335,7 +335,7 @@ struct SessionPanelSheet: View {
             terminals = rawTerms.map(parseTerminal)
         } catch {
             if app.handleUnauthorizedIfNeeded(error) { return }
-            self.error = app.errorText(error, action: L10n.t("加载会话面板"))
+            self.error = app.errorText(error, action: L10n.t("加载运行环境"))
         }
     }
 

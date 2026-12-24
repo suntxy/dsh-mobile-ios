@@ -337,6 +337,8 @@ struct HomeView: View {
                 ForEach(recentSessions) { s in
                     SessionRow(session: s, onRename: { renameTarget = s }, onArchive: {
                         Task { await app.archiveSession(s.sessionId, archived: true) }
+                    }, onPin: {
+                        Task { await app.setSessionPinned(s.sessionId, pinned: !s.isPinned) }
                     })
                 }
             }
@@ -406,6 +408,9 @@ struct ActiveSessionCard: View {
                         Pill(text: badge, tone: permissionPillTone(session.permissionPreset), icon: permissionPillIcon(session.permissionPreset))
                     }
                     Spacer(minLength: 4)
+                    if session.isPinned {
+                        Image(systemName: "pin.fill").font(Font.dshScaled(size: 9.5, weight: .semibold)).foregroundStyle(Palette.amber)
+                    }
                     Text(Fmt.relative(session.updatedAt)).font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
                 }
                 Text(session.title.isEmpty ? L10n.t("未命名会话") : session.title)
@@ -447,6 +452,7 @@ struct SessionRow: View {
     let session: Session
     var onRename: () -> Void
     var onArchive: () -> Void
+    var onPin: () -> Void
 
     private var previewText: String? {
         let t = session.lastMessagePreview ?? session.snippet ?? ""
@@ -476,10 +482,19 @@ struct SessionRow: View {
                         Image(systemName: iconName).font(Font.dshScaled(size: 11, weight: .semibold)).foregroundStyle(iconTone.color)
                     }
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(session.title.isEmpty ? L10n.t("未命名会话") : session.title)
-                            .font(Font.dshScaled(size: 14.5, weight: .semibold))
-                            .foregroundStyle(Palette.text)
-                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            Text(session.title.isEmpty ? L10n.t("未命名会话") : session.title)
+                                .font(Font.dshScaled(size: 14.5, weight: .semibold))
+                                .foregroundStyle(Palette.text)
+                                .lineLimit(1)
+                            if session.isPinned {
+                                Image(systemName: "pin.fill")
+                                    .font(Font.dshScaled(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(Palette.amber)
+                                    .accessibilityLabel(L10n.t("已置顶"))
+                                    .accessibilityIdentifier("home.pinned.\(session.sessionId)")
+                            }
+                        }
                         if let p = previewText {
                             Text(p).font(Font.dshScaled(size: 12)).foregroundStyle(Palette.muted).lineLimit(1)
                         }
@@ -504,6 +519,10 @@ struct SessionRow: View {
             }
             Menu {
                 Button { Task { await app.openSession(session.sessionId) } } label: { Label(L10n.t("打开"), systemImage: "arrow.up.right.square") }
+                Button { onPin() } label: {
+                    Label(session.isPinned ? L10n.t("取消置顶") : L10n.t("置顶会话"),
+                          systemImage: session.isPinned ? "pin.slash" : "pin")
+                }
                 Button { onRename() } label: { Label(L10n.t("重命名"), systemImage: "pencil") }
                 Button { onArchive() } label: { Label(L10n.t("归档"), systemImage: "archivebox") }
             } label: {
@@ -519,6 +538,10 @@ struct SessionRow: View {
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 1))
         .contextMenu {
+            Button { onPin() } label: {
+                Label(session.isPinned ? L10n.t("取消置顶") : L10n.t("置顶会话"),
+                      systemImage: session.isPinned ? "pin.slash" : "pin")
+            }
             Button { onRename() } label: { Label(L10n.t("重命名"), systemImage: "pencil") }
             Button { onArchive() } label: { Label(L10n.t("归档"), systemImage: "archivebox") }
         }

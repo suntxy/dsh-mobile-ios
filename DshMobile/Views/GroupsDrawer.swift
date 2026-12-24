@@ -241,6 +241,12 @@ struct GroupsDrawer: View {
                     }
                 }
                 Spacer(minLength: 4)
+                if s.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(Font.dshScaled(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Palette.amber)
+                        .accessibilityLabel(L10n.t("已置顶"))
+                }
                 if s.sessionId == app.sessionId {
                     Pill(text: L10n.t("当前"), tone: .accent)
                 }

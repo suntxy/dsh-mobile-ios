@@ -182,12 +182,16 @@ struct Session: Codable, Identifiable, Equatable {
     var canToggleAuto: Bool?
     var model: SessionModel?
     var archived: Bool?
+    /// Registry-global pin set on the dsh host; pinned sessions lead the recent list
+    /// and their workspace group (most recently pinned first on the host).
+    var pinned: Bool?
     var lastMessagePreview: String?
     var snippet: String?
 
     var id: String { sessionId }
     var isRunning: Bool { running ?? false }
     var isArchived: Bool { archived ?? false }
+    var isPinned: Bool { pinned ?? false }
     var policyIsAuto: Bool { approvalPolicy == "auto" }
     var canToggle: Bool { canToggleAuto ?? false }
     var pendingCount: Int { pendingApprovalCount ?? 0 }
@@ -256,6 +260,7 @@ struct RenameResponse: Codable, Equatable {
 struct SimpleOkResponse: Codable, Equatable {
     var ok: Bool?
     var archived: Bool?
+    var pinned: Bool?
     var accepted: Bool?
     var revoked: Int?
 }

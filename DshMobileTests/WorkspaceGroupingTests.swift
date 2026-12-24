@@ -8,10 +8,25 @@ final class WorkspaceGroupingTests: XCTestCase {
         cwd: String? = nil,
         workspaceId: String? = nil,
         blank: Bool? = nil,
-        archived: Bool? = nil
+        archived: Bool? = nil,
+        pinned: Bool? = nil
     ) -> Session {
         Session(sessionId: id, title: id, updatedAt: updatedAt, blank: blank,
-                cwd: cwd, workspaceId: workspaceId, archived: archived)
+                cwd: cwd, workspaceId: workspaceId, archived: archived, pinned: pinned)
+    }
+
+    func testPinnedSessionsLeadTheirGroupWhileCurrentBlankStaysFirst() {
+        let ws = makeWorkspace("ws-a", path: "/repo/a", updatedAt: 10, sessionIds: ["old-pin", "newest", "middle", "blank"])
+        let sessions = [
+            makeSession("old-pin", updatedAt: 5, pinned: true),
+            makeSession("newest", updatedAt: 30),
+            makeSession("middle", updatedAt: 20),
+            makeSession("blank", updatedAt: 1, blank: true),
+        ]
+        let groups = WorkspaceGrouping.groups(workspaces: [ws], sessions: sessions, currentSessionId: "blank")
+        XCTAssertEqual(groups[0].sessions.map(\.sessionId), ["blank", "old-pin", "newest", "middle"],
+                       "current blank first, then pinned rows, then unpinned by recency")
+        XCTAssertTrue(groups[0].sessions[1].isPinned)
     }
 
     private func makeWorkspace(

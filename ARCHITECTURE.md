@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.16）
+# dsh mobile iOS — 架构设计（v0.4.17）
 
 > English summary at the end. 配套文档：仓库根目录 `dsh-mobile-ios-plan.md`（产品与交互方案）、`../dsh-mobile-gateway/README.md`（网关协议）。
 
@@ -181,6 +181,12 @@ streamActive ───────┘
 - **底部工具条**：命令面板、附件、语音按钮与运行中停止、发送按钮移到输入框下方同一 HStack（`composer.paletteButton/attach/voice/stop/send`，原 identifier 保留）；不再作为左侧窄列与多行输入并排，消除左上空白。附件/QuestionCard/上下文条仍在输入框上方。
 - **测试**：`DshMobileTests/SwipeNavigationTests.swift` 3 项单测覆盖主 tab 前进/后退、设置二级页、结果→任务优先、路由栈、抽屉优先级与拦截；`test25_edgeSwipeNavigation` 真 UI 手势覆盖主页→定时任务→设置、设置二级页返回、设置根返回定时任务、结果子页返回任务子页、任务根返回会话主页、会话内返回主页；`test26_composerExpansionAndToolbarLayout` 验证未聚焦紧凑高度、点击后缓出动画增高约三行、键盘出现、多行文字完整保留、按钮位于输入框下方且无左侧空白列。UI 总数 **26**；单测 **37**。
 
+### 4.14 会话页右上角重构与置顶（0.4.17）
+- **网关置顶链路**：`HostBridge` 在 `workspaceController.follow` 的 baseline/replace 及 `pinned` 增量中维护 `_pinned`（字符串 id 数组，最近置顶在前）；`_toSession`/live `getSession` 带 `pinned`；`pinSession(sessionId, pinned)` 调 `workspaceController.pinSession({sessionId})` / `unpinSession({sessionId})`，立即更新本地 `_pinned` 并触发 `onSessionsChanged/onWorkspacesChanged`。`normalizeSession` 增加 `pinned: Boolean(input.pinned)`。`gateway.listSessionsFor` 与 WS `_broadcastSessions` 排序改为 pinned 优先再 `updatedAt` 倒序；`POST /sessions/:id/pin {pinned}` 走 `auth + allowInput`，归档会清掉置顶。mock 新增 `pinned:false`、`pinSession`（归档拒绝）、归档清置顶、`GET /admin/mock/pins`。
+- **iOS 置顶**：`Session.pinned/isPinned`；`AppState.setSessionPinned(sid,pinned:)` 调 `APIClient.pinSession`，更新本地并 `sortSessionsForDisplay`，toast「已置顶/已取消置顶」，失败红 toast；`mergeList` 置顶优先；`WorkspaceGrouping.sortedByRecency` 按 dsh `sectionMembers`（当前 blank → pinned → 其余按更新时间）。`HomeView` 的最近 `SessionRow` 与 `ActiveSessionCard`、`GroupsDrawer.sessionRow`、`TimelineView` 标题显示橙色 `pin.fill`；主页行菜单/长按菜单加入置顶/取消置顶；归档由宿主清除 pinned。
+- **会话页顶栏**：`timeline.newSession`（`plus`，动作 `inputFocused=false; app.closeSession()` → Home 新会话页）；`timeline.sessionSettings`（`gearshape`，Menu）保留：运行环境（`showPanel`，`SessionPanelSheet` 标题/加载错误改名「运行环境」）、结果文件（全部产物）（`AppRoute.results` → `FileViewer(initialTab: .results)`，新增路由 case）、重命名（新增 `timeline.rename.field/save` identifier）、导出 Markdown、置顶/取消置顶（仅未归档会话）、归档并返回。移除菜单里的新建会话、任务与终端、刷新时间线与刷新命令；任务与终端仍从运行环境面板 `panel.jobs.all` 进入。
+- **测试**：`WorkspaceGroupingTests` 新增置顶排序单测（单测 **38**）；`test27_sessionTopBarSettingsPinAndAllArtifacts` 覆盖加号→主页新会话、齿轮菜单项集合/旧入口移除、运行环境面板、结果文件定位结果与产物页、置顶→toast/时间线标记/宿主 pins 校验、取消置顶、再次置顶→主页行图钉标识、归档并返回→宿主 archived 且清置顶；更新 test04/test15 的菜单入口与新「结果文件（全部产物）」入口；UI 总数 **27**。网关 **92**（新增 pin 列表/宿主校验/取消/归档清置顶/404 用例）。
+
 ### 4.7 错误处理与登出
 - 统一错误映射：`APIError`（`transport` / `http(status, code, message)` / `decoding` / `unauthorized`）经 `errorText(_:action:)` 转为用户可读中文。
 - 401 集中处理：REST 调用捕获 `APIError.unauthorized` 时 `signOut(toPairing: true)`；`handleUnauthorizedIfNeeded` 提供通用入口。
@@ -213,7 +219,7 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 ## 7. 测试策略
 
 - **单元测试（`DshMobileTests`）**：34 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 26 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 27 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 

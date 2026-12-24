@@ -269,10 +269,19 @@ struct TimelineView: View {
             .accessibilityIdentifier("groups.open")
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(titleText)
-                    .font(Font.dshScaled(size: 15.5, weight: .semibold))
-                    .foregroundStyle(Palette.text)
-                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    Text(titleText)
+                        .font(Font.dshScaled(size: 15.5, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .lineLimit(1)
+                    if app.session?.isPinned == true {
+                        Image(systemName: "pin.fill")
+                            .font(Font.dshScaled(size: 10, weight: .semibold))
+                            .foregroundStyle(Palette.amber)
+                            .accessibilityLabel(L10n.t("已置顶"))
+                            .accessibilityIdentifier("timeline.pinnedBadge")
+                    }
+                }
                 HStack(spacing: 5) {
                     StatusDot(color: dotTone.color, pulsing: running && app.pendingApprovals.isEmpty)
                     Text(statusText)
@@ -285,20 +294,21 @@ struct TimelineView: View {
                 }
             }
             Spacer(minLength: 4)
+            // Primary action: start a new conversation (opens the Home / new-session page).
             Button {
                 inputFocused = false
-                showPanel = true
+                app.closeSession()
             } label: {
-                Image(systemName: "sidebar.right")
-                    .font(Font.dshScaled(size: 13, weight: .semibold))
-                    .foregroundStyle(Palette.muted)
+                Image(systemName: "plus")
+                    .font(Font.dshScaled(size: 14, weight: .bold))
+                    .foregroundStyle(Palette.accentInk)
                     .frame(width: 30, height: 30)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                    .background(Circle().fill(Palette.accent.opacity(0.14)))
+                    .overlay(Circle().stroke(Palette.accent.opacity(0.4), lineWidth: 0.8))
             }
             .buttonStyle(PressableStyle())
-            .accessibilityLabel(L10n.t("会话面板"))
-            .accessibilityIdentifier("timeline.panel")
+            .accessibilityLabel(L10n.t("新建会话"))
+            .accessibilityIdentifier("timeline.newSession")
             sessionMenu
         }
         .padding(.horizontal, 12)
@@ -308,16 +318,26 @@ struct TimelineView: View {
 
     private var sessionMenu: some View {
         Menu {
-            Button { inputFocused = false; app.closeSession() } label: { Label(L10n.t("新建会话"), systemImage: "square.and.pencil") }
-            Divider()
-            Button { inputFocused = false; showPanel = true } label: { Label(L10n.t("会话面板"), systemImage: "sidebar.right") }
-            Button { app.openRoute(.changes) } label: { Label(L10n.t("结果文件与变更"), systemImage: "doc.on.doc") }
-            Button { app.openRoute(.jobs) } label: { Label(L10n.t("任务与终端"), systemImage: "terminal") }
-            Button { Task { await app.loadSession(mode: .replace) } } label: { Label(L10n.t("刷新时间线"), systemImage: "arrow.clockwise") }
-            Button { Task { await app.refreshCommands() } } label: { Label(L10n.t("刷新命令与技能"), systemImage: "arrow.triangle.2.circlepath") }
+            Button {
+                inputFocused = false
+                showPanel = true
+            } label: { Label(L10n.t("运行环境"), systemImage: "sidebar.right") }
+            Button {
+                inputFocused = false
+                app.openRoute(.results)
+            } label: { Label(L10n.t("结果文件（全部产物）"), systemImage: "doc.on.doc") }
             Divider()
             Button { showRename = true } label: { Label(L10n.t("重命名"), systemImage: "pencil") }
             Button { exportShare() } label: { Label(exporting ? L10n.t("正在导出…") : L10n.t("导出 Markdown"), systemImage: "square.and.arrow.up") }
+            if let sid = app.sessionId, !isArchived {
+                let pinned = app.session?.isPinned ?? false
+                Button {
+                    Task { await app.setSessionPinned(sid, pinned: !pinned) }
+                } label: {
+                    Label(pinned ? L10n.t("取消置顶") : L10n.t("置顶会话"),
+                          systemImage: pinned ? "pin.slash" : "pin")
+                }
+            }
             if let sid = app.sessionId {
                 Divider()
                 Button(role: .destructive) {
@@ -328,14 +348,15 @@ struct TimelineView: View {
                 } label: { Label(L10n.t("归档并返回"), systemImage: "archivebox") }
             }
         } label: {
-            Image(systemName: "ellipsis")
-                .font(Font.dshScaled(size: 14, weight: .semibold))
+            Image(systemName: "gearshape")
+                .font(Font.dshScaled(size: 13, weight: .semibold))
                 .foregroundStyle(Palette.muted)
                 .frame(width: 30, height: 30)
                 .background(Circle().fill(Palette.surface2))
                 .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
         }
-        .accessibilityLabel(L10n.t("会话菜单"))
+        .accessibilityLabel(L10n.t("会话设置"))
+        .accessibilityIdentifier("timeline.sessionSettings")
     }
 
     private func exportShare() {
@@ -1003,10 +1024,12 @@ struct TimelineRenameSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.line2, lineWidth: 0.8))
                         .submitLabel(.done)
                         .onSubmit { save() }
+                        .accessibilityIdentifier("timeline.rename.field")
                     Text(L10n.t("仅修改标题，不会影响会话内容")).font(Font.dshScaled(size: 12)).foregroundStyle(Palette.faint)
                     PrimaryButton(title: L10n.t("保存"), icon: "checkmark", enabled: !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, loading: saving) {
                         save()
                     }
+                    .accessibilityIdentifier("timeline.rename.save")
                     Spacer(minLength: 0)
                 }
                 .padding(18)

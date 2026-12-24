@@ -1,6 +1,6 @@
 # dsh mobile iOS — 架构设计（v0.4.19）
 
-> English summary at the end. 配套文档：仓库根目录 `dsh-mobile-ios-plan.md`（产品与交互方案）、`../dsh-mobile-gateway/README.md`（网关协议）。
+> English summary at the end. 配套文档：[`dsh-mobile-gateway/README.md`](dsh-mobile-gateway/README.md)（网关协议、安装与安全边界）。
 
 ## 1. 设计目标
 
@@ -154,7 +154,7 @@ streamActive ───────┘
 - **提问/Plan 卡片**：网关 `QuestionBroker`（`questions.js`）挂在 `user-questions/request` waterfall；`question`/`question_resolved` WS 帧 + `GET /sessions/:id/questions` + `POST .../answer`；无手机在线/断开时 `next()` 交还桌面。iOS `PendingQuestion/UserQuestionItem/QuestionAnswer`、`AppState+Questions`、`QuestionCard`（单/多选、补充说明、Plan Markdown 预览与 Approve/Keep planning 复用宿主选项；单选 custom 覆盖 selected、空选为跳过；`question.card` 标识只放在标题文本上避免覆盖子按钮标识）。
 - **通知/锁屏审批**：`DSHNotifications`（UNUserNotificationCenter delegate）注册 `DSH_APPROVAL`（批准一次/本次会话允许/拒绝，authenticationRequired）与 `DSH_QUESTION`（去回答）categories；`handleApprovalFrame`/`upsertQuestion`/`turn/end(reason=completed)` 触发本地通知；`decideFromNotification` 用 sid/aid 调审批 API 并合并结果；`-uitest-static` 下不请求权限、不弹系统通知。局限：APNs/被系统挂起时无法唤醒（需中转服务），非当前会话的 turn/end 不触发通知。
 - **定时任务 CRUD**：`ScheduleDraft` 映射 DSH `ScheduleCreateRequest` / `ScheduleEditRequest`（daily/weekly/every/cron/at/after；`at` 用 `{date,time,time_zone}`；新建目标用 `new_once` 首次创建后复用；`expectedUpdatedAt` 乐观锁）；`ScheduleEditorSheet`（标题、Prompt、规则、工作区/指定会话、错误提示）由 SchedulesView 的 `schedules.new`/`schedule.edit.<id>` 打开；网关 `POST /schedules`、`PATCH /schedules/:id`；`wrapHostError` 将 bare `ScheduleInputError` 映射为 400 `SCHEDULE_INPUT_INVALID`，`session/attachment-invalid`→400 `ATTACHMENT_INVALID`。Mock 新增 `GET /admin/mock/schedules` 供 UI 测试核对。
-- **其他**：`TimelineView.topBar` 移除 `ModeCapsule`（仅 composerContextBar 保留一个 `mode.capsule`）；`AppState+WebSocket` 对 `turn/end` 仅在 `reason.kind=='completed'` 时通知；`PendingAttachment` 本地总预算与网关一致。图标改为 Aurora Whale（`tools/make_app_icon.py`，默认/dark/tinted 无 alpha，内容/终端标签检查通过）。测试：iOS 单测 **33**、UI **20** 条（新增 test19 markdown/attachments/voice/question、test20 schedules create/edit/delete）。
+- **其他**：`TimelineView.topBar` 移除 `ModeCapsule`（仅 composerContextBar 保留一个 `mode.capsule`）；`AppState+WebSocket` 对 `turn/end` 仅在 `reason.kind=='completed'` 时通知；`PendingAttachment` 本地总预算与网关一致。图标为 M 鲸跃 · 海盐蓝（`tools/app-icon/` 三态 SVG 源稿 + `tools/make_app_icon.py`，默认/dark/tinted 无 alpha，tinted 为中性灰阶）。测试：iOS 单测 **33**、UI **20** 条（新增 test19 markdown/attachments/voice/question、test20 schedules create/edit/delete）。
 
 ### 4.11 消息通知设置与定时任务触发通知（0.4.14）
 - **偏好模型**：`AppSettings` 新增 `AppNotificationType`（`taskResult` / `taskConfirmation` / `scheduledTask`，默认全 `true`）、三个 `@Published` 开关与 `dshm.notify.<type>` UserDefaults key；`-uitest-reset` 一并恢复默认。`enabledNotificationTypeCount` 供设置主页摘要。
@@ -229,6 +229,8 @@ DshMobile/
 ├── Views/          页面与展示组件（含 ProcessView 紧凑过程条与过程小窗）
 ├── Assets.xcassets / Info.plist / PrivacyInfo.xcprivacy / *.lproj
 DshMobileUITests/   端到端 XCUITest 验收
+dsh-mobile-gateway/ DSH 桌面端网关插件（Node，源码与测试随本仓库开源）
+tools/app-icon/     App 图标三态 SVG 源稿
 project.yml         XcodeGen 工程定义（版本号、权限文案、URL Scheme）
 ```
 
@@ -243,7 +245,7 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 
 ## 7. 测试策略
 
-- **单元测试（`DshMobileTests`）**：34 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
+- **单元测试（`DshMobileTests`）**：38 条。`WorkspaceGroupingTests` 7；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`SwipeNavigationTests` 3（0.4.16 边缘滑动）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
 - **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 29 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题；test29 覆盖 0.4.19 P2 主页/抽屉/定时任务/设置/外观/插件页的全局一致性截图与导航）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。

@@ -1,0 +1,6 @@
+# Dependencies & local build output
+node_modules/
+*.tgz
+coverage/
+*.log
+.DS_Store

@@ -1,0 +1,18 @@
+# dsh-mobile-gateway bundle patch
+# 只插入本插件自己的行；不依赖其它插件。
+- insert:
+    - id: dsh-mobile-gateway
+      name: dsh-mobile-gateway
+      config:
+        port: 30800
+        bind: 127.0.0.1
+        # LAN direct access (Bonjour + plaintext HTTP on the local network); set lanEnabled: false to disable
+        lanEnabled: true
+        lanBind: 0.0.0.0
+        upstream: auto
+        uiProxy: true
+        mobileWeb: true
+        tokenTtlDays: 0
+        approvalFollowHost: true
+        autoAudit: true
+        emitAutoApprovals: false

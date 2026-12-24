@@ -16,7 +16,8 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/version-0.4.19%20(20)-lightgrey" alt="0.4.19 (20)">
+  <img src="https://img.shields.io/badge/iOS-0.4.19%20(20)-lightgrey" alt="0.4.19 (20)">
+  <img src="https://img.shields.io/badge/gateway-0.4.17-3367d6" alt="gateway 0.4.17">
 </p>
 
 ---
@@ -25,82 +26,87 @@
 
 **dsh mobile** is a native SwiftUI iOS client that connects to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) running on your Mac.
 
-It does not talk to dsh directly; instead, a companion gateway plugin (`dsh-mobile-gateway`, maintained separately and not included in this repository) exposes sessions, tool-call approvals, workspace files and results over HTTP / WebSocket to your phone:
+This repository contains both the iOS client and its companion DSH gateway plugin, [**dsh-mobile-gateway**](dsh-mobile-gateway/README.md). The gateway exposes sessions, tool-call approvals, workspace files, results, schedules, plugins and notification events to your phone over a fixed loopback HTTP / WebSocket gateway, and automatically prepares two connection paths:
 
 - **Same Wi‑Fi LAN**: automatic discovery via Bonjour / mDNS (`_dsh-mobile._tcp.local`), plain-text direct connection, no IP typing needed.
 - **Remote access**: automatically reuses the port already exposed by Tailscale (`tailscale serve`) — no extra ports to open.
-- **Automatic network switching**: seamlessly switches between LAN and Tailscale when you leave or return home, keeping the session alive. The status pill on the home screen and the Settings page show the live state of both links with actionable hints.
-- **Pairing**: scan the QR code on the desktop "Mobile connection" page (`dshmobile://` URL scheme). The device token is stored in the system Keychain.
+- **Automatic network switching**: hot-switches between LAN and Tailscale when you leave or return home while keeping the session alive. The status pill on Home and the Settings page show both links, latency and actionable hints live.
+- **Pairing**: scan the QR code on the desktop "Settings → Phone access" page (`dshmobile://` URL scheme). The device token lives in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. Current version `0.4.19 (20)`, in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The current app is `0.4.19 (20)` and the gateway plugin is `0.4.17`; both are in beta.
+
+## Latest upgrades
+
+- **0.4.19 · Global consistency P2**: the bottom bar now uses a neutral selected state (darker icon/label + a very faint neutral wash, no saturated blue capsule, light haptic on tab switch). Home gets floating white circular groups/settings buttons, a 26pt semibold title, a radius-24 floating composer card with soft focus edge, a borderless search field and borderless 18pt session rows. Shared `Card`, `Pill`, Toast and error banners lose their strokes; Settings, Schedules, Plugins, the Groups drawer, FileViewer and Jobs adopt floating white controls and borderless rounded cards. Approvals, questions, errors and live state keep their emphasis.
+- **0.4.18 · Reading experience redesign (light by default)**: new installs start in a neutral, low-chroma light theme (`#F8F8F8` canvas, `#FFFFFF` surfaces, `#EFEFF1` user bubble), while dark is refined to neutral charcoal. Answers use a 16pt base with rebuilt H1 / H2 / H3 hierarchy, block spacing, hanging indents and borderless tables/code blocks. Completed process runs collapse to one quiet “Completed, took … ›” row, with details in the process sheet; live/failed/stopped runs keep light key-step chips. The session header uses a floating circular groups button, 17pt title and floating plus/gear capsule; back-to-bottom is a 38pt circle. Completed answers gain **Copy / Read aloud (local TTS, tap again to stop) / Share**.
+- **0.4.17 · Header rebuild & pinning**: the top-right corner is now a **plus** (new session) and a **gear** menu containing Runtime environment, Result files (all artifacts), Rename, Export Markdown, Pin / Unpin session and Archive and return. Pinning persists through the host's pin set (`POST /sessions/:id/pin`); pinned sessions lead Home and their workspace group with an orange pin, the timeline title shows it too, and archiving clears the pin.
+- **0.4.16 · Edge swipe & expanding composer**: drag in from the outer 16pt of either screen edge to step back or switch Chat → Schedules → Settings without interfering with buttons or horizontal scrolling. Tapping the composer expands it smoothly to about three lines and up to nine; command palette, attachment, voice, stop and send buttons move to a horizontal toolbar below the field. Interactive question cards dismiss the keyboard automatically.
+- **Repository update**: the app icon is now **“M Whale · Cobalt Leap”** — the original DSH whale vector (nothing redrawn), turned 10.5° counter-clockwise, recoloured from cobalt to aqua, with a rounded coral **M (Mobile)** badge near the tail; light, dark and iOS 18 tinted appearances are included. The `dsh-mobile-gateway` source now lives in [`dsh-mobile-gateway/`](dsh-mobile-gateway/README.md) and is open-sourced together with the client under the MIT License.
+
+> Earlier 0.4.13–0.4.15 releases introduced GitHub-style Markdown tables / task lists, photo and file attachments, voice input, interactive `ask_user_question` / plan review, local notifications and lock-screen approvals, notification preferences, plugin management and schedule history. See the feature list below.
 
 ## Features
 
 ### Sessions & interaction
-- Opens straight into the most recent session; bottom banner switches between Sessions / Schedules / Settings
-- Top-left groups button mirrors dsh's workspace browser: each workspace lists its sessions from its authoritative `sessionIds` ledger, and every independent session outside all workspaces goes into one “Ungrouped” bucket at the end (never split into fake workspaces by cwd); membership changes sync live over WebSocket; tap a session to open it
-- **Compact intermediate process** over WebSocket: the main transcript foregrounds your input and the model's final answer. Each turn's work settles into one quiet tertiary line with status and elapsed time, followed by at most three dsh activity summaries ("Ran commands", "Modified files", "Retried model request" — ranked by distinct call count). Tapping the status line or any key step opens a small bottom sheet with that turn's process details: thinking is a single-line preview until expanded, tool rows reuse the existing detail card, and interim replies, retry delays/failure reasons and full outputs stay on demand. Chain-of-thought, stage replies and tool cards no longer take over the transcript, and normal completed turns no longer add a "Turn N complete" rule
-- **Full-width model answers**: the final answer is plain Markdown spanning the full transcript width with the same left edge as the compact process strip; the old avatar/sparkles gutter and its left indentation are gone, so paragraphs, lists, quotes and code blocks no longer sit shifted to the right
-- **Full Markdown rendering**: adds GitHub-style **tables** (column-aligned, horizontally scrollable, inline Markdown in cells) and **task lists** (`- [x]` check state + strikethrough); tables, task items, `~~~` fences and `1)` ordered lists no longer appear as raw Markdown syntax
-- **Attachments & voice input**: new paperclip and microphone in the composer. Pick photos (auto-resized to 1600px JPEG, HEIC-safe) or Files (≤6 MB each, up to 8 files, ≤20 MB total); pending attachments appear as removable chips and send with the message — images travel as native image content blocks, files go through the host `fileUploads` receipt flow, and the user bubble keeps `📎 image/file: name`. Voice dictation uses Apple's on-device Speech framework and drops editable text into the composer (microphone/speech permissions requested on first use)
-- **Interactive `ask_user_question` / plan review**: when the agent asks a question or submits a plan, a card appears above the composer (single/multi-select, free-text note, Markdown plan preview); the host turn resumes only after the answer is submitted and the answer joins the same turn's transcript. In plan review, `Approve` approves; a written note asks for plan changes instead of approving. With no phone online the desktop answerer takes over
-- **Local notifications & lock-screen approvals**: background approval requests, questions and normal completion of the current turn raise a local notification/sound; approval notifications carry "Approve once / Allow for this session / Deny" actions that can be handled straight from the notification (device unlock required), and tapping opens the session. Works while the app is still alive in the background with its WebSocket; true wake-up after suspension needs an APNs relay
-- **Notification settings**: a new "Notifications" entry in Settings opens a page that shows whether the app's notifications are currently on (from the system authorization state). When off, it offers "Turn on notifications" / "Open in system Settings" to request permission or jump to this app's system Settings page; the status refreshes when returning. Users can toggle "Task result notifications", "Task confirmation notifications" and "Scheduled task notifications" independently, all **on by default** and persisted in UserDefaults. Turning a type off only suppresses that local notification; task execution and approval/question cards are unaffected. Scheduled deliveries arrive via the gateway's `scheduled_task` frame (tap opens the target session), with a non-blocking top banner in the foreground
-- **Plugin management**: a new "Plugins" entry in Settings (`settings.row.plugins`) opens two groups — "Installed plugins" and "Optional official plugins" — each row showing localized title/description, version, component count, enabled/disabled/download-needed/official badges and a switch. Turning off calls the host's `setBundleEnabled`; on-demand official bundles that need a download ask for confirmation and then install through `installBundle`. The Install button (`plugins.install`) opens a form accepting an npm package (optionally with version), Git address, tarball or host-readable path; it first runs `inspect` (showing package/version/description/bundle declaration or refusal reason), then installs and enables through the host's pnpm. Core/managed bundles and the mobile gateway itself (`dsh-mobile-gateway`) are not toggleable from the phone; all writes need input permission (read-only devices are refused)
-- **Schedules Tasks / Results bar**: a capsule switcher at the top of Schedules (`schedules.tab.tasks` / `schedules.tab.results`) defaults to Tasks (existing grouped tasks); Results shows historical deliveries from the gateway's `GET /schedules/results` (aggregated host `schedule.history`, newest first) with task title, recurrence rule, fired time, status (triggered/running), prompt preview and target session. Tapping a result opens the session where that run happened so the full output is visible; pull-to-refresh, no create button on Results, and a result-count badge
-- **Global consistency P2 (0.4.19)**: the bottom bar now uses a neutral selected state (darker icon/label + very faint neutral wash, no saturated blue pill; slightly shorter, light haptic on tab switch). Home gets floating white circular groups/settings buttons, a 26pt semibold title, a radius-24 floating composer card with soft focus edge, a borderless search field and borderless 18pt session rows (pins intact); shared `Card` is borderless 18pt, `Pill` and error banners lose their strokes, toasts float. Settings uses a floating nav button, 32pt icon tiles/15pt row titles and calmer spacing; Schedules groups its top actions into a floating pill, uses a neutral floating selected segment, neutral section headers, borderless 18pt task/result cards and un-stroked action buttons; Plugins, Groups drawer, FileViewer tabs and Jobs refresh controls follow the same floating/borderless language. Approvals, questions, errors and live state keep their emphasis.
-- **Reading experience redesign (0.4.18 P0+P1 · light by default)**: new installs default to a neutral, low-chroma light theme (`#F8F8F8` canvas, `#FFFFFF` floating surfaces, `#EFEFF1` neutral-gray user bubble, near-black type; accent reserved for send/links/live state/selection). Dark was refined to neutral charcoal (`#0B0C0F` / `#14161A` / `#25282D` bubble); explicit dark/system choices are preserved. Answers use a 16 base size with a clearer H1/H2/H3 hierarchy, ~9 block spacing, 5 paragraph line spacing, hanging list indents and borderless tables/code. Completed process runs collapse to one quiet “Completed, took … ›” row — key steps/tools are in the process sheet — while live/failed/stopped runs keep light key-step chips; result-file and turn-change cards are borderless soft surfaces; approvals/questions/failures stay prominent. The header uses a floating circular groups button, 17pt title and light subtitle, with plus + gear grouped in a floating capsule; back-to-bottom is a 38pt circular button with a pending-count badge; the composer is a floating white radius-24 card with soft shadow, no top divider and a lower-contrast context row; each finished answer has a quiet action row: copy, read aloud (local system TTS, tap again to stop) and share. Global page/nav unification is intentionally deferred to the next phase (P2).
-- **Session top-right buttons & pinning**: the first button is now a **plus** (`timeline.newSession`) that closes the current conversation and opens the new-session Home page; the second is a **gear settings** menu (`timeline.sessionSettings`) with: **Runtime environment** (renamed from Session panel, still hosts environment info/background jobs/terminals), **Result files (all artifacts)** (opens the viewer's Results & artifacts tab listing every tool output and artifact file), **Rename**, **Export Markdown**, **Pin session / Unpin session**, and **Archive and return**. New session moved to the plus, Tasks & terminals moved behind the Runtime environment panel, and refresh actions were removed from the menu. Pinning persists through dsh's registry pin set (`POST /sessions/:id/pin`, `Session.pinned`); pinned sessions lead the Home recent list and their workspace group with an orange pin marker (also shown in the timeline title); the Home row menu/context menu can also pin/unpin; archiving clears the pin.
-- **Edge swipe navigation**: drag inward from the outer 16 pt on either screen edge without interfering with buttons or horizontal scrolling. Swiping left from the right edge moves to the next main page (Chat → Schedules → Settings); swiping right from the left edge backs out one level at a time — leaving a session returns Home, leaving a Settings sub-page returns to Settings, Schedules Results returns to Tasks, then the previous main tab (full-screen routes such as Jobs/terminals, results and file previews unwind their stack first). Modal sheets keep system swipe-down / Cancel; the keyboard does not intercept edge gestures
-- **Expanding composer with bottom toolbar**: tapping the conversation input animates it with a smooth ease-out from a compact single line to about three lines, growing up to nine lines so long drafts stay readable. The command palette, attachment, voice, stop and send buttons now sit in a horizontal toolbar below the field instead of a left column, so multi-line input no longer leaves a blank gutter above the buttons; the field border highlights while focused; the keyboard dismisses automatically when an interactive question card arrives so its options stay visible
-- **History paged by whole user turns**: the first load fetches the latest 8 user rounds, each with its question, full process, final answer and end-of-turn changes. Even when a turn contains hundreds of tool events its question stays in the page. Scrolling up and tapping “Load earlier messages” fetches 8 more complete earlier rounds (repeatable back to the start); the button shows progress and disappears after the oldest round loads
-- End-of-turn "Changes this turn": reads dsh's `workspace/changes` summary and is **collapsed by default**, showing only the changed-file count and +/- totals; tap to reveal the file rows and line counts, then tap a file for that turn's diff
-- Top-bar "Session panel": environment (working directory, workspace, model, permission preset, host) plus background jobs (cancellable) and terminal sessions, refreshing while open
-- Only valuable content is shown: harness-injected `user/message` context (`<system-reminder>` time/runtime context, skill catalog, model-switch notices, background job / subagent notices…) never appears in the session window, user-bubble count or exports
-- Tool-call approvals: inline "Approve / Allow for this session / Deny" cards; permissions come from and stay live-synced with dsh `permissionPresets`, and approval behaviour follows the host preset
-- Model retries stay visible: `llm/retry` / `llm/retry-started` become part of the compact process ("Retried model request ×2"); expanding the row shows delay, failure reason and error code
-- Model picker in the composer reads the live dsh model catalog; the choice applies to the next turn and sticks with the session
-- Permission preset switching: the top-bar capsule shows dsh's current preset (Read Only / Workspace Write / Full access / Auto review EXP …) and lists the host catalog verbatim. Selecting Full access or Auto review first shows the dsh-style risk acknowledgement; a failed switch keeps the last confirmed preset
-- Command palette, worktree / workspace switching
-- Background and foreground Jobs list, interrupt / resume, result viewer; Schedules list with run-now / pause / resume / delete
+
+- Opens straight into the most recent session; bottom navigation switches Sessions / Schedules / Settings. WebSocket streaming updates the transcript live, with automatic reconnect and channel failover
+- **Workspace & session grouping**: the top-left groups button mirrors dsh's workspace browser — members come from the authoritative `sessionIds` ledger and every independent session goes into one “Ungrouped” bucket at the end (never guessed from cwd). Membership changes sync live over WebSocket; pinned sessions sort first in Home and their group with a pin marker
+- **Compact intermediate process**: the transcript foregrounds your message and the final answer. Each turn's work collapses into one quiet status + elapsed-time line with at most three activity summaries (“Ran commands”, “Modified files”, “Retried model request”). Open the process sheet for thinking previews, full tool cards, interim replies, command output and retry details (delay, reason, error code). Normal completed turns no longer add a “Turn N complete” divider
+- **Full-width answers & full Markdown**: answers span the full transcript width and render headings, lists, quotes, code blocks, emphasis, links, strikethrough, GitHub-style **tables** (column alignment, horizontal scroll, inline Markdown in cells), **task lists** (`- [x]` state + strikethrough), `~~~` fences and `1)` ordered lists
+- **Whole-turn history & turn changes**: the first load brings the latest 8 complete user turns (question, full process, final answer, end-of-turn changes); “Load earlier messages” fetches 8 more each time so questions never get pushed off a page by hundreds of tool events. “Changes this turn” is collapsed by default to file count and +/− totals; expand for file rows and tap for per-file diffs
+- **Composer & attachments**: tap to expand up to 9 lines. Photos are resized to 1600px JPEG (HEIC-safe); Files accept ≤6 MB each, up to 8 files / 20 MB total. Images travel as native image content blocks, files go through the host's `fileUploads` receipt flow, and the user bubble keeps the attachment name. Voice input uses Apple's on-device Speech framework and puts editable text into the composer
+- **Interactive questions & plan review**: when an agent calls `ask_user_question` or submits a plan, a card above the composer offers single/multi-select, a free-text note and a Markdown plan preview. The same turn resumes with your answer in the transcript. In plan review, only `Approve` approves; a note is treated as feedback requesting changes. With no phone online the desktop answerer takes over
+- **Approvals & permission presets**: inline “Allow once / Allow for this session / Deny” cards, with the catalog read live from the host's `permissionPresets` (Read Only / Workspace Write / Full access / Auto review EXP, etc.). Choosing Full access or Auto review requires the same risk acknowledgement as dsh; a failed switch keeps the last confirmed preset
+- **Models & commands**: the composer model picker reads the live host catalog and applies the choice to the next turn for that session; command palette, worktree / workspace switching, and Background / foreground Jobs list with cancel and continue
+- **Session controls & navigation**: the top-bar plus starts a new session; the gear menu opens Runtime environment, Result files, Rename, Export Markdown, Pin / Unpin and Archive and return. The Runtime environment panel shows working directory, workspace, model, permission preset, host, background jobs and terminals and refreshes while open. Edge swipes move between main pages or step back one level
+- Harness-injected context (`<system-reminder>` time/runtime context, skill catalogs, model-switch notices, background job / subagent notices) is filtered out of the transcript, user bubbles and exports
+
+### Schedules, notifications & plugins
+
+- **Schedules**: grouped tasks with Run now / Pause / Resume / Delete; create and edit from the phone with daily / weekly / every / cron / at / after rules and target a new-session-once, new-every-time or specific session; edits use optimistic concurrency
+- **Tasks / Results switch**: the capsule at the top of Schedules switches to Results, listing historical deliveries (task title, recurrence rule, fired time, triggered/running status, prompt preview, target session), newest first with pull-to-refresh. Tap a result to open the session where that run happened; Results hides Create, keeps Refresh and shows a result-count badge
+- **Local notifications & lock-screen approvals**: background approvals, questions and normal completion of the current turn raise a local notification/sound. Approval notifications carry Approve once / Allow for this session / Deny actions (device unlock required) and tap opens the session. Works while the app is alive in the background with its WebSocket; wake-up after suspension needs an APNs relay
+- **Notification settings**: shows the live system authorization state with Turn on / Open system Settings actions. Task result, Task confirmation and Scheduled task notifications are independent switches, **on by default**, persisted locally. Scheduled deliveries arrive via the gateway's `scheduled_task` frame and show a non-blocking top banner in the foreground
+- **Plugin management**: the Plugins page groups Installed plugins and Optional official plugins, showing localized title/description, version, component count, enabled state and official/download-needed badges. Switches call the host's `setBundleEnabled`; on-demand official plugins confirm before downloading. Install accepts an npm package (optionally versioned), Git URL, tarball or host-readable path, runs `inspect` first, then installs and enables through the host's pnpm. Core/managed bundles and the gateway itself cannot be toggled from the phone; all writes require input permission
 
 ### Workspace & files
-- Workspace file tree and read-only viewer for code, text, images, PDF, HTML, audio and video
-- **Syntax highlighting**: C-family, Swift, Python, JS/TS, Go, Rust, Java, Kotlin, Ruby, Objective-C, CSS, HTML/XML, JSON, YAML, TOML, SQL, Shell, Lua, Markdown and more — pure Swift, zero third-party dependencies
-- **Media playback**: in-app AVKit video/audio player with Range streaming and scrubbing, not limited by preview size caps
-- **Large files & images**: download progress and size-limit notices (suggests sharing/saving when a file exceeds the in-app preview limit); fast preview for HTML / PDF / images
-- **Share & copy**: copy full text by fetching the complete file; files are written to disk and handed to the system share sheet
 
-### Settings & polish
-- Icon-driven, compact Settings page: each option shows an icon plus its current value instead of long explanatory text
-- **Conversation & interaction** (new Settings entry aligned with dsh General's session/interaction groups):
-  - **Default permission for new sessions**: choose from the host's `permissionPresets.defaultOptions` (same dsh setting; experimental `auto` can never be a default). Only sessions created afterwards change; the current session keeps its preset. Full access still goes through dsh's risk acknowledgement, then a whitelisted `POST /settings/default-permission` writes `permission.defaultPreset` on the host
-  - **Default model for new sessions**: choose from the live host catalog; `POST /settings/default-model` calls `agentDefaultModel.saveSelection` on the host. Only new sessions without an explicit model change, and Home / next new sessions pick it up immediately
-  - **Send behaviour while busy**: Steer / Queue (aligned with `ui-conversation.busyEnter`). The app keeps its legacy Steer default; choosing Queue updates the composer hint to "Sending will queue" and shows "Queued · Will send after this turn" on send
-- Theme: Dark / Light / **Follow System** (matching dsh's theme choices; follows the device appearance live and persists)
-- Three font-size steps (Small / Medium / Large, default Medium)
-- Language: Follow System / 简体中文 / English
-- Live connection pill with latency
-- **Leaner session header**: removed the redundant top-right permission capsule (same selector remains in the composer toolbar); the header keeps groups, title/status, session panel and session menu
-- **Aurora Whale icon**: drops the terminal window/`>_` motif for an original mint→aqua→periwinkle whale (default, dark and iOS 18 tinted); reproducible generator `tools/make_app_icon.py`
-- Accessibility identifiers throughout and an XCUITest acceptance suite covering the main flows
+- Workspace file tree and read-only viewer for code, text, images, PDF, HTML, audio and video; the Results & artifacts page lists every tool output and artifact file
+- **Syntax highlighting**: C-family, Swift, Python, JS/TS, Go, Rust, Java, Kotlin, Ruby, Objective-C, CSS, HTML/XML, JSON, YAML, TOML, SQL, Shell, Lua, Markdown and more — pure Swift, zero third-party dependencies
+- **Media playback**: in-app AVKit audio/video player with Range streaming and scrubbing, not limited by preview size caps
+- **Large files & images**: download progress and limit notices with share/save guidance when a file exceeds preview limits; fast HTML / PDF / image previews
+- **Share & copy**: fetch the full text in chunks for copying; write files to disk and hand them to the system share sheet
+
+### Settings & appearance
+
+- **Conversation & interaction defaults** (new Settings entry aligned with dsh General):
+  - **Default permission for new sessions**: choose from the host's `permissionPresets.defaultOptions` (experimental `auto` can never be a default). Only new sessions change; the current session keeps its preset. A whitelisted `POST /settings/default-permission` writes the host's `permission.defaultPreset`
+  - **Default model for new sessions**: choose from the live host catalog; `POST /settings/default-model` calls `agentDefaultModel.saveSelection` on the host. New sessions without an explicit model follow it immediately
+  - **Send behaviour while busy**: Steer / Queue (aligned with `ui-conversation.busyEnter`), with matching composer hints and a “Queued · Will send after this turn” notice
+- Theme: **Light (new-install default) / Dark / Follow System**. Dark was refined to neutral charcoal; explicit dark or system choices are preserved
+- Three font-size steps (Small / Medium / Large, default Follow System) applied instantly; Language: Follow System / 简体中文 / English; live connection pill with latency
+- **New M Whale · Cobalt Leap icon**: uses the original DSH whale vector, rotated 10.5° counter-clockwise, recoloured from cobalt to aqua, with a rounded coral M badge marking Mobile. Light, dark and iOS 18 tinted appearances ship in the asset catalog; vector masters live in `tools/app-icon/` and `tools/make_app_icon.py` reproduces them
+- Declarative Privacy Manifest, no analytics, ads or third-party SDKs; accessibility identifiers throughout and an end-to-end XCUITest acceptance suite
 
 ## Screenshots
 
-> Screenshots are captured against the built-in mock gateway (`MOCK` badge indicates demo mode).
+> Captured against the in-repo mock gateway for 0.4.19 (`MOCK` marks demo mode).
 
-| Home · Sessions | Timeline & tool approval |
+| Home · Sessions | Reading surface · compact process & answer actions |
 | :---: | :---: |
 | <img src="docs/screenshots/01-home.png" width="280"> | <img src="docs/screenshots/02-timeline.png" width="280"> |
-| **Code preview with syntax highlighting** | **Settings · font size / language / link status** |
-| <img src="docs/screenshots/03-code-preview.png" width="280"> | <img src="docs/screenshots/04-settings.png" width="280"> |
+| **Schedules · Tasks / Results** | **Groups & sessions** |
+| <img src="docs/screenshots/06-schedules.png" width="280"> | <img src="docs/screenshots/03-groups.png" width="280"> |
+| **Plugin management** | **Settings** |
+| <img src="docs/screenshots/07-plugins.png" width="280"> | <img src="docs/screenshots/04-settings.png" width="280"> |
 
 ## Requirements
 
 - iOS 17.0+ (iPhone / iPad)
 - Xcode 16 or later (developed and verified on Xcode 27.1)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.46+ (only needed if you edit `project.yml`)
-- On the Mac: DeepSeek Harness desktop app + the `dsh-mobile-gateway` plugin (not included here)
+- On the Mac: DeepSeek Harness desktop app + the in-repo `dsh-mobile-gateway` plugin; the plugin needs Node.js 20+ and `npm ci`
+- Rebuilding the app icon (optional): Python 3, Pillow and a local Chrome / Chromium (`CHROME_BIN` can point to it)
 
 ## Getting Started
 
@@ -119,8 +125,25 @@ xcodegen generate
 1. In Xcode select the **DshMobile** target → Signing & Capabilities:
    - Set **Team** to your own Apple Developer team (a free Personal Team works for simulator / device debugging, but cannot upload to TestFlight).
    - If the bundle ID `com.adriansunny.dshmobile` conflicts with your account, change it to your own reverse-DNS identifier (update `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` and regenerate).
-2. Pick a simulator or a device and run.
-3. On your Mac, open "Mobile connection" in dsh, generate the QR code, and scan it with the app to pair.
+2. Pick a simulator or device and run the app.
+
+### Install the Mac gateway and pair
+
+```bash
+cd dsh-mobile-gateway
+npm ci
+npm test                                  # 92 gateway tests
+npm pack                                  # -> dsh-mobile-gateway-0.4.17.tgz
+
+# Install into the desktop profile (shared with the desktop app at ~/.dsh/profiles/desktop)
+dsh plugin --profile desktop remove dsh-mobile-gateway   # when upgrading from an older version
+dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.17.tgz
+# Or: desktop app → Settings → Plugins → Local install → choose the tgz / this directory
+```
+
+Restart DeepSeek Harness, open desktop "Settings → Phone access", generate the QR code and scan it with the app. The gateway automatically maintains the LAN Bonjour broadcast and the Tailscale channel. See [dsh-mobile-gateway/README.md](dsh-mobile-gateway/README.md) for configuration, the full HTTP / WebSocket API and security boundaries.
+
+> For client work without a real host, run `cd dsh-mobile-gateway && DSH_MOBILE_LAN=0 npm run mock` to start the complete mock gateway on `127.0.0.1:30800`.
 
 ### Command-line build & archive
 
@@ -138,48 +161,72 @@ xcodebuild archive -project DshMobile.xcodeproj -scheme DshMobile \
 
 > If a local sandbox blocks the Swift macro plugin (`swift-plugin-server` reports `malformed response`), append `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'` to the command.
 
+### Rebuild the app icon
+
+```bash
+python3 tools/make_app_icon.py --check-only   # validate committed light / dark / tinted PNGs + Contents.json
+python3 tools/make_app_icon.py                # render tools/app-icon/*.svg and refresh docs/screenshots/05-app-icon.png
+```
+
+The script rasterizes self-contained SVG masters with headless Chrome / Chromium (`CHROME_BIN` overrides the path). Sources are `tools/app-icon/AppIcon-{light,dark,tinted}.svg`; outputs are 1024×1024 RGB PNGs with no alpha (the tinted one is exact neutral grayscale). Committed PNGs are in the repo, so normal app builds do not need this script.
+
 ## Project Layout
 
 ```
 .
-├── DshMobile.xcodeproj/       # Xcode project (generated by XcodeGen and committed)
+├── DshMobile.xcodeproj/         # Xcode project (generated by XcodeGen and committed)
 ├── DshMobile/
-│   ├── App/                   # Entry point, theme, shared components, Markdown renderer, settings, English strings
-│   ├── Models/                # Session / timeline / file / host models and JSONValue
-│   ├── Networking/            # APIClient, StreamClient (WebSocket), LanDiscovery (Bonjour),
-│   │                          # FileDownload (streaming / disk download, progress & limits), KeychainStore
-│   ├── State/                 # AppState (core state) + AppState+Connection/WebSocket/Sessions/
-│   │                          # Pairing/Schedules/Devices (domain extensions), TimelineBuilder
-│   ├── Views/                 # Home / Timeline / ResultViewer / FileViewer / MediaPlayer /
-│   │                          # SyntaxHighlight / Settings / Pairing / QRScanner / Jobs / ...
-│   ├── Assets.xcassets/       # AppIcon (light / dark / tinted), AccentColor, LaunchBackground
-│   ├── en.lproj/, zh-Hans.lproj/  # Localized InfoPlist strings
-│   ├── PrivacyInfo.xcprivacy  # Privacy manifest (no tracking, no data collection, UserDefaults CA92.1)
+│   ├── App/                     # Entry point, theme, shared components, Markdown, settings, speech, English strings
+│   ├── Models/                  # Session / timeline / file / host / plugin / schedule models
+│   ├── Networking/              # APIClient, StreamClient (WS), LanDiscovery, FileDownload, KeychainStore
+│   ├── State/                   # AppState + Connection / WebSocket / Sessions / Pairing / Schedules / Plugins extensions
+│   ├── Views/                   # Home / Timeline / Schedules / Plugins / Settings / FileViewer / MediaPlayer / …
+│   ├── Assets.xcassets/         # M Whale AppIcon (light / dark / tinted), AccentColor, LaunchBackground
+│   ├── en.lproj/, zh-Hans.lproj/
+│   ├── PrivacyInfo.xcprivacy    # No tracking, no data collection, UserDefaults CA92.1
 │   └── Info.plist
-├── DshMobileUITests/          # XCUITest acceptance suite
-├── ARCHITECTURE.md            # Architecture: layers, data flow, channels, approvals, testing
-├── tools/make_app_icon.py     # Reproducible app icon generator (PIL + numpy)
-├── docs/screenshots/          # README screenshots
-└── project.yml                # XcodeGen project definition
+├── DshMobileTests/              # Swift XCTest unit tests (38)
+├── DshMobileUITests/            # XCUITest acceptance suite (29)
+├── dsh-mobile-gateway/          # DSH desktop gateway plugin (Node, MIT, 92 tests)
+│   ├── index.js / client.js     # Host entry + desktop "Phone access" settings panel
+│   ├── src/                     # gateway / LAN / Tailscale / bridge / WS / routes / security & storage
+│   ├── mock/                    # Offline mock host and sample files (UI tests / local dev)
+│   ├── test/                    # node:test contract / unit / channel tests
+│   └── README.md                # Install, config, complete API reference and security notes
+├── tools/app-icon/              # Vector sources for light / dark / tinted AppIcon
+├── tools/make_app_icon.py       # SVG → 1024px PNG / rounded preview / validation
+├── ARCHITECTURE.md              # Architecture and data flow
+├── docs/screenshots/            # README screenshots
+└── project.yml                  # XcodeGen project definition
 ```
 
-Architecture overview: [ARCHITECTURE.md](ARCHITECTURE.md).
+More architecture detail: [ARCHITECTURE.md](ARCHITECTURE.md). Gateway API and security notes: [dsh-mobile-gateway/README.md](dsh-mobile-gateway/README.md).
 
 ## Connection & Security Notes
 
-- **Pairing & token**: after pairing, the desktop gateway issues a device token which the app stores in the iOS Keychain (`KeychainStore`). REST calls use `Authorization: Bearer`; `GET /files/raw` and the WebSocket handshake follow the existing authentication conventions. Devices can be revoked from the desktop at any time.
-- **Plaintext on LAN**: to keep home-LAN setup simple, LAN connections use plain HTTP / WebSocket (`NSAllowsArbitraryLoads`). Use it only on networks you trust; for remote access, Tailscale (WireGuard-encrypted) is recommended.
-- **Minimal data**: the app bundles no analytics, ads or third-party SDKs and collects no data. Sessions and files only travel between your iPhone and your own dsh host. See `DshMobile/PrivacyInfo.xcprivacy`.
-- **Permissions**: Camera is used only to scan the pairing QR code; Local Network is used only for Bonjour discovery of and connection to your dsh host.
+- **Pairing & token**: after pairing the desktop gateway issues a device token stored in the iOS Keychain (`KeychainStore`). REST uses `Authorization: Bearer`; `GET /files/raw` and the WebSocket follow their respective token conventions. Revoke one or all devices from the desktop at any time
+- **Plaintext on LAN**: LAN connections use plain HTTP / WebSocket (`NSAllowsArbitraryLoads`); use only on networks you trust. For remote access, Tailscale (WireGuard-encrypted) is recommended
+- **Gateway boundaries**: six-digit pairing codes live five minutes, are single-use and stored only as hashes; device tokens and pairing codes never reach logs; file access is fenced to workspace roots and `~/.dsh/artifacts`; admin routes accept only loopback or the host-origin desktop panel; host settings writes are limited to the `permission.defaultPreset` and `agent-default-model` whitelist
+- **Minimal data**: no analytics, ads or third-party SDKs; data travels only between your own iPhone and your dsh host. See `DshMobile/PrivacyInfo.xcprivacy`
+- **Permissions**: Camera only scans the pairing QR code; Local Network only discovers and connects to the dsh host; Microphone / Speech only power voice input
 
 ## Testing
 
-`DshMobileTests` contains 29 unit tests covering timeline functions (stage-reply folding, retries and timing, at most three key steps, stale live-stream suppression), dsh title derivation, permission mapping and theme/send preferences. `DshMobileUITests` is an end-to-end XCUITest acceptance suite (17 tests: pairing, sessions, approvals, compact process sheet, session defaults, file preview, syntax highlighting, media playback, download limits, settings persistence, etc.). It expects a mock gateway and launch arguments (`-uitest-*`). The mock gateway lives outside this repository, so to run the full suite after cloning you need to wire up your own gateway or mock.
+Current coverage: **38** Swift unit tests (`DshMobileTests`), **29** XCUITest acceptance cases (`DshMobileUITests`) and **92** gateway Node tests (`dsh-mobile-gateway/test`).
 
 ```bash
+# Gateway: unit / contract / channel tests (no external services)
+cd dsh-mobile-gateway && npm test
+
+# Terminal 1: start the UI-test mock gateway on 127.0.0.1:30800
+cd dsh-mobile-gateway && DSH_MOBILE_LAN=0 npm run mock
+
+# Terminal 2, from the repo root: run iOS unit + XCUITests (with the mock running)
 xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
   -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
 ```
+
+`DshMobileTests` covers timeline pure functions, title derivation, permission mapping, preference persistence, grouping and swipe navigation. `DshMobileUITests` uses `-uitest-*` launch arguments against the in-repo mock gateway for pairing, sessions, approvals, the compact process sheet, settings and defaults, plugin management, file previews, media playback, edge swipes, expanding composer, pinning and the 0.4.19 global-consistency screenshot case.
 
 ## Roadmap
 
@@ -187,10 +234,10 @@ xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
 - [x] File tree and code / image / PDF / HTML / audio-video preview
 - [x] Syntax highlighting, streaming media playback, large-file progress and limits
 - [x] Three font sizes and Chinese / English switching
-- [x] App icons (including dark / tinted), privacy manifest, TestFlight readiness
+- [x] App icon (M Whale · Cobalt Leap, including dark / tinted), privacy manifest, TestFlight readiness
+- [x] **Open-source the companion gateway plugin** (`dsh-mobile-gateway`, now in this repo under MIT)
 - [ ] Public TestFlight beta
-- [ ] Open-source the companion gateway plugin
 
 ## License
 
-Released under the [MIT License](LICENSE).
+The iOS client and gateway plugin are released under the [MIT License](LICENSE); the gateway directory also includes its own [LICENSE](dsh-mobile-gateway/LICENSE). DeepSeek, DeepSeek Harness and related marks belong to their respective owners; this is an unofficial community client.

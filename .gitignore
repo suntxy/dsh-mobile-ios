@@ -31,3 +31,7 @@ fastlane/test_output
 # Local tooling
 *.log
 .env
+
+# DSH gateway plugin build artefacts
+node_modules/
+*.tgz

@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>dsh mobile</title>
+<style>
+  :root { --bg:#07080c; --surface:#0f1117; --surface-2:#161922; --line:rgba(255,255,255,.08); --text:#e9ecf3; --muted:#8991a3; --accent:#4d6bfe; --accent-ink:#9db0ff; --green:#30d158; --amber:#ff9f0a; --red:#ff453a; --purple:#bf5af2; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, "PingFang SC", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: rgba(7,8,12,.86); backdrop-filter: blur(14px); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .pill.green { color: var(--green); border-color: rgba(48,209,88,.45); } .pill.amber { color: var(--amber); border-color: rgba(255,159,10,.45); } .pill.red { color: var(--red); border-color: rgba(255,69,58,.45); }
+  button { font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.green { border-color: rgba(48,209,88,.5); color: var(--green); } button.red { border-color: rgba(255,69,58,.5); color: var(--red); } button.amber { border-color: rgba(255,159,10,.5); color: var(--amber); }
+  button:disabled { opacity: .45; }
+  input, textarea { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; outline: none; }
+  input:focus, textarea:focus { border-color: rgba(77,107,254,.6); }
+  main { flex: 1; overflow-y: auto; padding: 14px 14px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .muted { color: var(--muted); font-size: 13px; } .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .composer { display: flex; gap: 8px; align-items: flex-end; }
+  .composer textarea { resize: none; min-height: 42px; max-height: 120px; }
+  .msg { border-radius: 14px; padding: 10px 12px; max-width: 92%; white-space: pre-wrap; word-break: break-word; }
+  .msg.user { align-self: flex-end; background: rgba(77,107,254,.2); border: 1px solid rgba(77,107,254,.35); }
+  .msg.assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--line); }
+  .tool { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .tool .name { font-weight: 600; font-size: 14px; }
+  .tool pre { margin: 0; font-size: 12.5px; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+  .approval { border: 1px solid rgba(255,159,10,.55); background: rgba(255,159,10,.08); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .approval .risk { color: var(--amber); font-size: 12px; font-weight: 600; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  .sess { display: flex; flex-direction: column; gap: 2px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+  .sess:active { background: var(--surface-2); }
+  .sess .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(20,22,30,.94); border: 1px solid var(--line); padding: 8px 14px; border-radius: 999px; font-size: 13px; z-index: 20; max-width: 86vw; text-align: center; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">dsh mobile</h1>
+  <span id="conn" class="pill">连接中…</span>
+  <button id="back" class="hidden">返回</button>
+</header>
+<main id="main"></main>
+<script>
+(function () {
+  'use strict'
+  var VERSION = '__GATEWAY_VERSION__', API_VERSION = '__API_VERSION__'
+  var store = {
+    get: function (k) { try { return JSON.parse(localStorage.getItem('dshm.' + k) || 'null') } catch (e) { return null } },
+    set: function (k, v) { try { localStorage.setItem('dshm.' + k, JSON.stringify(v)) } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem('dshm.' + k) } catch (e) {} },
+  }
+  var state = {
+    host: store.get('host') || '', token: store.get('token') || '', me: store.get('me') || null,
+    sessions: [], sessionId: null, session: null, events: [], chunks: {}, pending: [], text: '',
+    ws: null, wsFrame: 0, conn: 'connecting', streamText: '', streamReasoning: '',
+  }
+  var $ = function (id) { return document.getElementById(id) }
+  // When served behind a sub-path mount (e.g. Tailscale /dsh-mobile/m) keep API + WS under the same prefix;
+  // on a LAN root URL (/m) the prefix is empty and the same-origin base is just location.origin.
+  function mountBase() {
+    try {
+      var p = (location.pathname || '/').replace(/\/m(?:\/index\.html)?\/?$/, '')
+      p = p.replace(/\/+$/, '')
+      return p === '/' ? '' : p
+    } catch (e) { return '' }
+  }
+  var MOUNT = mountBase()
+  function sameOriginBase() { return location.origin + MOUNT }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] }) }
+  function toast(msg, ms) { var el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; document.body.appendChild(el); setTimeout(function () { el.remove() }, ms || 1800) }
+  function toastText() { var el = document.querySelector('.toast'); return el ? el.textContent : '' }
+  function errorText(err) { return (err && (err.message || err.code)) || '请求失败' }
+
+  function api(method, path, body, opts) {
+    opts = opts || {}
+    var headers = { 'content-type': 'application/json' }
+    if (state.token) headers.authorization = 'Bearer ' + state.token
+    return fetch(MOUNT + '/mobile-api/v1' + path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
+      .then(function (res) {
+        return res.text().then(function (text) {
+          var json = null; try { json = text ? JSON.parse(text) : null } catch (e) {}
+          if (res.status === 401 && !opts.noAuthRedirect) { signOut('登录已失效，请重新配对'); }
+          if (!res.ok) { var err = new Error((json && json.error && json.error.message) || ('HTTP ' + res.status)); err.code = json && json.error && json.error.code; err.status = res.status; throw err }
+          return json
+        })
+      })
+  }
+
+  function setConn(kind, label) {
+    state.conn = kind
+    var el = $('conn'); if (!el) return
+    el.textContent = label; el.className = 'pill ' + (kind === 'online' ? 'green' : kind === 'reconnecting' || kind === 'connecting' ? 'amber' : 'red')
+  }
+
+  // ------------------------------------------------------------- rendering
+  function render() {
+    var main = $('main'), back = $('back')
+    if (!state.token) { back.classList.add('hidden'); renderPair(main); return }
+    if (state.sessionId) { back.classList.remove('hidden'); renderSession(main); return }
+    back.classList.add('hidden'); renderList(main)
+  }
+
+  function renderPair(main) {
+    $('title').textContent = '配对 dsh mobile'
+    main.innerHTML =
+      '<div class="card">' +
+        '<div style="font-weight:600;font-size:17px">连接到 Mac 上的 DeepSeek Harness</div>' +
+        '<div class="muted">在桌面端「设置 → 手机连接」生成配对码，输入 6 位数字即可。手机与 Mac 在同一 Wi‑Fi 时可通过局域网直连（明文 HTTP），也可经 Tailscale 从外网连接。</div>' +
+        '<div id="pairStep1"><input id="code" inputmode="numeric" maxlength="6" placeholder="6 位配对码" class="mono" style="font-size:24px;letter-spacing:8px;text-align:center"></div>' +
+        '<div id="pairStep2" class="hidden"><input id="hostInput" placeholder="http://192.168.1.10:30800 或 https://your-mac.tailnet.ts.net/dsh-mobile" class="mono"></div>' +
+        '<div class="row"><button id="doPair" class="primary grow">配对</button><button id="toggleHost">切换主机</button></div>' +
+        '<div id="pairErr" class="muted"></div>' +
+      '</div>' +
+      '<div class="card"><div class="muted">当前主机：<span class="mono">' + esc(state.host || sameOriginBase()) + '</span></div>' +
+      '<div class="muted">这是网关的移动网页兜底页；完整体验（流式时间线、内联审批、结果查看、文件与 diff）请使用 iOS App。网关 v' + esc(VERSION) + ' · API v' + esc(API_VERSION) + '</div></div>'
+    $('toggleHost').onclick = function () { $('pairStep2').classList.toggle('hidden') }
+    $('doPair').onclick = function () {
+      var code = ($('code').value || '').replace(/\D/g, '')
+      var host = ($('hostInput').value || '').trim().replace(/\/+$/, '')
+      if (code.length !== 6) { $('pairErr').textContent = '请输入 6 位配对码'; return }
+      $('pairErr').textContent = ''
+      var target = host || state.host || sameOriginBase()
+      fetch(target + '/mobile-api/v1/pair/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code, deviceName: 'dsh mobile web' }) })
+        .then(function (res) { return res.json().then(function (j) { if (!res.ok) throw new Error((j.error && j.error.message) || '配对失败'); return j }) })
+        .then(function (j) {
+          state.host = target; state.token = j.token; state.me = j.me
+          store.set('host', state.host); store.set('token', state.token); store.set('me', state.me)
+          toast('配对成功，设备：' + j.deviceName)
+          return refreshList().then(function () { connectWs(); render() })
+        }).catch(function (e) { $('pairErr').textContent = errorText(e) })
+    }
+  }
+
+  function signOut(msg) {
+    state.token = ''; state.me = null; state.sessionId = null; state.sessions = []
+    store.del('token'); store.del('me')
+    if (state.ws) { try { state.ws.close() } catch (e) {} state.ws = null }
+    if (msg) toast(msg, 2200)
+    render()
+  }
+
+  function renderList(main) {
+    $('title').textContent = '会话'
+    var hostName = (state.me && state.me.host && state.me.host.name) || 'dsh host'
+    var html = '<div class="card">' +
+      '<div class="row"><div class="grow mono muted">' + esc(hostName) + ' · ' + esc((state.me && state.me.deviceName) || '') + '</div><span class="pill">' + esc(state.me && state.me.host && state.me.host.mock ? 'MOCK' : 'v' + VERSION) + '</span></div>' +
+      '<div class="composer"><textarea id="newInput" rows="1" placeholder="交给 dsh 做点什么…（直接开新任务）"></textarea><button id="newSend" class="primary">发送</button></div>' +
+      '<div id="newNote" class="muted"></div></div>'
+    html += '<div class="row"><button id="refresh" class="grow">刷新</button><button id="signout">解除本机配对</button></div>'
+    if (!state.sessions.length) html += '<div class="empty">还没有会话。在上方输入一句话即可开始。</div>'
+    state.sessions.forEach(function (s) {
+      html += '<div class="sess" data-id="' + esc(s.sessionId) + '">' +
+        '<div class="t">' + esc(s.title || '未命名会话') + '</div>' +
+        '<div class="muted" style="display:flex;gap:6px;align-items:center">' +
+        (s.running ? '<span class="pill amber">运行中</span>' : '') +
+        (s.approvalPolicy === 'auto' ? '<span class="pill green">免确认</span>' : '') +
+        (s.pendingApprovalCount ? '<span class="pill amber">待确认 ' + s.pendingApprovalCount + '</span>' : '') +
+        '<span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.cwd || '') + '</span></div></div>'
+    })
+    main.innerHTML = html
+    $('newSend').onclick = createFromCompose
+    $('refresh').onclick = function () { refreshList().then(function () { render() }) }
+    $('signout').onclick = function () { signOut('已解除本机配对') }
+    main.querySelectorAll('.sess').forEach(function (el) {
+      el.onclick = function () { openSession(el.getAttribute('data-id')) }
+    })
+  }
+
+  function createFromCompose() {
+    var text = ($('newInput').value || '').trim()
+    if (!text) return
+    $('newSend').disabled = true; $('newNote').textContent = '创建会话…'
+    api('POST', '/sessions', { text: text }).then(function (res) {
+      state.sessionId = res.session.sessionId; state.session = res.session; state.events = []; state.streamText = ''; state.streamReasoning = ''
+      return loadSessionEvents().then(function () { render(); connectWs() })
+    }).catch(function (e) { $('newSend').disabled = false; $('newNote').textContent = errorText(e) })
+  }
+
+  function refreshList() {
+    if (!state.token) return Promise.resolve()
+    return api('GET', '/sessions').then(function (r) { state.sessions = r.sessions || [] }, function () {})
+  }
+
+  function loadSessionEvents() {
+    return api('GET', '/sessions/' + encodeURIComponent(state.sessionId) + '/events?limit=200').then(function (page) {
+      state.events = page.events || []
+      return api('GET', '/sessions/' + encodeURIComponent(state.sessionId))
+    }).then(function (r) {
+      state.session = r.session; state.pending = r.pendingApprovals || []
+    }).catch(function (e) { toast(errorText(e)) })
+  }
+
+  function openSession(id) {
+    state.sessionId = id; state.events = []; state.pending = []; state.streamText = ''; state.streamReasoning = ''; state.session = null
+    render()
+    loadSessionEvents().then(function () { render(); subscribe() })
+  }
+
+  function approvalOf(aid) { for (var i = 0; i < state.pending.length; i++) if (state.pending[i].aid === aid) return state.pending[i]; return null }
+
+  function renderSession(main) {
+    var s = state.session || {}
+    $('title').textContent = s.title || '会话'
+    var evs = state.events.filter(function (e) { return e.type !== 'assistant/message' || !hasToolCall(e) })
+    // Build blocks in stream order from durable events.
+    var seenCalls = {}, items = []
+    state.events.forEach(function (ev) {
+      if (ev.type === 'user/message') items.push({ kind: 'user', text: textOf(ev.data && ev.data.content) })
+      else if (ev.type === 'assistant/message') { var t = textOf(ev.data && ev.data.message && ev.data.message.content); if (t) items.push({ kind: 'assistant', text: t }) }
+      else if (ev.type === 'tool/call') {
+        var d = ev.data || {}; seenCalls[d.callId] = true
+        items.push({ kind: 'tool', seq: ev.seq, name: d.name, command: d.command || '', result: null, status: 'waiting' })
+      } else if (ev.type === 'tool/result') {
+        var msg = (ev.data && ev.data.message) || {}; var cid = msg.toolCallId
+        var item = null
+        for (var i = items.length - 1; i >= 0; i--) { if (items[i].kind === 'tool' && items[i].callId === cid) { item = items[i]; break } }
+        if (!item) { item = { kind: 'tool', name: 'tool', command: '', status: 'done' }; items.push(item) }
+        item.callId = cid
+        item.result = { rid: ev.data && ev.data.resultId, text: textOf(msg.content), isError: !!msg.isError, seq: ev.seq }
+        item.status = msg.isError ? 'error' : 'done'
+        item.meta = ev.data && ev.data.meta || {}
+      } else if (ev.type === 'turn/end') { items.push({ kind: 'divider', text: (ev.data && ev.data.reason && ev.data.reason.kind) || 'end' }) }
+    })
+    // reconcile tool items with callId
+    var callSeqQueue = []
+    state.events.forEach(function (ev) { if (ev.type === 'tool/call') callSeqQueue.push(ev.data && ev.data.callId) })
+    var ci = 0
+    items.forEach(function (it) { if (it.kind === 'tool' && !it.callId) { it.callId = callSeqQueue[ci] } if (it.kind === 'tool') ci++ })
+
+    var html = ''
+    if (!items.length && !state.events.length) html += '<div class="empty">加载中…</div>'
+    items.forEach(function (it) {
+      if (it.kind === 'user') html += '<div class="msg user">' + esc(it.text) + '</div>'
+      else if (it.kind === 'assistant') html += '<div class="msg assistant">' + esc(it.text) + '</div>'
+      else if (it.kind === 'divider') html += '<div class="muted" style="text-align:center;font-size:12px">— ' + esc(it.text) + ' —</div>'
+      else if (it.kind === 'tool') {
+        var pend = state.pending.filter(function (a) { return a.callId && a.callId === it.callId })
+        html += '<div class="tool" data-tool="' + esc(it.callId || '') + '">' +
+          '<div class="row"><span class="name mono">' + esc(it.name) + '</span>' +
+          (it.status === 'error' ? '<span class="pill red">失败</span>' : it.status === 'done' ? '<span class="pill green">完成</span>' : '<span class="pill amber">运行中</span>') +
+          (it.meta && it.meta.exitCode !== undefined ? '<span class="pill">exit ' + esc(it.meta.exitCode) + '</span>' : '') +
+          (it.meta && it.meta.durationMs !== undefined ? '<span class="pill">' + esc(it.meta.durationMs) + ' ms</span>' : '') + '</div>' +
+          (it.command ? '<pre class="mono">' + esc(it.command) + '</pre>' : '') +
+          (it.result ? '<button data-open-result="' + esc(it.result.rid || '') + '">查看完整输出</button><pre class="mono" data-result-text style="max-height:120px;overflow:hidden">' + esc(String(it.result.text || '').slice(0, 600)) + '</pre>' : '') +
+          pend.map(function (a) { return approvalHtml(a) }).join('') +
+          '</div>'
+      }
+    })
+    if (state.streamText || state.streamReasoning) {
+      html += '<div class="msg assistant">' + (state.streamReasoning ? '<div class="muted" style="margin-bottom:6px">思考：' + esc(state.streamReasoning.slice(-400)) + '</div>' : '') + esc(state.streamText) + (state.session && state.session.running ? ' ▌' : '') + '</div>'
+    }
+    // pending approvals without matching tool item (e.g. history not yet loaded)
+    state.pending.forEach(function (a) {
+      var found = items.some(function (it) { return it.kind === 'tool' && it.callId && it.callId === a.callId })
+      if (!found) html += '<div class="approval" data-aid="' + esc(a.aid) + '">' + approvalInner(a) + '</div>'
+    })
+    main.innerHTML = html + '<div id="anchor"></div>' +
+      '<div class="card" style="position:sticky;bottom:0">' +
+      '<div class="row"><span class="pill ' + (s.approvalPolicy === 'auto' ? 'green' : '') + '">' + (s.approvalPolicy === 'auto' ? '免确认 · 直接执行' : '逐次确认') + '</span>' +
+      (s.running ? '<span class="pill amber">运行中</span>' : '') +
+      '<span class="grow mono muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((s.model && (s.model.provider + '/' + s.model.model)) || '') + '</span></div>' +
+      '<div class="composer"><textarea id="input" rows="1" placeholder="' + (s.running ? '插话…（运行中发送即插话）' : '发送指令…') + '"></textarea>' +
+      (s.running ? '<button id="stop" class="red">停止</button>' : '') + '<button id="send" class="primary">发送</button></div>' +
+      '<div class="muted" style="font-size:12px">移动网页为精简版：完整内联审批 / 文件 / diff 查看请用 iOS App。</div></div>'
+    bindSessionHandlers(main)
+    main.scrollTop = main.scrollHeight
+  }
+
+  function approvalHtml(a) {
+    return '<div class="approval" data-aid="' + esc(a.aid) + '">' + approvalInner(a) + '</div>'
+  }
+  function approvalInner(a) {
+    return '<div class="row"><span class="risk">' + esc(a.risk || '需要确认') + '</span><span class="mono muted">' + esc(a.tool || '') + '</span></div>' +
+      (a.command ? '<pre class="mono" style="white-space:pre-wrap;word-break:break-word;margin:0">' + esc(a.command) + '</pre>' : '') +
+      (a.reason ? '<div class="muted">' + esc(a.reason) + '</div>' : '') +
+      '<div class="row"><button class="green" data-decide="allow" data-aid="' + esc(a.aid) + '">允许一次</button>' +
+      '<button class="amber" data-decide="allow_session" data-aid="' + esc(a.aid) + '">本次会话允许</button>' +
+      '<button class="red" data-decide="deny" data-aid="' + esc(a.aid) + '">拒绝</button></div>' +
+      '<div class="muted" style="font-size:12px">单击即生效 · 不弹二次确认</div>'
+  }
+
+  function bindSessionHandlers(main) {
+    var sendBtn = document.getElementById('send'), stopBtn = document.getElementById('stop'), input = document.getElementById('input')
+    if (sendBtn) sendBtn.onclick = sendInput
+    if (stopBtn) stopBtn.onclick = function () {
+      api('POST', '/sessions/' + encodeURIComponent(state.sessionId) + '/cancel', {}).then(function () { toast('已请求停止') }).catch(function (e) { toast(errorText(e)) })
+    }
+    if (input) input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendInput() } })
+    main.querySelectorAll('[data-decide]').forEach(function (btn) {
+      btn.onclick = function () {
+        var aid = btn.getAttribute('data-aid'), decision = btn.getAttribute('data-decide')
+        btn.disabled = true
+        api('POST', '/sessions/' + encodeURIComponent(state.sessionId) + '/approvals/' + encodeURIComponent(aid), { decision: decision }).then(function (res) {
+          state.pending = state.pending.filter(function (a) { return a.aid !== aid })
+          toast(res.alreadyDecided ? '已处理过（幂等）' : decision === 'deny' ? '已拒绝' : decision === 'allow_session' ? '已允许（本次会话）' : '已允许')
+          return loadSessionEvents().then(render)
+        }).catch(function (e) { btn.disabled = false; toast(errorText(e)) })
+      }
+    })
+    main.querySelectorAll('[data-open-result]').forEach(function (btn) {
+      btn.onclick = function () { openResult(btn.getAttribute('data-open-result')) }
+    })
+  }
+
+  function sendInput() {
+    var input = document.getElementById('input'); if (!input) return
+    var text = (input.value || '').trim(); if (!text) return
+    input.value = ''
+    var running = !!(state.session && state.session.running)
+    api('POST', '/sessions/' + encodeURIComponent(state.sessionId) + '/input', { text: text, mode: running ? 'steer' : 'queue' }).then(function () {
+      if (running) toast('已插话')
+    }).catch(function (e) { toast(errorText(e)); input.value = text })
+  }
+
+  function textOf(content) {
+    if (typeof content === 'string') return content
+    if (!Array.isArray(content)) return ''
+    return content.map(function (b) { return b && b.type === 'text' ? String(b.text || '') : (b && b.type === 'reasoning' ? '' : '') }).filter(Boolean).join('\n')
+  }
+  function hasToolCall(ev) { var c = ev.data && ev.data.message && ev.data.message.content; return Array.isArray(c) && c.some(function (b) { return b && b.type === 'tool-call' }) }
+
+  function openResult(rid) {
+    if (!rid) return
+    var box = document.createElement('div'); box.className = 'card'
+    box.innerHTML = '<div class="row"><b class="grow">结果 ' + esc(rid) + '</b><button data-close>关闭</button></div><pre class="mono" id="resultBody" style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:12px">加载中…</pre><div class="row"><button id="moreLines" class="grow">加载更多</button></div>'
+    var offset = 0, all = []
+    function load(more) {
+      api('GET', '/sessions/' + encodeURIComponent(state.sessionId) + '/results/' + encodeURIComponent(rid) + '?offset=' + offset + '&limit=400').then(function (res) {
+        var lines = res.page.lines.map(function (l) { return l.n + '  ' + l.text })
+        all = more ? all.concat(lines) : lines
+        offset = res.page.nextOffset
+        document.getElementById('resultBody').textContent = all.join('\n')
+        var more2 = document.getElementById('moreLines')
+        if (more2) { more2.disabled = res.page.eof; more2.textContent = res.page.eof ? '已到末尾（共 ' + res.page.totalLines + ' 行）' : '加载更多（' + offset + '/' + res.page.totalLines + '）' }
+      }).catch(function (e) { document.getElementById('resultBody').textContent = errorText(e) })
+    }
+    box.querySelector('[data-close]').onclick = function () { box.remove() }
+    box.querySelector('#moreLines').onclick = function () { load(true) }
+    $('main').appendChild(box)
+    load(false)
+  }
+
+  // ------------------------------------------------------------- websocket
+  function connectWs() {
+    if (!state.token) return
+    if (state.ws && (state.ws.readyState === 0 || state.ws.readyState === 1)) return
+    setConn('connecting', '连接中…')
+    var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + MOUNT + '/mobile-api/v1/stream?token=' + encodeURIComponent(state.token)
+    if (state.wsFrame) url += '&since=' + state.wsFrame
+    var ws
+    try { ws = new WebSocket(url) } catch (e) { setConn('offline', '不可达'); return }
+    state.ws = ws
+    ws.onopen = function () { setConn('online', '已连接'); subscribe() }
+    ws.onclose = function (ev) {
+      if (state.ws === ws) state.ws = null
+      if (ev.code === 4001) { signOut('设备已被桌面端吊销'); return }
+      setConn(state.token ? 'reconnecting' : 'offline', state.token ? '重连中…' : '未配对')
+      if (state.token) setTimeout(function () { connectWs() }, 1500)
+    }
+    ws.onerror = function () { setConn('reconnecting', '连接异常') }
+    ws.onmessage = function (m) { try { onFrame(JSON.parse(m.data)) } catch (e) {} }
+  }
+  function wsSend(obj) { try { if (state.ws && state.ws.readyState === 1) { state.ws.send(JSON.stringify(obj)); return true } } catch (e) {} return false }
+  function subscribe() {
+    if (!state.sessionId || !state.ws || state.ws.readyState !== 1) return
+    wsSend({ type: 'subscribe', sessionId: state.sessionId })
+  }
+  function frameSeq(f) { return typeof f.seq === 'number' && f.seq > state.wsFrame ? (state.wsFrame = f.seq) : state.wsFrame }
+
+  function onFrame(f) {
+    if (typeof f.seq === 'number' && f.seq > state.wsFrame) state.wsFrame = f.seq
+    if (f.type === 'ping') { wsSend({ type: 'pong', ts: f.ts }); return }
+    if (f.type === 'snapshot') {
+      var d = f.data || {}
+      if (d.me) { state.me = d.me; store.set('me', d.me); if (!state.me.permissions || !state.me.allowInput) {} }
+      if (!state.sessionId) { state.sessions = (d.sessions || []).filter(function (s) { return !s.archived }); if (!state.token) render(); else if (!state.wsFrame) render() }
+      return
+    }
+    if (f.type === 'sessions') { var list = (f.data && f.data.sessions) || []; list = list.filter(function (s) { return !s.archived }); state.sessions = list; if (!state.sessionId) renderList($('main')); return }
+    if (f.type === 'session' && f.data && f.data.session) {
+      var s = f.data.session
+      if (s.sessionId === state.sessionId) { state.session = Object.assign({}, state.session || {}, s) }
+      state.sessions = state.sessions.map(function (x) { return x.sessionId === s.sessionId ? Object.assign({}, x, s) : x })
+      return
+    }
+    if (f.type === 'resync') { restoreSession(); return }
+    if (f.type === 'error' && f.sessionId === state.sessionId) { toast(f.data && f.data.message || '流错误'); return }
+    if (!state.sessionId || f.sessionId !== state.sessionId) {
+      if (f.type === 'approval' && f.data && f.data.approval) { state.sessions = state.sessions.map(function (x) { return x.sessionId === f.sessionId ? Object.assign({}, x, { pendingApprovalCount: (x.pendingApprovalCount || 0) + 1 }) : x }) }
+      return
+    }
+    if (f.type === 'chunk' && f.data && f.data.frame) {
+      var fr = f.data.frame
+      if (fr.type === 'start') { state.streamReasoning = '' }
+      else if (fr.type === 'chunk' && fr.chunk) {
+        var c = fr.chunk
+        if (c.type === 'reasoning-delta') state.streamReasoning += c.text || ''
+        else if (c.type === 'text-delta') state.streamText += c.text || ''
+        else if (c.type === 'block-start' && c.blockType === 'text') state.streamText = ''
+        scheduleRender()
+      }
+      return
+    }
+    if (f.type === 'approval' && f.data && f.data.approval) {
+      var ap = f.data.approval
+      if (ap.sessionId !== state.sessionId) return
+      if (!approvalOf(ap.aid)) state.pending.push(ap)
+      renderSession($('main')); return
+    }
+    if (f.type === 'approval_resolved' && f.data) {
+      var a = f.data.approval || {}
+      state.pending = state.pending.filter(function (x) { return x.aid !== a.aid })
+      return
+    }
+    if (f.type === 'event' && f.data && f.data.event) {
+      var ev = f.data.event
+      state.events.push(ev)
+      if (ev.type === 'assistant/message' || ev.type === 'turn/end') {
+        if (ev.type === 'turn/end') { state.streamText = ''; state.streamReasoning = '' }
+        scheduleRender(true)
+      } else if (ev.type === 'tool/call' || ev.type === 'tool/result' || ev.type === 'user/message') {
+        state.streamText = ''; state.streamReasoning = ''
+        scheduleRender(true)
+      }
+      if (ev.type === 'turn/end') { if (state.session) state.session.running = false; api('GET', '/sessions/' + encodeURIComponent(state.sessionId)).then(function (r) { state.session = r.session; state.pending = r.pendingApprovals || []; scheduleRender() }, function () {}) }
+    }
+  }
+
+  function restoreSession() {
+    if (!state.sessionId) return
+    loadSessionEvents().then(function () { render(); subscribe() })
+  }
+
+  var renderTimer = null
+  function scheduleRender(force) {
+    if (renderTimer) return
+    renderTimer = setTimeout(function () {
+      renderTimer = null
+      if (!state.sessionId) return
+      renderSession($('main'))
+    }, force ? 30 : 60)
+  }
+
+  // ------------------------------------------------------------- boot
+  $('back').onclick = function () {
+    state.sessionId = null; state.session = null; state.events = []; state.pending = []; state.streamText = ''
+    render(); refreshList().then(function () { if (!state.sessionId) render() })
+  }
+  function boot() {
+    if (state.token) {
+      api('GET', '/me').then(function (me) { state.me = me; store.set('me', me); setConn('connecting', '连接中…'); return refreshList() }).then(function () { render(); connectWs() })
+        .catch(function () { setConn('offline', '不可达'); render() })
+    } else { setConn('offline', '未配对'); render() }
+  }
+  window.addEventListener('online', function () { if (state.token) connectWs() })
+  window.addEventListener('offline', function () { setConn('offline', '离线') })
+  boot()
+})()
+</script>
+</body>
+</html>

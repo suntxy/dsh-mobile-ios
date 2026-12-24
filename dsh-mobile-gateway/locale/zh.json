@@ -1,0 +1,7 @@
+{
+  "name": "手机连接",
+  "description": "iPhone 远程访问 DeepSeek Harness：固定回环网关 + Tailscale HTTPS + 设备配对；审批内联一键生效，支持跟随宿主免确认、结果与文件查看、变更 diff。",
+  "settings": {
+    "section": "手机连接"
+  }
+}

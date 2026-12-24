@@ -1,0 +1,70 @@
+{
+  "name": "dsh-mobile-gateway",
+  "version": "0.4.17",
+  "description": "dsh mobile gateway: fixed loopback API + WebSocket stream + device pairing for the dsh mobile iOS app. Companion to DeepSeek Harness desktop app.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "src",
+    "locale",
+    "README.md"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "ios",
+    "mobile",
+    "gateway",
+    "tailscale",
+    "lan",
+    "bonjour"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ],
+      "platform": "web"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.3.0-rc.3 <0.4.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "mock": "node mock/server.js"
+  },
+  "license": "MIT",
+  "author": "Yuan Sun (suntxy)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/suntxy/dsh-mobile-ios.git",
+    "directory": "dsh-mobile-gateway"
+  },
+  "homepage": "https://github.com/suntxy/dsh-mobile-ios/tree/main/dsh-mobile-gateway#readme",
+  "bugs": {
+    "url": "https://github.com/suntxy/dsh-mobile-ios/issues"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

@@ -2593,4 +2593,52 @@ final class AcceptanceTests: XCTestCase {
         attach("41e-reading-surface-dark")
     }
 
+    // MARK: - 0.4.19 · P2 global consistency screens (home / drawer / schedules / settings / plugins)
+
+    func test29_globalConsistencyScreens() {
+        let title = "全局一致性测试"
+        let seeded = call("POST", "/admin/mock/seed-turns", ["turns": 2, "noise": 0, "title": title])
+        XCTAssertEqual(seeded.status, 200, "seed home fixture")
+        launchAndPair()
+        ensureHome()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 10), "主页")
+        XCTAssertTrue(button("home.groups").exists, "主页分组钮")
+        XCTAssertTrue(button("home.settings").exists, "主页设置钮")
+        attach("42a-home-light")
+
+        // Groups drawer on the neutral light theme.
+        button("home.groups").tap()
+        XCTAssertTrue(button("groups.close").waitForExistence(timeout: 8), "分组抽屉")
+        attach("42b-groups-drawer-light")
+        if button("group.ws:ws_mock").exists { button("group.ws:ws_mock").tap(); usleep(350_000) }
+        attach("42b2-groups-drawer-expanded")
+        button("groups.close").tap()
+
+        // Schedules tasks + results (top pill, segmented capsule, borderless cards).
+        button("tab.schedules").tap()
+        XCTAssertTrue(field("schedule.row.sch_daily_digest").waitForExistence(timeout: 10), "定时任务")
+        attach("42c-schedules-tasks-light")
+        button("schedules.tab.results").tap()
+        XCTAssertTrue(text(containing: "最近运行").waitForExistence(timeout: 10), "定时结果")
+        attach("42d-schedule-results-light")
+        button("schedules.tab.tasks").tap()
+
+        // Settings: borderless grouped cards, neutral rows, appearance + plugins.
+        button("tab.settings").tap()
+        waitFor(button("settings.back"), 10, "设置")
+        attach("42e-settings-light")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "外观")
+        attach("42f-appearance-light")
+        button("settings.appearance.back").tap()
+        waitFor(button("settings.back"), 8, "设置主页")
+        button("settings.row.plugins").tap()
+        XCTAssertTrue(text(containing: "已安装插件").waitForExistence(timeout: 10), "插件页")
+        attach("42g-plugins-light")
+        button("plugins.back").tap()
+        waitFor(button("settings.back"), 8, "设置主页")
+        button("settings.back").tap()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 8), "返回主页")
+    }
+
 }

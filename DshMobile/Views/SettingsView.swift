@@ -87,22 +87,23 @@ struct SettingsView: View {
         HStack(spacing: 8) {
             Button(action: action) {
                 Image(systemName: "chevron.left")
-                    .font(Font.dshScaled(size: 15, weight: .semibold))
-                    .foregroundStyle(Palette.accentInk)
+                    .font(Font.dshScaled(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.text)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                    .background(Circle().fill(Palette.floating))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("返回"))
             .accessibilityIdentifier(backId)
 
-            Text(title).font(Font.dshScaled(size: 18, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+            Text(title).font(Font.dshScaled(size: 17, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
             Spacer(minLength: 4)
             if page == nil { ConnCapsule() }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 4)
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
         .padding(.bottom, 8)
     }
 
@@ -233,22 +234,22 @@ struct SettingsView: View {
     }
 
     private var rowDivider: some View {
-        Rectangle().fill(Palette.line).frame(height: 0.7).padding(.leading, 58)
+        Rectangle().fill(Palette.line).frame(height: 0.7).padding(.leading, 60)
     }
 
     private func settingRow(icon: String, tint: Color, title: String, value: String, identifier: String, destructive: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 11) {
+            HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(tint.opacity(0.14))
-                        .frame(width: 30, height: 30)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(tint.opacity(Palette.isDark ? 0.14 : 0.10))
+                        .frame(width: 32, height: 32)
                     Image(systemName: icon)
                         .font(Font.dshScaled(size: 13, weight: .semibold))
                         .foregroundStyle(destructive ? Palette.red : tint)
                 }
                 Text(title)
-                    .font(Font.dshScaled(size: 14.5, weight: .semibold))
+                    .font(Font.dshScaled(size: 15, weight: .medium))
                     .foregroundStyle(destructive ? Palette.red : Palette.text)
                     .lineLimit(1)
                 Spacer(minLength: 8)
@@ -265,8 +266,8 @@ struct SettingsView: View {
                         .foregroundStyle(Palette.faint)
                 }
             }
-            .padding(.horizontal, 13)
-            .padding(.vertical, 11)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -1384,7 +1385,7 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        Text("dsh mobile 0.4.18 · API v\(app.me?.apiVersion ?? 1)")
+        Text("dsh mobile 0.4.19 · API v\(app.me?.apiVersion ?? 1)")
             .font(Typo.mono(10.5))
             .foregroundStyle(Palette.faint)
             .frame(maxWidth: .infinity)

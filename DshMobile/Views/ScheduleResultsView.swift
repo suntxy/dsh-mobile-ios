@@ -140,10 +140,9 @@ struct ScheduleResultsView: View {
                 }
                 .font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint)
             }
-            .padding(12)
+            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())

@@ -106,11 +106,12 @@ struct HomeView: View {
                 app.showGroups = true
             } label: {
                 Image(systemName: "square.stack.3d.up.fill")
-                    .font(Font.dshScaled(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.muted)
+                    .font(Font.dshScaled(size: 13.5, weight: .semibold))
+                    .foregroundStyle(Palette.text)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                    .background(Circle().fill(Palette.floating))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("分组与会话"))
@@ -118,8 +119,8 @@ struct HomeView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(L10n.t("会话")).font(Font.dshScaled(size: 28, weight: .bold)).foregroundStyle(Palette.text)
-                    if app.hostInfo?.isMock ?? false { Pill(text: "MOCK", tone: .purple) }
+                    Text(L10n.t("会话")).font(Font.dshScaled(size: 26, weight: .bold)).foregroundStyle(Palette.text)
+                    if app.hostInfo?.isMock ?? false { Pill(text: "MOCK", tone: .neutral) }
                 }
                 HStack(spacing: 5) {
                     Text(app.hostInfo?.displayName ?? "dsh host")
@@ -137,11 +138,12 @@ struct HomeView: View {
                 app.mainTab = .settings
             } label: {
                 Image(systemName: "slider.horizontal.3")
-                    .font(Font.dshScaled(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.muted)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                    .font(Font.dshScaled(size: 13.5, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.floating))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("设置"))
@@ -158,7 +160,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             TextField("", text: $draft, prompt: Text(L10n.t("交给 dsh 做点什么…")).foregroundStyle(Palette.muted), axis: .vertical)
                 .lineLimit(1...5)
-                .font(Font.dshScaled(size: 15))
+                .font(Font.dshScaled(size: 16))
                 .foregroundStyle(Palette.text)
                 .focused($composerFocused)
                 .submitLabel(.send)
@@ -194,8 +196,12 @@ struct HomeView: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Palette.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Palette.floating))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(composerFocused ? Palette.accent.opacity(0.32) : Palette.line, lineWidth: composerFocused ? 1 : 0.6)
+        )
+        .shadow(color: Palette.shadow, radius: 16, y: 5)
     }
 
     private func contextChip(icon: String, text: String) -> some View {
@@ -208,7 +214,6 @@ struct HomeView: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
         .background(Capsule().fill(Palette.surface2))
-        .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
     }
 
     @ViewBuilder
@@ -297,10 +302,9 @@ struct HomeView: View {
                 .accessibilityLabel(L10n.t("清除搜索"))
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.surface2))
     }
 
     // MARK: - sections
@@ -432,12 +436,12 @@ struct ActiveSessionCard: View {
                     Image(systemName: "chevron.right").font(Font.dshScaled(size: 11, weight: .semibold)).foregroundStyle(Palette.faint)
                 }
             }
-            .padding(14)
+            .padding(15)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface))
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke((session.pendingCount > 0 ? Palette.amber : Palette.accent).opacity(0.38), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(session.pendingCount > 0 ? Palette.amber.opacity(0.32) : Palette.line, lineWidth: session.pendingCount > 0 ? 1 : 0.6)
             )
         }
         .buttonStyle(PressableStyle())
@@ -533,10 +537,9 @@ struct SessionRow: View {
                     .contentShape(Rectangle())
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 1))
+        .padding(.horizontal, 13)
+        .padding(.vertical, 11)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
         .contextMenu {
             Button { onPin() } label: {
                 Label(session.isPinned ? L10n.t("取消置顶") : L10n.t("置顶会话"),
@@ -580,10 +583,9 @@ struct ArchivedRow: View {
             }
             .buttonStyle(PressableStyle())
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 13)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.surface.opacity(0.7)))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface.opacity(0.55)))
     }
 }
 

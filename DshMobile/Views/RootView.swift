@@ -168,22 +168,27 @@ struct BottomBanner: View {
             ForEach(MainTab.allCases) { tab in
                 let selected = app.mainTab == tab
                 Button {
-                    if app.mainTab != tab { app.mainTab = tab }
+                    if app.mainTab != tab {
+                        Haptics.light()
+                        app.mainTab = tab
+                    }
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: tab.icon)
-                            .font(Font.dshScaled(size: 16, weight: selected ? .semibold : .regular))
+                            .font(Font.dshScaled(size: 17, weight: selected ? .semibold : .regular))
                         Text(tab.label)
                             .font(Font.dshScaled(size: 10.5, weight: selected ? .semibold : .medium))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    .foregroundStyle(selected ? Palette.accentInk : Palette.muted)
+                    // Neutral selection: darker icon/label + a faint neutral wash instead of
+                    // a saturated accent pill, closer to WorkBuddy's quiet bottom bar.
+                    .foregroundStyle(selected ? Palette.text : Palette.muted)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 6)
                     .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(selected ? Palette.accent.opacity(Palette.isDark ? 0.16 : 0.10) : Color.clear)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(selected ? Palette.text.opacity(Palette.isDark ? 0.085 : 0.055) : Color.clear)
                     )
                     .contentShape(Rectangle())
                 }
@@ -193,13 +198,13 @@ struct BottomBanner: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 10)
         .padding(.top, 6)
-        .padding(.bottom, 4)
+        .padding(.bottom, 3)
         .background(
             ZStack(alignment: .top) {
                 Palette.barFill
-                Rectangle().fill(Palette.line).frame(height: 1)
+                Rectangle().fill(Palette.line).frame(height: 0.7)
             }
             .ignoresSafeArea(edges: .bottom)
         )

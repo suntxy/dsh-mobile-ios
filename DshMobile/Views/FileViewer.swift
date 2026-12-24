@@ -150,7 +150,7 @@ struct FileViewer: View {
                     Image(systemName: "chevron.left").font(Font.dshScaled(size: 15, weight: .semibold))
                     Text(L10n.t("返回")).font(Font.dshScaled(size: 15))
                 }
-                .foregroundStyle(Palette.accentInk)
+                .foregroundStyle(Palette.text)
                 .padding(.vertical, 6)
                 .padding(.trailing, 4)
                 .contentShape(Rectangle())
@@ -167,18 +167,19 @@ struct FileViewer: View {
                 refreshCurrent()
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(Font.dshScaled(size: 13, weight: .semibold))
+                    .font(Font.dshScaled(size: 13, weight: .medium))
                     .foregroundStyle(Palette.muted)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.floating))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("刷新"))
             .accessibilityIdentifier("viewer.refresh")
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 4)
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
         .padding(.bottom, 8)
     }
 
@@ -219,8 +220,8 @@ struct FileViewer: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
                         .background(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(tab == t ? Palette.surface3 : Color.clear)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(tab == t ? Palette.floating : Color.clear)
                         )
                         .contentShape(Rectangle())
                 }
@@ -229,10 +230,9 @@ struct FileViewer: View {
             }
         }
         .padding(3)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
+        .background(Capsule().fill(Palette.surface2))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 10)
     }
 
     @ViewBuilder

@@ -74,7 +74,7 @@ struct JobsView: View {
                     Image(systemName: "chevron.left").font(Font.dshScaled(size: 15, weight: .semibold))
                     Text(L10n.t("返回")).font(Font.dshScaled(size: 15))
                 }
-                .foregroundStyle(Palette.accentInk)
+                .foregroundStyle(Palette.text)
                 .padding(.vertical, 6)
                 .padding(.trailing, 4)
                 .contentShape(Rectangle())
@@ -99,14 +99,13 @@ struct JobsView: View {
                     Text(L10n.t("刷新")).font(Font.dshScaled(size: 12, weight: .semibold))
                 }
                 .foregroundStyle(Palette.muted)
-                .padding(.horizontal, 10).padding(.vertical, 6)
+                .padding(.horizontal, 11).padding(.vertical, 6)
                 .background(Capsule().fill(Palette.surface2))
-                .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
             }
             .buttonStyle(PressableStyle())
             .disabled(loading)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 8)
     }

@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.18）
+# dsh mobile iOS — 架构设计（v0.4.19）
 
 > English summary at the end. 配套文档：仓库根目录 `dsh-mobile-ios-plan.md`（产品与交互方案）、`../dsh-mobile-gateway/README.md`（网关协议）。
 
@@ -200,6 +200,18 @@ streamActive ───────┘
 - **回答操作行**：`AnswerActionsView`（`Views/AnswerActionsView.swift`）放在完成回答 `AssistantBlock` 下方，图标按钮 `answer.copy` / `answer.readAloud` / `answer.share`，30pt 点击高、faint；复制写入 UIPasteboard + 轻触感 + 1.8s 勾选/「已复制」值 + 按钮 label 变「已复制」；朗读走 `AnswerSpeechController`（`App/AnswerSpeechController.swift`，AVSpeechSynthesizer，CJK 用 zh-CN 其余 en-US，rate 0.94，播放类别 `.playback/.spokenAudio`，再点停止，离开视图停止）；分享复用 `ActivityView`。无点赞/点踩假按钮（宿主反馈接口未提供）。`Components.PressableStyle` 按压 0.82 透明/0.975 缩放；新增 `Haptics.light/soft`。
 - **测试**：`test01`/`test15` 更新为「完成后主会话 `process.key.*` 数量为 0」并在过程小窗校验「关键步骤」；`test08` 改为断言新安装默认浅色、切深色、冷启动保持深色、恢复浅色；`test17` 最终恢复浅色；新增 `test28_readingSurfaceDefaultLightAndAnswerActions`：种子会话回答操作行三入口、复制→`已复制`、朗读→`朗读中`→停止、设置默认浅色、深色重进会话截图；UI 总数 **28**；单测 38；网关本轮无改动保持 92/0.4.17。
 
+### 4.16 全局一致性 P2（0.4.19）
+- **底栏（`RootView.BottomBanner`）**：选中态改 `Palette.text` 图标/文字 + 极淡中性底（light 5.5% / dark 8.5%），去掉 accent 胶囊底；图标 17、标签 10.5、垂直 padding 6→6/底 3、左右 10；切换 tab 加 `Haptics.light()`；标识/选中 trait 不变。
+- **共享组件**：`Card` 去 overlay 描边、圆角 18；`Pill` 去描边（保留 tone 底）；`ToastBanner` 改 `floating` 底 + 阴影、去描边；`ErrorBanner` 去描边保留红色 10% 底；`SectionHeader` 改 12.5 semibold / tracking 0.2 / muted；`PressableStyle` 0.82/0.975；`Haptics` 用于 tab、复制、顶栏加号等轻操作。
+- **主页（`HomeView`）**：分组/设置按钮改 34pt `floating` 圆钮 + hairline + 轻阴影；标题 26 bold；MOCK 改中性 Pill；输入卡改 `floating` 圆角 24 + 阴影 + 聚焦 accent 边线，正文字号 16；上下文 chip 去描边；搜索条改 `surface2` 无边框圆角 12；`SessionRow` 去描边圆角 18、内边距 13×11；`ActiveSessionCard` 圆角 18，仅 pending 显示 amber 边线；`ArchivedRow` 去描边、低对比底。
+- **设置（`SettingsView`）**：`navBar` 返回钮改 34pt `floating` 圆钮 + 阴影；标题 17；`settingRow` 图标盒 32、文字 15 medium、内边距 14×12、分隔线左缩进 60；`Card` 无边框让分组干净；其余子页继承共享组件。
+- **定时任务（`SchedulesView` / `ScheduleResultsView`）**：顶栏标题 26 bold；新建 + 刷新合并进 `floating` 浮起胶囊（`schedules.new`/`schedules.refresh` 不变）；任务/结果分段容器 `surface2`，选中项 `floating` + hairline + 轻阴影，文字改中性（不再 accent 描边/填充），结果数量徽标中性；分组头 12.5 semibold、点 5pt 中性；任务卡去描边圆角 18、padding 14、结束态 72% 不透明度；行动按钮去描边；结果卡去描边圆角 18、padding 14。
+- **插件页（`PluginsView`）**：返回/刷新改 `floating` 圆钮 + 阴影；摘要卡与插件行去描边圆角 18、padding 14；安装预览/错误等原有状态色保留。
+- **分组抽屉（`GroupsDrawer`）**：背景遮罩浅色 0.24；头部图标改中性 surface2；新建按钮改 plus 浮起圆钮、关闭按钮浮起圆；分组卡去描边圆角 18。
+- **文件查看器 / Jobs**：`FileViewer.tabBar` 容器 `surface2` 胶囊、选中 `floating`、去描边；返回改正文色；刷新按钮改 `floating` 圆钮 + 阴影；左右 padding 16；`JobsView` 返回正文色、刷新无描边胶囊、padding 16。
+- **未改**：`ProcessSheet` / `TurnChangesSheet` / `ScheduleEditorSheet` / `PluginInstallSheet` / `ResultViewer` 等模态内部主要继承 Token 与 `Card`/`Pill` 变化，未逐个重写其局部装饰；审批、问题、拒绝、错误、运行中等强调色保持。
+- **测试**：新增 `test29_globalConsistencyScreens`（浅色主页、分组抽屉展开、定时任务、定时结果、设置、外观、插件页截图与导航往返）；更新计数 UI **29** 条；单测 38、网关 92。P2 后回归通过：test01/08/13/17/27/28 与 test04/19/24/26（见 0.4.19 证据）。
+
 ### 4.7 错误处理与登出
 - 统一错误映射：`APIError`（`transport` / `http(status, code, message)` / `decoding` / `unauthorized`）经 `errorText(_:action:)` 转为用户可读中文。
 - 401 集中处理：REST 调用捕获 `APIError.unauthorized` 时 `signOut(toPairing: true)`；`handleUnauthorizedIfNeeded` 提供通用入口。
@@ -232,7 +244,7 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 ## 7. 测试策略
 
 - **单元测试（`DshMobileTests`）**：34 条。`WorkspaceGroupingTests` 6；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 28 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 29 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题；test29 覆盖 0.4.19 P2 主页/抽屉/定时任务/设置/外观/插件页的全局一致性截图与导航）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 

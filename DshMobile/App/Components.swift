@@ -18,8 +18,7 @@ struct Pill: View {
         .foregroundStyle(tone.color)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(Capsule().fill(filled ? tone.color.opacity(0.22) : tone.bg))
-        .overlay(Capsule().stroke(tone.stroke, lineWidth: 0.8))
+        .background(Capsule().fill(filled ? tone.color.opacity(0.20) : tone.bg))
         .fixedSize()
     }
 }
@@ -147,12 +146,8 @@ struct Card<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(Palette.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Palette.line, lineWidth: 1)
             )
     }
 }
@@ -164,12 +159,12 @@ struct SectionHeader: View {
     var body: some View {
         HStack {
             Text(title)
-                .font(Font.dshScaled(size: 12, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(Palette.faint)
+                .font(Font.dshScaled(size: 12.5, weight: .semibold))
+                .tracking(0.2)
+                .foregroundStyle(Palette.muted)
             Spacer()
             if let trailing {
-                Text(trailing).font(Font.dshScaled(size: 12)).foregroundStyle(Palette.faint)
+                Text(trailing).font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.faint)
             }
         }
         .padding(.horizontal, 4)
@@ -250,10 +245,9 @@ struct ToastBanner: View {
         .padding(.vertical, 10)
         .background(
             Capsule(style: .continuous)
-                .fill(Palette.surface3)
+                .fill(Palette.floating)
                 .shadow(color: Palette.shadow, radius: 16, y: 6)
         )
-        .overlay(Capsule(style: .continuous).stroke(Palette.line2, lineWidth: 0.8))
         .padding(.horizontal, 24)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
@@ -331,8 +325,7 @@ struct ErrorBanner: View {
                 Button(L10n.t("重试"), action: onRetry).font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.accentInk)
             }
         }
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Palette.red.opacity(0.12)))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.red.opacity(0.35), lineWidth: 0.8))
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.red.opacity(0.10)))
     }
 }

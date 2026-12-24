@@ -89,9 +89,8 @@ struct SchedulesView: View {
         }
         .padding(3)
         .background(Capsule().fill(Palette.surface2))
-        .overlay(Capsule().stroke(Palette.line, lineWidth: 0.8))
         .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.bottom, 10)
     }
 
     private func sectionTab(_ target: ScheduleSection, icon: String, id: String) -> some View {
@@ -105,21 +104,23 @@ struct SchedulesView: View {
                 if target == .results, app.scheduleResultsTotal > 0 {
                     Text("\(app.scheduleResultsTotal)")
                         .font(Font.dshScaled(size: 10, weight: .bold))
+                        .foregroundStyle(selected ? Palette.muted : Palette.faint)
                         .padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(Capsule().fill(Palette.accent.opacity(selected ? 0.2 : 0.1)))
+                        .background(Capsule().fill(selected ? Palette.surface3 : Palette.surface3.opacity(0.6)))
                 }
             }
-            .foregroundStyle(selected ? Palette.accentInk : Palette.muted)
+            .foregroundStyle(selected ? Palette.text : Palette.muted)
             .frame(maxWidth: .infinity)
             .frame(height: 34)
             .background(
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(selected ? Palette.accent.opacity(0.16) : Color.clear)
+                    .fill(selected ? Palette.floating : Color.clear)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .stroke(selected ? Palette.accent.opacity(0.5) : Color.clear, lineWidth: 0.9)
+                    .stroke(selected ? Palette.line : Color.clear, lineWidth: 0.6)
             )
+            .shadow(color: selected ? Palette.shadow.opacity(0.8) : .clear, radius: 6, y: 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -134,7 +135,7 @@ struct SchedulesView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(L10n.t("定时任务"))
-                        .font(Font.dshScaled(size: 28, weight: .bold))
+                        .font(Font.dshScaled(size: 26, weight: .bold))
                         .foregroundStyle(Palette.text)
                     if !app.schedules.isEmpty {
                         Text("\(app.schedules.count)")
@@ -150,45 +151,48 @@ struct SchedulesView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            if section == .tasks {
+            HStack(spacing: 0) {
+                if section == .tasks {
+                    Button {
+                        Haptics.soft()
+                        editorTarget = ScheduleEditorTarget(entry: nil)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(Font.dshScaled(size: 15, weight: .semibold))
+                            .foregroundStyle(Palette.text)
+                            .frame(width: 34, height: 34)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel(L10n.t("新建定时任务"))
+                    .accessibilityIdentifier("schedules.new")
+                }
                 Button {
-                    editorTarget = ScheduleEditorTarget(entry: nil)
+                    Task {
+                        if section == .tasks { await app.refreshSchedules() } else { await app.refreshScheduleResults() }
+                    }
                 } label: {
                     ZStack {
-                        Circle().fill(Palette.accent.opacity(0.16))
-                        Image(systemName: "plus")
-                            .font(Font.dshScaled(size: 14, weight: .bold))
-                            .foregroundStyle(Palette.accentInk)
+                        if app.loadingSchedules || app.loadingScheduleResults {
+                            ProgressView().controlSize(.mini).tint(Palette.accentInk)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                                .font(Font.dshScaled(size: 13, weight: .medium))
+                                .foregroundStyle(Palette.muted)
+                        }
                     }
                     .frame(width: 34, height: 34)
-                    .overlay(Circle().stroke(Palette.accent.opacity(0.5), lineWidth: 0.8))
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
-                .accessibilityLabel(L10n.t("新建定时任务"))
-                .accessibilityIdentifier("schedules.new")
+                .disabled(app.loadingSchedules || app.loadingScheduleResults)
+                .accessibilityLabel(L10n.t("刷新定时任务"))
+                .accessibilityIdentifier("schedules.refresh")
             }
-            Button {
-                Task {
-                    if section == .tasks { await app.refreshSchedules() } else { await app.refreshScheduleResults() }
-                }
-            } label: {
-                ZStack {
-                    Circle().fill(Palette.surface2)
-                    if app.loadingSchedules || app.loadingScheduleResults {
-                        ProgressView().controlSize(.mini).tint(Palette.accentInk)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                            .font(Font.dshScaled(size: 13, weight: .semibold))
-                            .foregroundStyle(Palette.muted)
-                    }
-                }
-                .frame(width: 34, height: 34)
-                .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
-            }
-            .buttonStyle(PressableStyle())
-            .disabled(app.loadingSchedules || app.loadingScheduleResults)
-            .accessibilityLabel(L10n.t("刷新定时任务"))
-            .accessibilityIdentifier("schedules.refresh")
+            .padding(2)
+            .background(Capsule().fill(Palette.floating))
+            .overlay(Capsule().stroke(Palette.line, lineWidth: 0.6))
+            .shadow(color: Palette.shadow.opacity(0.9), radius: 10, y: 3)
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
@@ -232,13 +236,13 @@ struct SchedulesView: View {
     private func section(title: String, tone: Tone, items: [ScheduleEntry]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Circle().fill(tone.color).frame(width: 6, height: 6)
+                Circle().fill(tone == .neutral ? Palette.faint : tone.color).frame(width: 5, height: 5)
                 Text(title)
-                    .font(Font.dshScaled(size: 12, weight: .semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(Palette.faint)
+                    .font(Font.dshScaled(size: 12.5, weight: .semibold))
+                    .tracking(0.2)
+                    .foregroundStyle(Palette.muted)
                 Spacer()
-                Text("\(items.count)").font(Font.dshScaled(size: 12)).foregroundStyle(Palette.faint)
+                Text("\(items.count)").font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.faint)
             }
             .padding(.horizontal, 4)
             ForEach(items) { e in scheduleRow(e) }
@@ -325,10 +329,9 @@ struct SchedulesView: View {
                 }
             }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 1))
-        .opacity(e.isEnded ? 0.78 : 1)
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
+        .opacity(e.isEnded ? 0.72 : 1)
     }
 
     private func actionButton(icon: String, tone: Tone, busy: Bool, enabled: Bool, label: String, id: String, action: @escaping () -> Void) -> some View {
@@ -344,7 +347,6 @@ struct SchedulesView: View {
                 }
             }
             .frame(width: 30, height: 30)
-            .overlay(Circle().stroke(tone.stroke, lineWidth: 0.8))
         }
         .buttonStyle(PressableStyle())
         .disabled(!enabled)

@@ -25,7 +25,7 @@ struct GroupsDrawer: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            Color.black.opacity(Palette.isDark ? 0.5 : 0.32)
+            Color.black.opacity(Palette.isDark ? 0.5 : 0.24)
                 .ignoresSafeArea()
                 .onTapGesture { app.showGroups = false }
                 .accessibilityIdentifier("groups.backdrop")
@@ -81,12 +81,12 @@ struct GroupsDrawer: View {
     private var header: some View {
         HStack(spacing: 9) {
             ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Palette.accent.opacity(0.16))
-                    .frame(width: 34, height: 34)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(Palette.surface2)
+                    .frame(width: 36, height: 36)
                 Image(systemName: "square.stack.3d.up.fill")
                     .font(Font.dshScaled(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.accentInk)
+                    .foregroundStyle(Palette.muted)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.t("分组与会话"))
@@ -103,12 +103,13 @@ struct GroupsDrawer: View {
                 app.mainTab = .chat
                 app.closeSession()
             } label: {
-                Image(systemName: "square.and.pencil")
-                    .font(Font.dshScaled(size: 12, weight: .semibold))
-                    .foregroundStyle(Palette.accentInk)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Palette.accent.opacity(0.14)))
-                    .overlay(Circle().stroke(Palette.accent.opacity(0.3), lineWidth: 0.8))
+                Image(systemName: "plus")
+                    .font(Font.dshScaled(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.floating))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                    .shadow(color: Palette.shadow.opacity(0.9), radius: 8, y: 2)
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("新建会话"))
@@ -120,9 +121,10 @@ struct GroupsDrawer: View {
                 Image(systemName: "xmark")
                     .font(Font.dshScaled(size: 11, weight: .bold))
                     .foregroundStyle(Palette.muted)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Palette.floating))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                    .shadow(color: Palette.shadow.opacity(0.9), radius: 8, y: 2)
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("关闭"))
@@ -213,8 +215,7 @@ struct GroupsDrawer: View {
                 }
             }
         }
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
     }
 
     private func sessionRow(_ s: Session) -> some View {

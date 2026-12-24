@@ -95,11 +95,12 @@ struct PluginsView: View {
         HStack(spacing: 8) {
             Button(action: onBack) {
                 Image(systemName: "chevron.left")
-                    .font(Font.dshScaled(size: 15, weight: .semibold))
-                    .foregroundStyle(Palette.accentInk)
+                    .font(Font.dshScaled(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.text)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.surface2))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                    .background(Circle().fill(Palette.floating))
+                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(L10n.t("返回"))
@@ -115,15 +116,16 @@ struct PluginsView: View {
                 Task { await app.refreshPlugins() }
             } label: {
                 ZStack {
-                    Circle().fill(Palette.surface2)
+                    Circle().fill(Palette.floating)
                     if app.loadingPlugins {
                         ProgressView().controlSize(.mini).tint(Palette.accentInk)
                     } else {
-                        Image(systemName: "arrow.clockwise").font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.muted)
+                        Image(systemName: "arrow.clockwise").font(Font.dshScaled(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
                     }
                 }
                 .frame(width: 34, height: 34)
-                .overlay(Circle().stroke(Palette.line, lineWidth: 0.8))
+                .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
             }
             .buttonStyle(PressableStyle())
             .disabled(app.loadingPlugins)
@@ -165,9 +167,8 @@ struct PluginsView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
     }
 
     private var loadingHint: some View {
@@ -251,10 +252,9 @@ struct PluginsView: View {
                     .font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint)
             }
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Palette.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Palette.line, lineWidth: 0.8))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.surface))
     }
 
     private func handleToggle(_ p: PluginBundle, _ newValue: Bool) {

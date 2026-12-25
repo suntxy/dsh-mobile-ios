@@ -18,6 +18,7 @@ struct RootView: View {
             EdgeSwipeNavigation(onBack: { app.swipeBack() }, onForward: { app.swipeForward() })
                 .ignoresSafeArea()
             questionAlertLayer
+            NotificationCaptureProbe()
         }
         .onAppear { settings.updateSystemColorScheme(colorScheme) }
         .onChange(of: colorScheme) { _, scheme in settings.updateSystemColorScheme(scheme) }
@@ -320,6 +321,26 @@ struct RouteHost: View {
             case .jobs:
                 JobsView()
             }
+        }
+    }
+}
+
+
+/// UI-test-only accessibility probe exposing what DSHNotifications would have posted when
+/// launched with `-uitest-notify-capture`. Production builds render nothing.
+private struct NotificationCaptureProbe: View {
+    @ObservedObject var notifications = DSHNotifications.shared
+
+    var body: some View {
+        if notifications.isCaptureMode {
+            Text(notifications.capturedForUITests.joined(separator: " || "))
+                .font(.system(size: 1))
+                .foregroundStyle(.clear)
+                .frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityLabel(notifications.capturedForUITests.joined(separator: " || "))
+                .accessibilityIdentifier("uitest.notification.capture")
+                .opacity(0.02)
         }
     }
 }

@@ -29,7 +29,16 @@ final class DSHNotifications: NSObject, ObservableObject, UNUserNotificationCent
     private var notifiedApprovalAids: Set<String> = []
     private var notifiedQuestionIds: Set<String> = []
     private var notifiedScheduleKeys: Set<String> = []
+    private var notifiedCompletionIds: Set<String> = []
     private var testGranted = false
+
+    /// UI-test-only delivery capture (`-uitest-notify-capture`). It records what would have
+    /// been posted to UNUserNotificationCenter without touching the system center, so the
+    /// enabled→task-completed→notification path can be asserted end-to-end in XCUITest.
+    @Published private(set) var capturedForUITests: [String] = []
+    var isCaptureMode: Bool {
+        isTestMode && ProcessInfo.processInfo.arguments.contains("-uitest-notify-capture")
+    }
 
     /// Mirrors the system notification permission so Settings can show whether the app's
     /// notifications are currently on and offer to open the system page when they are not.
@@ -196,17 +205,36 @@ final class DSHNotifications: NSObject, ObservableObject, UNUserNotificationCent
         deliver(content, id: "question-\(questionId)")
     }
 
-    func notifyTurnFinished(sessionId: String, sessionTitle: String, detail: String) {
-        guard AppSettings.shared.isNotificationEnabled(.taskResult), !isTestMode else { return }
-        // Foreground users already see the result; only notify when they left the app.
-        guard UIApplication.shared.applicationState != .active else { return }
+    func notifyTurnFinished(sessionId: String, sessionTitle: String, detail: String, completionId: String? = nil) {
+        guard AppSettings.shared.isNotificationEnabled(.taskResult) else { return }
+        if isTestMode {
+            if isCaptureMode {
+                if let completionId {
+                    guard !notifiedCompletionIds.contains(completionId) else { return }
+                    notifiedCompletionIds.insert(completionId)
+                }
+                let title = L10n.f("任务完成 · %@", sessionTitle.isEmpty ? L10n.t("会话") : sessionTitle)
+                let body = detail.isEmpty ? L10n.t("模型已回复，点按查看结果") : String(detail.prefix(180))
+                capturedForUITests.append("\(title)|\(body)|\(completionId ?? "")")
+            }
+            return
+        }
+        if let completionId {
+            guard !notifiedCompletionIds.contains(completionId) else { return }
+            notifiedCompletionIds.insert(completionId)
+            if notifiedCompletionIds.count > 500 { notifiedCompletionIds.removeAll() }
+        }
+        // Task-result notifications are user-controlled: when enabled they are delivered even
+        // while the app is active (a banner + sound, like a real push) and for sessions other
+        // than the one on screen. Approvals/questions keep their in-app card-first behaviour.
         let content = UNMutableNotificationContent()
         content.title = L10n.f("任务完成 · %@", sessionTitle.isEmpty ? L10n.t("会话") : sessionTitle)
         content.body = detail.isEmpty ? L10n.t("模型已回复，点按查看结果") : String(detail.prefix(180))
         content.sound = .default
         content.threadIdentifier = "dsh-finish-\(sessionId)"
         content.userInfo = ["kind": "finished", "sessionId": sessionId]
-        deliver(content, id: "finished-\(sessionId)-\(Int(Date().timeIntervalSince1970))")
+        let identifier = completionId.map { "finished-\($0)" } ?? "finished-\(sessionId)-\(Int(Date().timeIntervalSince1970))"
+        deliver(content, id: identifier)
     }
 
     /// A scheduled task was delivered by the host into its target session. The gateway's
@@ -239,7 +267,12 @@ final class DSHNotifications: NSObject, ObservableObject, UNUserNotificationCent
     // MARK: - UNUserNotificationCenterDelegate
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        // While the app is active the in-app approval card / question card / result is visible.
+        let kind = notification.request.content.userInfo["kind"] as? String ?? ""
+        // Task-result notifications are user-controlled and must be visible even while the
+        // app is in the foreground / on another screen (otherwise enabling them appears to do
+        // nothing for a task that finishes while you are using the app).
+        if kind == "finished" { return [.banner, .sound, .list] }
+        // While the app is active the in-app approval card / question card is visible.
         if UIApplication.shared.applicationState == .active { return [] }
         return [.banner, .sound, .list]
     }

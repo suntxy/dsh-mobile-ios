@@ -16,8 +16,8 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.20%20(21)-lightgrey" alt="0.4.20 (21)">
-  <img src="https://img.shields.io/badge/gateway-0.4.20-3367d6" alt="gateway 0.4.20">
+  <img src="https://img.shields.io/badge/iOS-0.4.21%20(22)-lightgrey" alt="0.4.21 (22)">
+  <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
 </p>
 
 ---
@@ -33,10 +33,11 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 - **Automatic network switching**: hot-switches between LAN and Tailscale when you leave or return home while keeping the session alive. The status pill on Home and the Settings page show both links, latency and actionable hints live.
 - **Pairing**: scan the QR code on the desktop "Settings → Phone access" page (`dshmobile://` URL scheme). The device token lives in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The current app is `0.4.20 (21)` and the gateway plugin is `0.4.20`; both are in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The current app is `0.4.21 (22)` and the gateway plugin is `0.4.21`; both are in beta.
 
 ## Latest upgrades
 
+- **0.4.21 · Task completion notifications no longer go missing**: fixes “notifications are enabled, but no notification arrives when a task completes”. With **Task result notifications** on, a normal completion in **any session** now produces a local notification (not just the currently subscribed session), including a banner and sound while the app is in the foreground, on another tab or on Home. For every completed turn the gateway records a stable completion notice and broadcasts a global `task_finished` frame (no session subscription required). A persisted dedupe ledger on the phone handles live frames, `snapshot.completions` and `GET /notifications/completions` catch-up so each completion notifies exactly once. Adds opportunistic `BGAppRefresh` catch-up and a short background grace period. **Boundary**: there is still no bundled APNs relay — after iOS fully suspends/kills the app, delivery depends on the system's `BGAppRefresh` timing or the next app open; true remote wake-up requires an Apple APNs key and relay service.
 - **0.4.20 · Questions never leave the run stuck (offline reachability / late answers / skip / global alert)**: when the Agent calls `ask_user_question` or asks for plan review, the gateway now keeps the question pending for any paired phone with input permission even while the app is backgrounded or its WebSocket is temporarily offline. Desktop remains a fallback (an online phone gets an 8-second reading grace period; an offline phone hands over to desktop immediately; whichever answers first wins), and the phone recovers the pending card from `snapshot.pendingQuestions` when it reconnects. Timed questions that outlive their foreground wait stay answerable as “Work continued — you can still answer”; late answers are steered through the Host `userQuestions.answer` RPC. `(Recommended)` / `(推荐)` suffixes are display-only and normalized on submit; explicit **Skip this question** (empty answer semantics), optionless free text, and single/multi-select plus custom notes are supported. Pending questions now show “Waiting for answer” on the timeline header, Home active cards, drawer rows and the back-to-bottom pill; when you are outside the waiting session (Home, another tab/session, or a pushed route) a tappable/dismissible top **question alert** takes you straight back to answer.
 - **0.4.19 · Global consistency P2**: the bottom bar now uses a neutral selected state (darker icon/label + a very faint neutral wash, no saturated blue capsule, light haptic on tab switch). Home gets floating white circular groups/settings buttons, a 26pt semibold title, a radius-24 floating composer card with soft focus edge, a borderless search field and borderless 18pt session rows. Shared `Card`, `Pill`, Toast and error banners lose their strokes; Settings, Schedules, Plugins, the Groups drawer, FileViewer and Jobs adopt floating white controls and borderless rounded cards. Approvals, questions, errors and live state keep their emphasis.
 - **0.4.18 · Reading experience redesign (light by default)**: new installs start in a neutral, low-chroma light theme (`#F8F8F8` canvas, `#FFFFFF` surfaces, `#EFEFF1` user bubble), while dark is refined to neutral charcoal. Answers use a 16pt base with rebuilt H1 / H2 / H3 hierarchy, block spacing, hanging indents and borderless tables/code blocks. Completed process runs collapse to one quiet “Completed, took … ›” row, with details in the process sheet; live/failed/stopped runs keep light key-step chips. The session header uses a floating circular groups button, 17pt title and floating plus/gear capsule; back-to-bottom is a 38pt circle. Completed answers gain **Copy / Read aloud (local TTS, tap again to stop) / Share**.
@@ -66,7 +67,9 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 
 - **Schedules**: grouped tasks with Run now / Pause / Resume / Delete; create and edit from the phone with daily / weekly / every / cron / at / after rules and target a new-session-once, new-every-time or specific session; edits use optimistic concurrency
 - **Tasks / Results switch**: the capsule at the top of Schedules switches to Results, listing historical deliveries (task title, recurrence rule, fired time, triggered/running status, prompt preview, target session), newest first with pull-to-refresh. Tap a result to open the session where that run happened; Results hides Create, keeps Refresh and shows a result-count badge
-- **Local notifications & lock-screen approvals**: background approvals, questions and normal completion of the current turn raise a local notification/sound. Approval notifications carry Approve once / Allow for this session / Deny actions (device unlock required) and tap opens the session. Works while the app is alive in the background with its WebSocket; wake-up after suspension needs an APNs relay
+- **Task completion notifications (0.4.21)**: with Task result notifications enabled, a normal completion in **any session** raises a local notification — current session, other sessions, Home or another tab — with a banner and sound in the foreground too. Global `task_finished` frames, `snapshot.completions` and `GET /notifications/completions` feed a persisted dedupe ledger so reconnects neither duplicate nor drop a completion. Leaving the app grants a short (~30s) background grace period, then opportunistic `BGAppRefresh` catch-up (iOS decides the wake time)
+- **Local notifications & lock-screen approvals**: approvals, questions and scheduled-task notices remain local notifications. Approval notifications carry Approve once / Allow for this session / Deny actions (device unlock required) and tap opens the session; they are immediate only while the app is alive in the background with its WebSocket
+- **APNs boundary**: no APNs key/relay is configured. Once iOS fully suspends or kills the app, there is no immediate remote wake-up; `BGAppRefresh` is not guaranteed to be timely. Real remote push requires an APNs relay
 - **Notification settings**: shows the live system authorization state with Turn on / Open system Settings actions. Task result, Task confirmation and Scheduled task notifications are independent switches, **on by default**, persisted locally. Scheduled deliveries arrive via the gateway's `scheduled_task` frame and show a non-blocking top banner in the foreground
 - **Plugin management**: the Plugins page groups Installed plugins and Optional official plugins, showing localized title/description, version, component count, enabled state and official/download-needed badges. Switches call the host's `setBundleEnabled`; on-demand official plugins confirm before downloading. Install accepts an npm package (optionally versioned), Git URL, tarball or host-readable path, runs `inspect` first, then installs and enables through the host's pnpm. Core/managed bundles and the gateway itself cannot be toggled from the phone; all writes require input permission
 
@@ -130,7 +133,7 @@ xcodegen generate
 
 ### Install the Mac gateway and pair
 
-Install the plugin from the standalone [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) repository (v0.4.20):
+Install the plugin from the standalone [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) repository (v0.4.21):
 
 ```bash
 # Option 1: install directly from GitHub inside DSH (if an older version is installed, remove dsh-mobile-gateway first)
@@ -141,12 +144,12 @@ dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway
 git clone https://github.com/suntxy/dsh-mobile-gateway.git
 cd dsh-mobile-gateway
 npm ci
-npm test                                  # 97 gateway tests
-npm pack                                  # -> dsh-mobile-gateway-0.4.20.tgz
+npm test                                  # 98 gateway tests
+npm pack                                  # -> dsh-mobile-gateway-0.4.21.tgz
 
 # Install into the desktop profile (shared with the desktop app at ~/.dsh/profiles/desktop)
 dsh plugin --profile desktop remove dsh-mobile-gateway   # when upgrading from an older version
-dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.20.tgz
+dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.21.tgz
 # Or: desktop app → Settings → Plugins → Local install → choose the tgz / this directory
 ```
 
@@ -215,7 +218,7 @@ More architecture detail: [ARCHITECTURE.md](ARCHITECTURE.md). Gateway source, AP
 
 ## Testing
 
-Current coverage: **38** Swift unit tests (`DshMobileTests`), **30** XCUITest acceptance cases (`DshMobileUITests`) and **97** gateway Node tests (the `test/` directory of the standalone `dsh-mobile-gateway` repository).
+Current coverage: **42** Swift unit tests (`DshMobileTests`), **31** XCUITest acceptance cases (`DshMobileUITests`) and **98** gateway Node tests (the `test/` directory of the standalone `dsh-mobile-gateway` repository).
 
 ```bash
 # Gateway: clone the standalone repository and run unit / contract / channel tests (no external services)

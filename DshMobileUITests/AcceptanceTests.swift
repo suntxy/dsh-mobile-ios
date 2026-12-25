@@ -2703,4 +2703,34 @@ final class AcceptanceTests: XCTestCase {
         attach("43d-question-custom-answered")
     }
 
+    // MARK: - 0.4.21 · enabled task-result notification is actually scheduled on completion
+
+    func test31_taskCompletionNotificationDeliveredWhenEnabled() {
+        launchAndPair(extra: ["-uitest-notify-capture", "-uitest-notify-authorized"])
+        ensureHome()
+        let homeInput = field("home.input")
+        XCTAssertTrue(homeInput.waitForExistence(timeout: 10), "主页输入框")
+        homeInput.tap()
+        homeInput.typeText("你好")
+        button("home.send").tap()
+        waitFor(field("composer.input"), 12, "进入新会话")
+
+        // The mock turn asks for a tool approval first; allow it so the turn can complete.
+        if button("approve.allow").waitForExistence(timeout: 12) { button("approve.allow").tap() }
+        let probe = field("uitest.notification.capture")
+        XCTAssertTrue(probe.waitForExistence(timeout: 6), "通知捕获探针存在（-uitest-notify-capture）")
+        let deadline = Date().addingTimeInterval(25)
+        var captured = ""
+        while Date() < deadline {
+            let value = probe.value as? String ?? ""
+            captured = value.isEmpty ? probe.label : value
+            if captured.contains("任务完成 ·") { break }
+            usleep(250_000)
+        }
+        XCTAssertTrue(captured.contains("任务完成 ·"), "任务完成后应生成通知（已开启任务结果通知）：\(captured)")
+        XCTAssertFalse(captured.contains(" || "), "同一完成（本地 turn/end 与全局 task_finished）只通知一次：\(captured)")
+        attach("44a-task-completion-notification")
+        XCTAssertFalse(field("question.card").exists, "本轮没有待回答问题")
+    }
+
 }

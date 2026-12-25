@@ -1,4 +1,5 @@
 import SwiftUI
+import BackgroundTasks
 
 @main
 struct DshMobileApp: App {
@@ -42,14 +43,32 @@ struct DshMobileApp: App {
                     await app.boot()
                     if app.phase == .main {
                         await DSHNotifications.shared.requestAuthorizationIfNeeded()
+                        app.scheduleBackgroundNotificationRefreshIfNeeded()
                     }
                 }
                 .onOpenURL { url in app.handleDeepLink(url) }
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active {
-                        Task { await app.onForeground() }
+                        NotificationBackgroundGrace.shared.end()
+                        Task {
+                            await app.onForeground()
+                            await app.checkCompletionNoticesForBackground()
+                        }
+                    } else if newPhase == .background {
+                        // Keep the WS alive through the system's short background grace so a
+                        // quick task still delivers its notification, and ask iOS for an
+                        // opportunistic BGAppRefresh for completions after that.
+                        if app.phase == .main {
+                            NotificationBackgroundGrace.shared.begin {
+                                app.scheduleBackgroundNotificationRefreshIfNeeded()
+                            }
+                        }
+                        app.scheduleBackgroundNotificationRefreshIfNeeded()
                     }
                 }
+        }
+        .backgroundTask(.appRefresh(NotificationRefreshConfig.identifier)) {
+            await app.performBackgroundNotificationRefresh()
         }
     }
 }

@@ -43,6 +43,9 @@ extension AppState {
                 pendingQuestions = pq
                 syncPendingQuestionCounts()
             }
+            if let completions: [TaskCompletionNotice] = d["completions"]?.decode([TaskCompletionNotice].self) {
+                ingestCompletionNotices(completions, bulk: true)
+            }
             refreshSessionsSoon()
         case "sessions":
             if let ss: [Session] = v["data"]?["sessions"]?.decode([Session].self) {
@@ -93,6 +96,10 @@ extension AppState {
         case "question_resolved":
             if let qid = v["data"]?["question"]?["qid"]?.string {
                 removeQuestion(qid)
+            }
+        case "task_finished":
+            if let c: TaskCompletionNotice = v["data"]?["completion"]?.decode(TaskCompletionNotice.self) {
+                ingestCompletionNotices([c], bulk: false)
             }
         case "scheduled_task":
             // A host schedule was delivered into its target session (gateway diffs the
@@ -286,7 +293,17 @@ extension AppState {
                 }
                 let reasonKind = ev.data?["reason"]?["kind"]?.string ?? "completed"
                 if reasonKind == "completed" {
-                    DSHNotifications.shared.notifyTurnFinished(sessionId: sid, sessionTitle: session?.title ?? L10n.t("会话"), detail: detail)
+                    // Same stable id as the gateway's global task_finished frame: whichever
+                    // arrives first notifies once, the other is deduped.
+                    let notice = TaskCompletionNotice(
+                        id: "\(sid):\(ev.seq)",
+                        sessionId: sid,
+                        sessionTitle: session?.title ?? L10n.t("会话"),
+                        detail: detail,
+                        at: ev.time ?? Date().millisecondsSince1970,
+                        seq: ev.seq
+                    )
+                    ingestCompletionNotices([notice], bulk: false)
                 }
             }
             refreshAfterTurnEndSoon()

@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.20）
+# dsh mobile iOS — 架构设计（v0.4.21）
 
 > English summary at the end. 配套文档：独立网关仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 的 [README](https://github.com/suntxy/dsh-mobile-gateway#readme)（网关协议、安装与安全边界）。
 
@@ -234,6 +234,15 @@ streamActive ───────┘
 - `signOut` 顺序：`stream.stop()` → `store.clear()` → `api.update(host: "", token: nil)`（显式清空令牌）→ `resetAllState()`（取消后台任务与 Toast、清空全部会话/通道/设备/瞬时标志）→ `phase = .pairing` → 可选红色 Toast。
 - 传输失败不登出：列表/元数据刷新失败仅记录 `listError` 或静默，由 WS 重连与 failover 恢复。
 
+### 4.18 任务完成通知修复：前台 / 跨会话 / 重连补投（0.4.21）
+
+- **根因**：0.4.20 及以前的 `notifyTurnFinished` 在 `UIApplication.shared.applicationState == .active` 时直接 return，`willPresent` 前台返回 `[]`；WebSocket `event` 帧又只接受 `sid == sessionId`，所以用户在 App 内、其它 tab / 其它会话 / 主页时，或任务在后台被挂起期间完成，都不会有完成通知。
+- **网关（0.4.21）**：`_handleBridgeEvent` 在任意会话 `turn/end (reason.kind == completed)` 生成稳定完成记录 `{id: "<sessionId>:<seq>", sessionId, sessionTitle, detail（最后一条 assistant 文本，最多 600 字）, at, seq}`；内存保留最近 50 条。向所有在线客户端广播**全局 `task_finished`** 帧（`scope: all`，不要求订阅）；`snapshot.completions` 与 `GET /mobile-api/v1/notifications/completions?since=<ms>`（设备令牌）提供重连 / 后台补投。新增测试：未订阅客户端仍收到 `task_finished`、快照/REST 可补投、`since` 过滤、未授权 401（网关 97→98）。
+- **iOS 通知**：`notifyTurnFinished` 移除前台抑制并增加 `completionId` 去重；`willPresent` 对 `kind == "finished"` 始终返回 `[.banner, .sound, .list]`（审批/提问保持前台卡片优先）。`AppState+WebSocket` 的当前会话 `turn/end` 也改用同一个 `TaskCompletionNotice(id: "<sid>:<seq>")`，与全局帧互斥去重；新增 `case "task_finished"` 与 snapshot `completions` 消费。
+- **持久去重账本**：`CompletionNoticeLedger`（`TaskCompletionNotice.swift`，UserDefaults key `dsh.notifications.completion.initialized.v1` / `...seen.v1`，最多保留 200 个 id）。首次 **bulk** 观察（初始快照/首次后台补投）只建立基线，历史完成不补发；之后未见过的完成才通知；与首快照竞速的 live 完成直接通知。相同 id 无论从本地事件、全局帧、重连快照、REST 还是后台刷新到达，只通知一次。
+- **后台路径**：`UIBackgroundModes: fetch` + `BGTaskSchedulerPermittedIdentifiers: com.adriansunny.dshmobile.refresh`；`DshMobileApp` `.backgroundTask(.appRefresh(...))` → `AppState.performBackgroundNotificationRefresh()`（`refreshSessions()` + `/notifications/completions` + 若仍有 running/pending 则再排下一次）。进入后台时调用 `beginBackgroundTask`（`NotificationBackgroundGrace`，约 30 秒）让 WebSocket 有机会撑过短任务；回前台 `onForeground()` 后也调用 REST 补投。**边界**：无 APNs 密钥/中继；App 被 iOS 完全挂起后 `BGAppRefresh` 时机由系统决定（不保证即时），真正远程唤醒仍需 APNs。
+- **测试**：`CompletionNoticeTests` 4 条（首次 bulk 基线、首 live 不丢、持久化/上限、网关 payload 解码；单测 38→42）；新增 UI `test31_taskCompletionNotificationDeliveredWhenEnabled`（`-uitest-notify-capture` 捕获会投递的通知，断言任务完成后只生成一条 `任务完成 · 你好`，`-uitest-notify-authorized`；UI 30→31）；回归 test01/17/19/21/22/30/31。真实宿主 0.4.21 探针（未订阅会话的 WS）收到 `task_finished`，`snapshot.completions` 与 REST `since` 验证通过；证据见 `verification/ios-fixes-0.4.21/`。
+
 ## 5. 目录结构
 
 ```
@@ -260,8 +269,8 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 
 ## 7. 测试策略
 
-- **单元测试（`DshMobileTests`）**：38 条。`WorkspaceGroupingTests` 7；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`SwipeNavigationTests` 3（0.4.16 边缘滑动）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 30 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题；test29 覆盖 0.4.19 P2 主页/抽屉/定时任务/设置/外观/插件页的全局一致性截图与导航；test19/30 覆盖 0.4.20 推荐标签规范化、跳过、仅补充文本回答、离开会话后的全局问题提醒/一键返回）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
+- **单元测试（`DshMobileTests`）**：42 条（新增 `CompletionNoticeTests` 4 条）。`WorkspaceGroupingTests` 7；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`SwipeNavigationTests` 3（0.4.16 边缘滑动）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 31 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题；test29 覆盖 0.4.19 P2 主页/抽屉/定时任务/设置/外观/插件页的全局一致性截图与导航；test19/30 覆盖 0.4.20 推荐标签规范化、跳过、仅补充文本回答、离开会话后的全局问题提醒/一键返回；test31 覆盖 0.4.21 开启任务结果通知后完成时只生成一条本地通知）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 

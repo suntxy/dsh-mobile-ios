@@ -103,7 +103,7 @@ final class APIClient {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("dsh-mobile-ios/0.4.20", forHTTPHeaderField: "User-Agent")
+        req.setValue("dsh-mobile-ios/0.4.21", forHTTPHeaderField: "User-Agent")
         if auth, let token, !token.isEmpty {
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -377,6 +377,13 @@ final class APIClient {
 
     func deleteSchedule(_ id: String) async throws -> SimpleOkResponse {
         try await request("DELETE", "/schedules/\(escape(id))")
+    }
+
+    /// Recently completed turns for notification catch-up / background refresh.
+    func completionNotices(since: Double? = nil) async throws -> CompletionNoticesResponse {
+        var q: [String: String] = [:]
+        if let since { q["since"] = String(since) }
+        return try await request("GET", "/notifications/completions", query: q)
     }
 
     func questions(_ sid: String) async throws -> QuestionsResponse {

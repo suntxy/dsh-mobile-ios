@@ -16,8 +16,8 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.20%20(21)-lightgrey" alt="0.4.20 (21)">
-  <img src="https://img.shields.io/badge/gateway-0.4.20-3367d6" alt="gateway 0.4.20">
+  <img src="https://img.shields.io/badge/iOS-0.4.21%20(22)-lightgrey" alt="0.4.21 (22)">
+  <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
 </p>
 
 ---
@@ -33,10 +33,11 @@
 - **网络自动切换**：出门 / 回家时在局域网与 Tailscale 之间自动热切换并保持连接；主页胶囊与设置页实时展示两条链路状态、延迟与操作提示；
 - **配对**：扫描桌面端「设置 → 手机连接」里的二维码（`dshmobile://` URL Scheme）即可完成配对，设备令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前 App 版本 `0.4.20 (21)`，网关插件版本 `0.4.20`，处于测试阶段。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前 App 版本 `0.4.21 (22)`，网关插件版本 `0.4.21`，处于测试阶段。
 
 ## 最新升级
 
+- **0.4.21 · 任务完成通知不再漏报**：修复「通知已开启，但任务完成后没有通知」。开启「任务结果通知」后，**任意会话正常完成**都会发本地通知（不再只限当前订阅的会话）；App 在前台、其它 tab / 页面或主页时也显示**横幅 + 声音**。网关为每个完成的 turn 生成稳定完成记录并广播**全局 `task_finished`** 帧（无需订阅该会话）；App 用持久去重账本统一处理实时帧、重连 `snapshot.completions` 与 `GET /notifications/completions` 补投，同一完成只通知一次；新增 `BGAppRefresh` 机会式后台补投与后台短时保活。**边界**：仍未内置 APNs 中继——App 被 iOS 完全挂起/杀掉后，通知依赖系统 `BGAppRefresh` 时机或下次打开 App 的补投，真正的远程唤醒需要 Apple APNs 密钥与中继服务。
 - **0.4.20 · 提问不再卡住（离线可达 / 延迟回答 / 跳过与全局提醒）**：Agent 调 `ask_user_question` / Plan 审查时，只要手机已配对且有输入权限，网关在手机切后台或 WebSocket 暂时离线时也**保留问题**，桌面端同时作为兜底（手机在线先给 8 秒阅读宽限，离线立即交桌面；谁先答谁生效，手机重新连上时从 `snapshot.pendingQuestions` 取回并继续回答）。定时提问超时后保留为「已继续工作，仍可回答」，迟答通过宿主 `userQuestions.answer` 注入；选项 `(Recommended)/(推荐)` 后缀只用于显示、提交自动去后缀并规范过滤；支持**跳过此题**（空回答语义）与无选项/单选/多选 + 补充说明；等待回答时顶栏/主页活跃卡/分组抽屉/回底浮钮显示「等待回答」，用户不在该会话或暂停在其它 tab / 路由时顶部出现可点按、可收起的**全局问题提醒**，一键回到会话作答。
 - **0.4.19 · 全局一致性 P2**：底栏改为中性选中态（深色图标 / 文字 + 极淡中性底，去掉蓝色胶囊底，切 tab 带轻触感）；主页分组 / 设置改浮起白圆钮，标题 26pt semibold，输入卡改为 24pt 圆角悬浮白卡与柔和聚焦边线，搜索条与 18pt 会话行去描边；共享 `Card`、`Pill`、Toast 与错误条去边框；设置、定时任务、插件、分组抽屉、文件查看器与 Jobs 统一为浮起白色控件和无描边圆角卡。审批、提问、错误与运行中状态继续保留强调色。
 - **0.4.18 · 阅读体验重做（默认浅色）**：新安装默认采用中性低彩度浅色主题（`#F8F8F8` 画布、`#FFFFFF` 浮层、`#EFEFF1` 用户气泡），深色主题同步精修为中性炭黑；会话正文基准 16pt，重构 H1 / H2 / H3、段落间距、悬挂缩进与无边框表格 / 代码块；已完成过程默认收成一行低对比「已完成，用时… ›」，明细点开过程小窗查看，运行中 / 失败 / 停止保留轻量关键步骤；会话顶栏改为悬浮圆形分组钮 + 17pt 标题 + 加号 / 齿轮悬浮胶囊，回到底部改 38pt 圆钮；完成回答下方新增 **复制 / 朗读（本地 TTS，可停止）/ 分享** 操作行。
@@ -66,7 +67,9 @@
 
 - **定时任务**：查看分组任务，立即运行 / 暂停 / 恢复 / 删除；手机可新建与编辑任务，支持 daily / weekly / every / cron / at / after 六种规则与「新会话首次创建后复用 / 每次新会话 / 指定会话」目标；编辑带乐观锁
 - **任务 / 结果切换**：顶部胶囊切到「结果」可看历史投递（任务名、规则、触发时间、已触发 / 运行中状态、prompt 预览、目标会话），按投递时间倒序、下拉刷新，点按直接进入该次运行会话；结果页保留总数徽标并隐藏新建按钮
-- **本地通知与锁屏审批**：后台收到审批、提问或当前会话正常完成时发本地通知 / 声音；审批通知带「批准一次 / 本次会话允许 / 拒绝」动作（需解锁），点通知回到对应会话；仅在 App 后台保活 WebSocket 时有效，真正离线的 APNs 唤醒需另配中继
+- **任务完成通知（0.4.21）**：开启「任务结果通知」后，**任意会话**正常完成都会发本地通知（当前会话、其它会话、主页/其它 tab 都包括）；前台也显示横幅与声音。网关全局 `task_finished` 帧 + `snapshot.completions` + `GET /notifications/completions` 补投，持久去重保证重连不重复、不丢；离开 App 后先有约 30 秒后台宽限保活，随后由 `BGAppRefresh` 机会式补投（唤醒时机由 iOS 决定）
+- **本地通知与锁屏审批**：审批、提问与定时任务通知仍走本地通知；审批通知带「批准一次 / 本次会话允许 / 拒绝」动作（需解锁），点通知回到对应会话；这些通知只在 App 后台保活 WebSocket 时即时送达
+- **APNs 边界**：当前未配置 APNs 密钥/中继，App 被系统完全挂起或杀掉时无法立即远程唤醒；`BGAppRefresh` 不保证即时。需要真正的远程推送时另配 APNs 中继
 - **通知设置**：实时显示系统通知授权状态，未开启时提供「打开通知」/「去系统设置打开」；「任务结果通知」「任务待确认通知」「定时任务通知」三项独立开关默认全开并保存在本机；定时任务触发由网关 `scheduled_task` 帧发通知，前台显示不遮挡操作 toast 的顶部提醒条
 - **插件管理**：「插件」页分「已安装插件」与「官方可选插件」，展示本地化标题 / 描述、版本、组件数、启用状态与官方 / 需下载标签；开关经宿主 `setBundleEnabled` 生效，官方按需插件下载前二次确认；「安装」支持 npm 包名（可带版本）、Git 地址、tarball 或宿主可访问路径，先 `inspect` 预检再确认，由宿主 pnpm 安装并默认启用。核心 / 托管 bundle 与网关自身不可在手机切换，所有写操作要求输入权限
 
@@ -130,7 +133,7 @@ xcodegen generate
 
 ### 在 Mac 桌面端安装网关并配对
 
-从独立仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 安装（v0.4.20）：
+从独立仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 安装（v0.4.21）：
 
 ```bash
 # 方式一：在 DSH 里直接按 GitHub 仓库安装（如已安装旧版，先 remove dsh-mobile-gateway）
@@ -141,12 +144,12 @@ dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway
 git clone https://github.com/suntxy/dsh-mobile-gateway.git
 cd dsh-mobile-gateway
 npm ci
-npm test                                  # 97 项网关测试
-npm pack                                  # 生成 dsh-mobile-gateway-0.4.20.tgz
+npm test                                  # 98 项网关测试
+npm pack                                  # 生成 dsh-mobile-gateway-0.4.21.tgz
 
 # 装进 desktop profile（与桌面 App 共用 ~/.dsh/profiles/desktop）
 dsh plugin --profile desktop remove dsh-mobile-gateway   # 升级时先移除旧版
-dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.20.tgz
+dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.21.tgz
 # 或者：桌面 App → 设置 → 插件 → 本地安装 → 选择 tgz / 本目录
 ```
 
@@ -194,8 +197,8 @@ python3 tools/make_app_icon.py                # 从 tools/app-icon/*.svg 渲染�
 │   ├── en.lproj/, zh-Hans.lproj/
 │   ├── PrivacyInfo.xcprivacy    # 不追踪、不收集数据、UserDefaults CA92.1
 │   └── Info.plist
-├── DshMobileTests/              # Swift XCTest 单元测试（38 条）
-├── DshMobileUITests/            # XCUITest 验收测试（30 条）
+├── DshMobileTests/              # Swift XCTest 单元测试（42 条）
+├── DshMobileUITests/            # XCUITest 验收测试（31 条）
 ├── tools/app-icon/              # 三态 AppIcon 矢量源稿（light / dark / tinted）
 ├── tools/make_app_icon.py       # SVG → 1024px PNG / 圆角预览 / 校验
 ├── ARCHITECTURE.md              # 架构设计与数据流
@@ -215,7 +218,7 @@ python3 tools/make_app_icon.py                # 从 tools/app-icon/*.svg 渲染�
 
 ## 测试
 
-最新覆盖：**38** 条 Swift 单元测试（`DshMobileTests`）、**30** 条 XCUITest 验收用例（`DshMobileUITests`）、**97** 条网关 Node 测试（独立仓库 `dsh-mobile-gateway` 的 `test/`）。
+最新覆盖：**42** 条 Swift 单元测试（`DshMobileTests`）、**31** 条 XCUITest 验收用例（`DshMobileUITests`）、**98** 条网关 Node 测试（独立仓库 `dsh-mobile-gateway` 的 `test/`）。
 
 ```bash
 # 网关：克隆独立仓库并运行单元 / 契约 / 通道测试（零外部服务）

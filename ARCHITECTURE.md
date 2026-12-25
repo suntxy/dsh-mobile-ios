@@ -1,6 +1,6 @@
 # dsh mobile iOS — 架构设计（v0.4.20）
 
-> English summary at the end. 配套文档：[`dsh-mobile-gateway/README.md`](dsh-mobile-gateway/README.md)（网关协议、安装与安全边界）。
+> English summary at the end. 配套文档：独立网关仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 的 [README](https://github.com/suntxy/dsh-mobile-gateway#readme)（网关协议、安装与安全边界）。
 
 ## 1. 设计目标
 
@@ -245,7 +245,6 @@ DshMobile/
 ├── Views/          页面与展示组件（含 ProcessView 紧凑过程条与过程小窗）
 ├── Assets.xcassets / Info.plist / PrivacyInfo.xcprivacy / *.lproj
 DshMobileUITests/   端到端 XCUITest 验收
-dsh-mobile-gateway/ DSH 桌面端网关插件（Node，源码与测试随本仓库开源）
 tools/app-icon/     App 图标三态 SVG 源稿
 project.yml         XcodeGen 工程定义（版本号、权限文案、URL Scheme）
 ```

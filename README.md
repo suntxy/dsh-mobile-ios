@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
   <img src="https://img.shields.io/badge/iOS-0.4.20%20(21)-lightgrey" alt="0.4.20 (21)">
-  <img src="https://img.shields.io/badge/gateway-0.4.17-3367d6" alt="gateway 0.4.17">
+  <img src="https://img.shields.io/badge/gateway-0.4.20-3367d6" alt="gateway 0.4.20">
 </p>
 
 ---
@@ -26,7 +26,7 @@
 
 **dsh mobile** 是一个用 SwiftUI 编写的原生 iOS 客户端，用来连接运行在 Mac 上的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）桌面端。
 
-本仓库同时包含 iOS 客户端与配套的 DSH 网关插件 [**dsh-mobile-gateway**](dsh-mobile-gateway/README.md)。网关把会话、工具调用审批、工作区文件、结果、定时任务、插件与通知事件通过固定回环 HTTP / WebSocket 暴露给手机，并自动准备两条连接通道：
+本仓库包含 iOS 客户端；配套的 DSH 网关插件 [**dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway) 在独立仓库开源维护。网关把会话、工具调用审批、工作区文件、结果、定时任务、插件与通知事件通过固定回环 HTTP / WebSocket 暴露给手机，并自动准备两条连接通道：
 
 - **同 Wi‑Fi 局域网**：Bonjour / mDNS 自动发现 `_dsh-mobile._tcp.local`，明文直连，无需手动填 IP；
 - **异地远程**：自动复用 Tailscale 已开放端口（`tailscale serve`），不新增端口；
@@ -42,7 +42,7 @@
 - **0.4.18 · 阅读体验重做（默认浅色）**：新安装默认采用中性低彩度浅色主题（`#F8F8F8` 画布、`#FFFFFF` 浮层、`#EFEFF1` 用户气泡），深色主题同步精修为中性炭黑；会话正文基准 16pt，重构 H1 / H2 / H3、段落间距、悬挂缩进与无边框表格 / 代码块；已完成过程默认收成一行低对比「已完成，用时… ›」，明细点开过程小窗查看，运行中 / 失败 / 停止保留轻量关键步骤；会话顶栏改为悬浮圆形分组钮 + 17pt 标题 + 加号 / 齿轮悬浮胶囊，回到底部改 38pt 圆钮；完成回答下方新增 **复制 / 朗读（本地 TTS，可停止）/ 分享** 操作行。
 - **0.4.17 · 顶栏重构与置顶**：会话页右上角改为 **加号**（新建会话）与 **齿轮设置** 菜单；菜单收纳运行环境、结果文件（全部产物）、重命名、导出 Markdown、置顶 / 取消置顶、归档并返回。置顶调用宿主持久化 pin 集合（`POST /sessions/:id/pin`），主页与分组抽屉中置顶会话优先展示并带橙色图钉，时间线标题同步显示；归档会自动取消置顶。
 - **0.4.16 · 边缘滑动与展开输入框**：从屏幕左 / 右边缘 16pt 内向内滑可逐级返回或切换「会话 → 定时任务 → 设置」，不干扰页面按钮与横向滚动；点击输入框平滑展开到约三行、最高九行，命令面板 / 附件 / 语音 / 停止 / 发送统一移至输入框下方横排工具条；提问卡出现时自动收起键盘。
-- **本次仓库更新**：App 图标换为 **「M 鲸跃 · 海盐蓝」**——沿用原版 DSH 鲸鱼矢量轮廓（0 处重画），逆时针轻转 10.5°，钴蓝游向水青，右尾侧加一枚圆角珊瑚橙 **M（Mobile）** 徽章，含默认 / 深色 / iOS 18 着色三态；同时把 `dsh-mobile-gateway` 网关插件源码并入本仓库 [`dsh-mobile-gateway/`](dsh-mobile-gateway/README.md)，以 MIT License 与客户端一起开源。
+- **仓库更新**：App 图标换为 **「M 鲸跃 · 海盐蓝」**——沿用原版 DSH 鲸鱼矢量轮廓（0 处重画），逆时针轻转 10.5°，钴蓝游向水青，右尾侧加一枚圆角珊瑚橙 **M（Mobile）** 徽章，含默认 / 深色 / iOS 18 着色三态；配套的 `dsh-mobile-gateway` 网关插件已迁至独立仓库 [**suntxy/dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway)，以 MIT License 开源并与客户端分仓维护。
 
 > 更早的 0.4.13–0.4.15 带来了 GitHub 风格 Markdown 表格 / 任务清单、图片与文件附件、语音输入、交互式 `ask_user_question` / Plan 审查、本地通知与锁屏审批、通知偏好、插件管理与定时任务历史结果；详见下方功能清单。
 
@@ -106,7 +106,7 @@
 - iOS 17.0 及以上（iPhone / iPad）
 - Xcode 16 及以上（本项目在 Xcode 27.1 上开发与验证）
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.46+（仅在修改 `project.yml` 后需要重新生成工程）
-- Mac 端：DeepSeek Harness 桌面端 + 本仓库内的 `dsh-mobile-gateway` 插件；运行插件需要 Node.js 20+（`npm ci` 安装依赖）
+- Mac 端：DeepSeek Harness 桌面端 + 独立仓库的 [`dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 插件；从源码测试 / 打包需要 Node.js 20+（`npm ci` 安装依赖）
 - 重新生成 App 图标（可选）：Python 3 + Pillow + 本机 Chrome / Chromium（或用 `CHROME_BIN` 指定路径）
 
 ## 快速开始
@@ -130,21 +130,29 @@ xcodegen generate
 
 ### 在 Mac 桌面端安装网关并配对
 
+从独立仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 安装（v0.4.20）：
+
 ```bash
+# 方式一：在 DSH 里直接按 GitHub 仓库安装（如已安装旧版，先 remove dsh-mobile-gateway）
+dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway
+# 或者：桌面 App → 设置 → 插件 → 安装 → 填 https://github.com/suntxy/dsh-mobile-gateway
+
+# 方式二：从源码打包后本地安装
+git clone https://github.com/suntxy/dsh-mobile-gateway.git
 cd dsh-mobile-gateway
 npm ci
-npm test                                  # 92 项网关测试
-npm pack                                  # 生成 dsh-mobile-gateway-0.4.17.tgz
+npm test                                  # 97 项网关测试
+npm pack                                  # 生成 dsh-mobile-gateway-0.4.20.tgz
 
 # 装进 desktop profile（与桌面 App 共用 ~/.dsh/profiles/desktop）
 dsh plugin --profile desktop remove dsh-mobile-gateway   # 升级时先移除旧版
-dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.17.tgz
+dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.20.tgz
 # 或者：桌面 App → 设置 → 插件 → 本地安装 → 选择 tgz / 本目录
 ```
 
-重启 DeepSeek Harness，打开桌面「设置 → 手机连接」生成二维码，再用 App 扫码配对。网关会自动维护局域网 Bonjour 广播与 Tailscale 通道；详细配置项、HTTP / WebSocket API 与安全边界见 [dsh-mobile-gateway/README.md](dsh-mobile-gateway/README.md)。
+重启 DeepSeek Harness，打开桌面「设置 → 手机连接」生成二维码，再用 App 扫码配对。网关会自动维护局域网 Bonjour 广播与 Tailscale 通道；详细配置项、HTTP / WebSocket API 与安全边界见 [网关仓库 README](https://github.com/suntxy/dsh-mobile-gateway#readme)。
 
-> 仅调试客户端时不必连接真实宿主：`cd dsh-mobile-gateway && DSH_MOBILE_LAN=0 npm run mock` 会在 `127.0.0.1:30800` 启动完整 mock 网关。
+> 仅调试客户端时不必连接真实宿主：克隆独立网关仓库后，在其目录执行 `npm ci && DSH_MOBILE_LAN=0 npm run mock`，会在 `127.0.0.1:30800` 启动完整 mock 网关。
 
 ### 命令行构建与归档
 
@@ -187,13 +195,7 @@ python3 tools/make_app_icon.py                # 从 tools/app-icon/*.svg 渲染�
 │   ├── PrivacyInfo.xcprivacy    # 不追踪、不收集数据、UserDefaults CA92.1
 │   └── Info.plist
 ├── DshMobileTests/              # Swift XCTest 单元测试（38 条）
-├── DshMobileUITests/            # XCUITest 验收测试（29 条）
-├── dsh-mobile-gateway/          # DSH 桌面端网关插件（Node，MIT，92 条测试）
-│   ├── index.js / client.js     # 宿主入口 + 桌面「手机连接」设置面板
-│   ├── src/                     # gateway / LAN / Tailscale / bridge / WS / routes / 安全与存储
-│   ├── mock/                    # 离线 mock 宿主与示例文件（供 UI 测试 / 开发联调）
-│   ├── test/                    # node:test 契约 / 单元 / 通道测试
-│   └── README.md                # 安装、配置、完整 API 速查与安全边界
+├── DshMobileUITests/            # XCUITest 验收测试（30 条）
 ├── tools/app-icon/              # 三态 AppIcon 矢量源稿（light / dark / tinted）
 ├── tools/make_app_icon.py       # SVG → 1024px PNG / 圆角预览 / 校验
 ├── ARCHITECTURE.md              # 架构设计与数据流
@@ -201,7 +203,7 @@ python3 tools/make_app_icon.py                # 从 tools/app-icon/*.svg 渲染�
 └── project.yml                  # XcodeGen 工程定义
 ```
 
-更多架构细节见 [ARCHITECTURE.md](ARCHITECTURE.md)；网关 API 与安全说明见 [dsh-mobile-gateway/README.md](dsh-mobile-gateway/README.md)。
+更多架构细节见 [ARCHITECTURE.md](ARCHITECTURE.md)；网关源码、API 与安全说明见独立仓库 [suntxy/dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway)。
 
 ## 连接与安全说明
 
@@ -213,21 +215,22 @@ python3 tools/make_app_icon.py                # 从 tools/app-icon/*.svg 渲染�
 
 ## 测试
 
-最新覆盖：**38** 条 Swift 单元测试（`DshMobileTests`）、**29** 条 XCUITest 验收用例（`DshMobileUITests`）、**92** 条网关 Node 测试（`dsh-mobile-gateway/test`）。
+最新覆盖：**38** 条 Swift 单元测试（`DshMobileTests`）、**30** 条 XCUITest 验收用例（`DshMobileUITests`）、**97** 条网关 Node 测试（独立仓库 `dsh-mobile-gateway` 的 `test/`）。
 
 ```bash
-# 网关：单元 / 契约 / 通道测试（零外部服务）
-cd dsh-mobile-gateway && npm test
+# 网关：克隆独立仓库并运行单元 / 契约 / 通道测试（零外部服务）
+git clone https://github.com/suntxy/dsh-mobile-gateway.git
+cd dsh-mobile-gateway && npm ci && npm test
 
 # 终端 1：启动 UI 测试用 mock 网关（127.0.0.1:30800）
 cd dsh-mobile-gateway && DSH_MOBILE_LAN=0 npm run mock
 
-# 终端 2：在仓库根目录运行 iOS 单元测试 + XCUITest（mock 已在运行时）
+# 终端 2：在 iOS 仓库根目录运行 iOS 单元测试 + XCUITest（mock 已在运行时）
 xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
   -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
 ```
 
-`DshMobileTests` 覆盖时间线纯函数、标题派生、权限映射、偏好持久化、分组、滑动导航等；`DshMobileUITests` 通过 `-uitest-*` 启动参数连接仓库内置的 mock 网关，覆盖配对、会话、审批、紧凑过程小窗、设置与默认值、插件管理、文件预览、媒体播放、边界滑动、输入框展开、置顶与 0.4.19 的全局一致性截图用例。
+`DshMobileTests` 覆盖时间线纯函数、标题派生、权限映射、偏好持久化、分组、滑动导航等；`DshMobileUITests` 通过 `-uitest-*` 启动参数连接网关仓库 `mock/` 提供的 mock 网关，覆盖配对、会话、审批、紧凑过程小窗、设置与默认值、插件管理、文件预览、媒体播放、边界滑动、输入框展开、置顶、全局一致性截图与离线提问等流程。
 
 ## 路线图
 
@@ -236,9 +239,9 @@ xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
 - [x] 语法高亮、流式媒体播放、大文件进度与上限
 - [x] 字体三档与中英文切换
 - [x] App 图标（M 鲸跃 · 海盐蓝，含深色 / 着色三态）、隐私清单、TestFlight 准备
-- [x] **开源配套网关插件**（`dsh-mobile-gateway`，已并入本仓库，MIT）
+- [x] **开源配套网关插件**（独立仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway)，MIT）
 - [ ] 上架 TestFlight 公测
 
 ## 许可
 
-iOS 客户端与网关插件均基于 [MIT License](LICENSE) 开源；网关目录另附 [LICENSE](dsh-mobile-gateway/LICENSE)。DeepSeek、DeepSeek Harness 及相关标识归其权利人所有，本项目为非官方社区客户端。
+iOS 客户端基于 [MIT License](LICENSE) 开源；配套网关插件在独立仓库 [suntxy/dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway/blob/main/LICENSE) 以 MIT License 开源。DeepSeek、DeepSeek Harness 及相关标识归其权利人所有，本项目为非官方社区客户端。

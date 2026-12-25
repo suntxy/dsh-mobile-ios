@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
   <img src="https://img.shields.io/badge/iOS-0.4.20%20(21)-lightgrey" alt="0.4.20 (21)">
-  <img src="https://img.shields.io/badge/gateway-0.4.17-3367d6" alt="gateway 0.4.17">
+  <img src="https://img.shields.io/badge/gateway-0.4.20-3367d6" alt="gateway 0.4.20">
 </p>
 
 ---
@@ -26,7 +26,7 @@
 
 **dsh mobile** is a native SwiftUI iOS client that connects to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) running on your Mac.
 
-This repository contains both the iOS client and its companion DSH gateway plugin, [**dsh-mobile-gateway**](dsh-mobile-gateway/README.md). The gateway exposes sessions, tool-call approvals, workspace files, results, schedules, plugins and notification events to your phone over a fixed loopback HTTP / WebSocket gateway, and automatically prepares two connection paths:
+This repository contains the iOS client. Its companion DSH gateway plugin, [**dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway), lives in its own open-source repository. The gateway exposes sessions, tool-call approvals, workspace files, results, schedules, plugins and notification events to your phone over a fixed loopback HTTP / WebSocket gateway, and automatically prepares two connection paths:
 
 - **Same Wi‑Fi LAN**: automatic discovery via Bonjour / mDNS (`_dsh-mobile._tcp.local`), plain-text direct connection, no IP typing needed.
 - **Remote access**: automatically reuses the port already exposed by Tailscale (`tailscale serve`) — no extra ports to open.
@@ -42,7 +42,7 @@ This repository contains both the iOS client and its companion DSH gateway plugi
 - **0.4.18 · Reading experience redesign (light by default)**: new installs start in a neutral, low-chroma light theme (`#F8F8F8` canvas, `#FFFFFF` surfaces, `#EFEFF1` user bubble), while dark is refined to neutral charcoal. Answers use a 16pt base with rebuilt H1 / H2 / H3 hierarchy, block spacing, hanging indents and borderless tables/code blocks. Completed process runs collapse to one quiet “Completed, took … ›” row, with details in the process sheet; live/failed/stopped runs keep light key-step chips. The session header uses a floating circular groups button, 17pt title and floating plus/gear capsule; back-to-bottom is a 38pt circle. Completed answers gain **Copy / Read aloud (local TTS, tap again to stop) / Share**.
 - **0.4.17 · Header rebuild & pinning**: the top-right corner is now a **plus** (new session) and a **gear** menu containing Runtime environment, Result files (all artifacts), Rename, Export Markdown, Pin / Unpin session and Archive and return. Pinning persists through the host's pin set (`POST /sessions/:id/pin`); pinned sessions lead Home and their workspace group with an orange pin, the timeline title shows it too, and archiving clears the pin.
 - **0.4.16 · Edge swipe & expanding composer**: drag in from the outer 16pt of either screen edge to step back or switch Chat → Schedules → Settings without interfering with buttons or horizontal scrolling. Tapping the composer expands it smoothly to about three lines and up to nine; command palette, attachment, voice, stop and send buttons move to a horizontal toolbar below the field. Interactive question cards dismiss the keyboard automatically.
-- **Repository update**: the app icon is now **“M Whale · Cobalt Leap”** — the original DSH whale vector (nothing redrawn), turned 10.5° counter-clockwise, recoloured from cobalt to aqua, with a rounded coral **M (Mobile)** badge near the tail; light, dark and iOS 18 tinted appearances are included. The `dsh-mobile-gateway` source now lives in [`dsh-mobile-gateway/`](dsh-mobile-gateway/README.md) and is open-sourced together with the client under the MIT License.
+- **Repository update**: the app icon is now **“M Whale · Cobalt Leap”** — the original DSH whale vector (nothing redrawn), turned 10.5° counter-clockwise, recoloured from cobalt to aqua, with a rounded coral **M (Mobile)** badge near the tail; light, dark and iOS 18 tinted appearances are included. The companion `dsh-mobile-gateway` source now lives in its own repository, [**suntxy/dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway), open-sourced under the MIT License and maintained separately from the client.
 
 > Earlier 0.4.13–0.4.15 releases introduced GitHub-style Markdown tables / task lists, photo and file attachments, voice input, interactive `ask_user_question` / plan review, local notifications and lock-screen approvals, notification preferences, plugin management and schedule history. See the feature list below.
 
@@ -106,7 +106,7 @@ This repository contains both the iOS client and its companion DSH gateway plugi
 - iOS 17.0+ (iPhone / iPad)
 - Xcode 16 or later (developed and verified on Xcode 27.1)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.46+ (only needed if you edit `project.yml`)
-- On the Mac: DeepSeek Harness desktop app + the in-repo `dsh-mobile-gateway` plugin; the plugin needs Node.js 20+ and `npm ci`
+- On the Mac: DeepSeek Harness desktop app + the [`dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) plugin from its standalone repository; testing / packing it from source needs Node.js 20+ and `npm ci`
 - Rebuilding the app icon (optional): Python 3, Pillow and a local Chrome / Chromium (`CHROME_BIN` can point to it)
 
 ## Getting Started
@@ -130,21 +130,29 @@ xcodegen generate
 
 ### Install the Mac gateway and pair
 
+Install the plugin from the standalone [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) repository (v0.4.20):
+
 ```bash
+# Option 1: install directly from GitHub inside DSH (if an older version is installed, remove dsh-mobile-gateway first)
+dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway
+# Or: desktop app → Settings → Plugins → Install → https://github.com/suntxy/dsh-mobile-gateway
+
+# Option 2: build the tarball from source and install locally
+git clone https://github.com/suntxy/dsh-mobile-gateway.git
 cd dsh-mobile-gateway
 npm ci
-npm test                                  # 92 gateway tests
-npm pack                                  # -> dsh-mobile-gateway-0.4.17.tgz
+npm test                                  # 97 gateway tests
+npm pack                                  # -> dsh-mobile-gateway-0.4.20.tgz
 
 # Install into the desktop profile (shared with the desktop app at ~/.dsh/profiles/desktop)
 dsh plugin --profile desktop remove dsh-mobile-gateway   # when upgrading from an older version
-dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.17.tgz
+dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.20.tgz
 # Or: desktop app → Settings → Plugins → Local install → choose the tgz / this directory
 ```
 
-Restart DeepSeek Harness, open desktop "Settings → Phone access", generate the QR code and scan it with the app. The gateway automatically maintains the LAN Bonjour broadcast and the Tailscale channel. See [dsh-mobile-gateway/README.md](dsh-mobile-gateway/README.md) for configuration, the full HTTP / WebSocket API and security boundaries.
+Restart DeepSeek Harness, open desktop "Settings → Phone access", generate the QR code and scan it with the app. The gateway automatically maintains the LAN Bonjour broadcast and the Tailscale channel. See the [gateway README](https://github.com/suntxy/dsh-mobile-gateway#readme) for configuration, the full HTTP / WebSocket API and security boundaries.
 
-> For client work without a real host, run `cd dsh-mobile-gateway && DSH_MOBILE_LAN=0 npm run mock` to start the complete mock gateway on `127.0.0.1:30800`.
+> For client work without a real host, clone the standalone gateway repository and run `npm ci && DSH_MOBILE_LAN=0 npm run mock` inside it to start the complete mock gateway on `127.0.0.1:30800`.
 
 ### Command-line build & archive
 
@@ -187,13 +195,7 @@ The script rasterizes self-contained SVG masters with headless Chrome / Chromium
 │   ├── PrivacyInfo.xcprivacy    # No tracking, no data collection, UserDefaults CA92.1
 │   └── Info.plist
 ├── DshMobileTests/              # Swift XCTest unit tests (38)
-├── DshMobileUITests/            # XCUITest acceptance suite (29)
-├── dsh-mobile-gateway/          # DSH desktop gateway plugin (Node, MIT, 92 tests)
-│   ├── index.js / client.js     # Host entry + desktop "Phone access" settings panel
-│   ├── src/                     # gateway / LAN / Tailscale / bridge / WS / routes / security & storage
-│   ├── mock/                    # Offline mock host and sample files (UI tests / local dev)
-│   ├── test/                    # node:test contract / unit / channel tests
-│   └── README.md                # Install, config, complete API reference and security notes
+├── DshMobileUITests/            # XCUITest acceptance suite (30)
 ├── tools/app-icon/              # Vector sources for light / dark / tinted AppIcon
 ├── tools/make_app_icon.py       # SVG → 1024px PNG / rounded preview / validation
 ├── ARCHITECTURE.md              # Architecture and data flow
@@ -201,7 +203,7 @@ The script rasterizes self-contained SVG masters with headless Chrome / Chromium
 └── project.yml                  # XcodeGen project definition
 ```
 
-More architecture detail: [ARCHITECTURE.md](ARCHITECTURE.md). Gateway API and security notes: [dsh-mobile-gateway/README.md](dsh-mobile-gateway/README.md).
+More architecture detail: [ARCHITECTURE.md](ARCHITECTURE.md). Gateway source, API and security notes: the standalone [suntxy/dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) repository.
 
 ## Connection & Security Notes
 
@@ -213,21 +215,22 @@ More architecture detail: [ARCHITECTURE.md](ARCHITECTURE.md). Gateway API and se
 
 ## Testing
 
-Current coverage: **38** Swift unit tests (`DshMobileTests`), **29** XCUITest acceptance cases (`DshMobileUITests`) and **92** gateway Node tests (`dsh-mobile-gateway/test`).
+Current coverage: **38** Swift unit tests (`DshMobileTests`), **30** XCUITest acceptance cases (`DshMobileUITests`) and **97** gateway Node tests (the `test/` directory of the standalone `dsh-mobile-gateway` repository).
 
 ```bash
-# Gateway: unit / contract / channel tests (no external services)
-cd dsh-mobile-gateway && npm test
+# Gateway: clone the standalone repository and run unit / contract / channel tests (no external services)
+git clone https://github.com/suntxy/dsh-mobile-gateway.git
+cd dsh-mobile-gateway && npm ci && npm test
 
 # Terminal 1: start the UI-test mock gateway on 127.0.0.1:30800
 cd dsh-mobile-gateway && DSH_MOBILE_LAN=0 npm run mock
 
-# Terminal 2, from the repo root: run iOS unit + XCUITests (with the mock running)
+# Terminal 2, from the iOS repo root: run iOS unit + XCUITests (with the mock running)
 xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
   -destination 'platform=iOS Simulator,name=iPhone 16 Pro'
 ```
 
-`DshMobileTests` covers timeline pure functions, title derivation, permission mapping, preference persistence, grouping and swipe navigation. `DshMobileUITests` uses `-uitest-*` launch arguments against the in-repo mock gateway for pairing, sessions, approvals, the compact process sheet, settings and defaults, plugin management, file previews, media playback, edge swipes, expanding composer, pinning and the 0.4.19 global-consistency screenshot case.
+`DshMobileTests` covers timeline pure functions, title derivation, permission mapping, preference persistence, grouping and swipe navigation. `DshMobileUITests` uses `-uitest-*` launch arguments against the mock gateway in the gateway repository's `mock/` directory for pairing, sessions, approvals, the compact process sheet, settings and defaults, plugin management, file previews, media playback, edge swipes, expanding composer, pinning, the global-consistency screenshot case and offline questions.
 
 ## Roadmap
 
@@ -236,9 +239,9 @@ xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
 - [x] Syntax highlighting, streaming media playback, large-file progress and limits
 - [x] Three font sizes and Chinese / English switching
 - [x] App icon (M Whale · Cobalt Leap, including dark / tinted), privacy manifest, TestFlight readiness
-- [x] **Open-source the companion gateway plugin** (`dsh-mobile-gateway`, now in this repo under MIT)
+- [x] **Open-source the companion gateway plugin** (standalone repository [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway), MIT)
 - [ ] Public TestFlight beta
 
 ## License
 
-The iOS client and gateway plugin are released under the [MIT License](LICENSE); the gateway directory also includes its own [LICENSE](dsh-mobile-gateway/LICENSE). DeepSeek, DeepSeek Harness and related marks belong to their respective owners; this is an unofficial community client.
+The iOS client is released under the [MIT License](LICENSE). The companion gateway plugin is open-sourced under the MIT License in its standalone [suntxy/dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway/blob/main/LICENSE) repository. DeepSeek, DeepSeek Harness and related marks belong to their respective owners; this is an unofficial community client.

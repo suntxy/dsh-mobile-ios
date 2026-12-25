@@ -1,7 +1,0 @@
-{
-  "name": "Phone access",
-  "description": "Remote access to DeepSeek Harness from iPhone: fixed loopback gateway, Tailscale HTTPS and device pairing; one-tap inline approvals, host-following auto mode, result/file viewer and diffs.",
-  "settings": {
-    "section": "Phone access"
-  }
-}

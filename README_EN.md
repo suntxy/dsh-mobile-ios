@@ -198,7 +198,7 @@ The script rasterizes self-contained SVG masters with headless Chrome / Chromium
 │   ├── PrivacyInfo.xcprivacy    # No tracking, no data collection, UserDefaults CA92.1
 │   └── Info.plist
 ├── DshMobileTests/              # Swift XCTest unit tests (42)
-├── DshMobileUITests/            # XCUITest acceptance suite (30)
+├── DshMobileUITests/            # XCUITest acceptance suite (31)
 ├── tools/app-icon/              # Vector sources for light / dark / tinted AppIcon
 ├── tools/make_app_icon.py       # SVG → 1024px PNG / rounded preview / validation
 ├── ARCHITECTURE.md              # Architecture and data flow

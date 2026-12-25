@@ -265,7 +265,7 @@ test('HTTP: /me + admin status expose channels; phone report drives phoneConnect
   try {
     const paired = await app.pair('Report iPhone')
     const token = paired.token
-    assert.equal(paired.gatewayVersion, '0.4.17')
+    assert.equal(paired.gatewayVersion, '0.4.20')
     assert.ok(paired.me.channels, 'pair/complete me includes channels')
     assert.equal(paired.me.channels.lan.status, 'disabled')
 

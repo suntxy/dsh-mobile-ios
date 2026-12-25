@@ -404,7 +404,12 @@ struct ActiveSessionCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     if session.pendingCount > 0 {
-                        Pill(text: L10n.f("等待确认 · %@", "\(session.pendingCount)"), tone: .amber, icon: "shield.fill", filled: true)
+                        Pill(text: session.pendingQuestionOnly
+                             ? L10n.f("等待回答 · %@", "\(session.pendingCount)")
+                             : L10n.f("等待确认 · %@", "\(session.pendingCount)"),
+                             tone: .amber,
+                             icon: session.pendingQuestionOnly ? "questionmark.bubble.fill" : "shield.fill",
+                             filled: true)
                     } else {
                         Pill(text: L10n.t("运行中"), tone: .accent, icon: "bolt.fill", filled: true)
                     }
@@ -470,7 +475,7 @@ struct SessionRow: View {
     }
 
     private var iconName: String {
-        if session.pendingCount > 0 { return "shield.fill" }
+        if session.pendingCount > 0 { return session.pendingQuestionOnly ? "questionmark.bubble.fill" : "shield.fill" }
         if session.isRunning { return "bolt.horizontal.fill" }
         return "checkmark"
     }
@@ -519,7 +524,11 @@ struct SessionRow: View {
                 Pill(text: badge, tone: permissionPillTone(session.permissionPreset), icon: permissionPillIcon(session.permissionPreset))
             }
             if session.pendingCount > 0 {
-                Pill(text: L10n.f("待确认 %@", "\(session.pendingCount)"), tone: .amber, icon: "shield.fill")
+                Pill(text: session.pendingQuestionOnly
+                     ? L10n.f("等待回答 %@", "\(session.pendingCount)")
+                     : L10n.f("待确认 %@", "\(session.pendingCount)"),
+                     tone: .amber,
+                     icon: session.pendingQuestionOnly ? "questionmark.bubble.fill" : "shield.fill")
             }
             Menu {
                 Button { Task { await app.openSession(session.sessionId) } } label: { Label(L10n.t("打开"), systemImage: "arrow.up.right.square") }

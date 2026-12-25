@@ -5,6 +5,7 @@ struct RootView: View {
     @EnvironmentObject var app: AppState
     @EnvironmentObject var settings: AppSettings
     @Environment(\.colorScheme) private var colorScheme
+    @State private var dismissedQuestionId: String?
 
     var body: some View {
         ZStack {
@@ -16,6 +17,7 @@ struct RootView: View {
             scheduledNoticeLayer
             EdgeSwipeNavigation(onBack: { app.swipeBack() }, onForward: { app.swipeForward() })
                 .ignoresSafeArea()
+            questionAlertLayer
         }
         .onAppear { settings.updateSystemColorScheme(colorScheme) }
         .onChange(of: colorScheme) { _, scheme in settings.updateSystemColorScheme(scheme) }
@@ -51,6 +53,91 @@ struct RootView: View {
             }
             .animation(.spring(response: 0.32, dampingFraction: 0.86), value: t.id)
             .allowsHitTesting(true)
+        }
+    }
+
+    /// The first pending `ask_user_question` / plan-review that the user cannot see as a
+    /// composer card right now (Home, another tab, another session, or a pushed route).
+    /// Keeps runs from looking stuck when the Agent is actually waiting for an answer.
+    private var unattendedQuestion: PendingQuestion? {
+        guard case .main = app.phase else { return nil }
+        let pending = app.pendingQuestions.filter { $0.qid != dismissedQuestionId }
+        guard let q = pending.first else { return nil }
+        let inTimelineCard = app.phase == .main
+            && app.route == nil
+            && app.mainTab == .chat
+            && app.sessionId == q.sessionId
+        return inTimelineCard ? nil : q
+    }
+
+    @ViewBuilder
+    private var questionAlertLayer: some View {
+        if let q = unattendedQuestion {
+            let title = app.sessions.first(where: { $0.sessionId == q.sessionId })?.title
+                ?? app.session?.title
+                ?? L10n.t("会话")
+            VStack {
+                HStack(alignment: .center, spacing: 10) {
+                    Button {
+                        app.route = nil
+                        app.mainTab = .chat
+                        let sid = q.sessionId
+                        Task { await app.openSession(sid) }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "questionmark.bubble.fill")
+                                .font(Font.dshScaled(size: 14, weight: .semibold))
+                                .foregroundStyle(Palette.amber)
+                                .frame(width: 32, height: 32)
+                                .background(Circle().fill(Palette.amber.opacity(0.14)))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L10n.t("Agent 需要你回答"))
+                                    .font(Font.dshScaled(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(Palette.text)
+                                    .lineLimit(1)
+                                Text("\(title.isEmpty ? L10n.t("会话") : title) · \(q.firstPrompt)")
+                                    .font(Font.dshScaled(size: 11.5))
+                                    .foregroundStyle(Palette.muted)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right")
+                                .font(Font.dshScaled(size: 10.5, weight: .semibold))
+                                .foregroundStyle(Palette.faint)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(L10n.f("Agent 需要你回答 · %@ · %@", title, q.firstPrompt))
+                    .accessibilityIdentifier("question.alert.open")
+
+                    Button {
+                        dismissedQuestionId = q.qid
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(Font.dshScaled(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Palette.muted)
+                            .frame(width: 26, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel(L10n.t("暂时收起"))
+                    .accessibilityIdentifier("question.alert.dismiss")
+                }
+                .padding(.leading, 10)
+                .padding(.trailing, 6)
+                .padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.floating))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Palette.amber.opacity(0.38), lineWidth: 0.9))
+                .shadow(color: Palette.shadow, radius: 16, y: 5)
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
+                Spacer()
+            }
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .animation(.easeOut(duration: 0.2), value: q.qid)
+            .zIndex(30)
         }
     }
 

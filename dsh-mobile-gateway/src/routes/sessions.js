@@ -125,7 +125,7 @@ export function registerSessions(router, g) {
   router.post(`${P}/sessions/:id/questions/:qid/answer`, async (req, res, ctx) => {
     await g.requireSession(ctx.params.id)
     const body = await readJson(req)
-    const result = g.questions.answer(ctx.params.qid, body.answers, ctx.params.id)
+    const result = await g.questions.answer(ctx.params.qid, body.answers, ctx.params.id)
     await g.store.appendActivity({ action: 'answer-question', source: 'phone', sessionId: ctx.params.id, deviceId: ctx.device.deviceId })
     sendJson(res, 200, result)
   }, { auth: true, perm: 'allowInput' })

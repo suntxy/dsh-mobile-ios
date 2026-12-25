@@ -585,6 +585,33 @@ test('host bridge prompt carries inline image + uploaded file receipt; schedule 
   })
 })
 
+test('question broker: recommended suffix is display-only and normalized on submit; recommended-only labels are accepted', async () => {
+  const { QuestionBroker, canonicalOptionLabel } = await import('../src/questions.js')
+  assert.equal(canonicalOptionLabel('A 稳健方案 (Recommended)'), 'A 稳健方案')
+  assert.equal(canonicalOptionLabel('B 快速方案（推荐）'), 'B 快速方案')
+  assert.equal(canonicalOptionLabel('C 普通方案'), 'C 普通方案')
+  const broker = new QuestionBroker({ hub: null, logger: null })
+  const questions = [{
+    id: 'pick', question: '选哪个？', multiSelect: false,
+    options: [{ label: 'A 稳健方案 (Recommended)' }, { label: 'B 快速方案' }],
+  }]
+  // Older clients may submit the raw label; canonical clients submit the stripped label.
+  const p1 = broker.ask('sess-suffix', questions)
+  const q1 = broker.listPending('sess-suffix')[0]
+  await broker.answer(q1.qid, [{ id: 'pick', selected: ['A 稳健方案 (Recommended)'] }], 'sess-suffix')
+  assert.deepEqual((await p1).answer, { answers: [{ id: 'pick', selected: ['A 稳健方案'] }] })
+  const p2 = broker.ask('sess-suffix', questions)
+  const q2 = broker.listPending('sess-suffix')[0]
+  await broker.answer(q2.qid, [{ id: 'pick', selected: ['A 稳健方案'] }], 'sess-suffix')
+  assert.deepEqual((await p2).answer, { answers: [{ id: 'pick', selected: ['A 稳健方案'] }] })
+  // A multi-select keeps selections alongside custom text; single-select custom overrides.
+  const multi = [{ id: 'm', question: '多选', multiSelect: true, options: [{ label: '甲 (Recommended)' }, { label: '乙' }] }]
+  const p3 = broker.ask('sess-suffix', multi)
+  const q3 = broker.listPending('sess-suffix')[0]
+  await broker.answer(q3.qid, [{ id: 'm', selected: ['甲 (Recommended)', '乙'], custom: '补充' }], 'sess-suffix')
+  assert.deepEqual((await p3).answer, { answers: [{ id: 'm', selected: ['甲', '乙'], custom: '补充' }] })
+})
+
 test('question broker: single-select custom overrides selection, empty answer skips, schedule validation maps to 400', async () => {
   const { QuestionBroker } = await import('../src/questions.js')
   const { wrapHostError } = await import('../src/bridge/host.js')

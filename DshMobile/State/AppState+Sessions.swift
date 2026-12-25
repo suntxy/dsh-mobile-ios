@@ -165,6 +165,7 @@ extension AppState {
         if sessionId == raw.sessionId {
             var s = merged
             s.pendingApprovalCount = pendingApprovals.count
+            s.pendingQuestionCount = pendingQuestions.filter { $0.sessionId == s.sessionId }.count
             session = s
             if let idx = sessions.firstIndex(where: { $0.sessionId == s.sessionId }) {
                 sessions[idx] = s
@@ -260,6 +261,7 @@ extension AppState {
             if let serverQuestions = detail.pendingQuestions {
                 let ids = Set(serverQuestions.map { $0.qid })
                 pendingQuestions = pendingQuestions.filter { $0.sessionId != sid || (!ids.contains($0.qid) && questionsInFlight.contains($0.qid)) } + serverQuestions
+                syncPendingQuestionCounts()
             }
             timelineError = nil
             if (me?.permissions?.allowFiles ?? true), let d = try? await api.diffs(sid) {

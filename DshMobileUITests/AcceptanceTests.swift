@@ -2039,6 +2039,23 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(text(containing: "我的回答：核心修复").waitForExistence(timeout: 8), "继续的轮次记录用户回答")
         XCTAssertTrue(text(containing: "核心修复").exists, "最终答复包含所选答案")
         attach("32f-question-answered")
+
+        // 4b) Second question: explicit skip is a valid answer (empty batch item → model continues).
+        let input2 = field("composer.input")
+        input2.tap()
+        input2.typeText("提问测试：这次跳过")
+        button("composer.send").tap()
+        XCTAssertTrue(field("question.card").waitForExistence(timeout: 12), "第二个问题卡片出现")
+        XCTAssertFalse(button("question.submit").isEnabled, "跳过前未作答不可提交")
+        let skip = button("question.skip.scope")
+        XCTAssertTrue(skip.waitForExistence(timeout: 4), "每题提供跳过入口")
+        skip.tap()
+        XCTAssertTrue(waitValue(skip, "已跳过", 3), "跳过态可访问")
+        XCTAssertTrue(button("question.submit").isEnabled, "跳过也是有效回答，提交按钮激活")
+        attach("32g-question-skipped")
+        button("question.submit").tap()
+        XCTAssertTrue(text(containing: "我的回答：略过").waitForExistence(timeout: 20), "跳过后 Agent 继续并记录略过")
+        XCTAssertFalse(field("question.card").exists, "跳过后问题卡片消失")
     }
 
     // MARK: - 0.4.13 · schedule create / edit / delete from the phone
@@ -2639,6 +2656,51 @@ final class AcceptanceTests: XCTestCase {
         waitFor(button("settings.back"), 8, "设置主页")
         button("settings.back").tap()
         XCTAssertTrue(field("home.input").waitForExistence(timeout: 8), "返回主页")
+    }
+
+    // MARK: - 0.4.20 · pending question visibility outside its session, custom free-text answer, skip/reopen
+
+    func test30_pendingQuestionAlertReopenAndCustomAnswer() {
+        launchAndPair()
+        ensureHome()
+        let homeInput = field("home.input")
+        XCTAssertTrue(homeInput.waitForExistence(timeout: 10), "主页输入框")
+        homeInput.tap()
+        homeInput.typeText("提问测试：稍后补充信息")
+        button("home.send").tap()
+        XCTAssertTrue(field("question.card").waitForExistence(timeout: 12), "本轮提问卡片出现在会话内")
+        XCTAssertTrue(text(containing: "等待回答").waitForExistence(timeout: 6), "顶栏状态提示等待回答")
+        attach("43a-question-card")
+
+        // Leave the session for Home while the Agent is still blocked on the question.
+        button("timeline.newSession").tap()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 10), "回到主页")
+        let alert = button("question.alert.open")
+        XCTAssertTrue(alert.waitForExistence(timeout: 6), "问题等待回答时主页显示全局提醒，运行不会看起来卡住")
+        XCTAssertTrue(text(containing: "等待回答").exists, "主页活跃会话显示等待回答")
+        attach("43b-question-alert-home")
+
+        // One tap brings the user back to the waiting session/card.
+        alert.tap()
+        let card = field("question.card")
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "点击提醒回到会话并显示问题卡")
+        XCTAssertTrue(text(containing: "先处理哪一项？").waitForExistence(timeout: 5), "问题正文仍在")
+        attach("43c-question-card-reopened")
+
+        // Answer with free-form text only (no option selected): supplement information and submit.
+        let custom = field("question.custom.scope")
+        XCTAssertTrue(custom.waitForExistence(timeout: 4), "可输入补充信息")
+        custom.tap()
+        custom.typeText("先做稳定性")
+        XCTAssertTrue(((custom.value as? String) ?? "").contains("先做稳定性"), "自定义答案输入成功")
+        let submit = button("question.submit")
+        XCTAssertTrue(submit.isEnabled, "只填写补充信息即可提交")
+        if !submit.isHittable { app.keyboards.firstMatch.swipeDown(); usleep(500_000) }
+        submit.tap()
+        XCTAssertTrue(text(containing: "我的回答：先做稳定性").waitForExistence(timeout: 20), "自定义回答送达并继续原轮")
+        XCTAssertFalse(field("question.card").exists, "自定义回答后卡片消失")
+        XCTAssertFalse(button("question.alert.open").exists, "回答后全局提醒消失")
+        attach("43d-question-custom-answered")
     }
 
 }

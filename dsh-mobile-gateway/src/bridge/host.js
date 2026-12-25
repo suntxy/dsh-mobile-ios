@@ -1037,6 +1037,29 @@ export class HostBridge {
     } catch (error) { throw wrapHostError(error) }
   }
 
+  /**
+   * Answer a timed/continued user question through the Host's authenticated owner path.
+   * Legacy blocking questions are answered by QuestionBroker resolving the waterfall; only
+   * questions that outlived their live wait (`userQuestions` projection `continued`) take
+   * this RPC branch.
+   */
+  async answerContinuedQuestion(sessionId, callId, answer) {
+    const uq = svc(this.ctx, 'userQuestions')
+    if (!uq || typeof uq.answer !== 'function') {
+      throw new GatewayError(409, 'QUESTIONS_UNAVAILABLE', '当前宿主不支持继续回答已超时的问题')
+    }
+    const agent = await this._agentFor(sessionId)
+    if (!agent) return false
+    try {
+      return Boolean(await uq.answer(agent, callId, answer))
+    } catch (error) {
+      const code = String(error?.code ?? '')
+      if (code === 'BAD_ANSWER') throw badRequest(String(error.message ?? '回答格式不正确'))
+      if (code === 'REPLY_QUEUED') throw conflict('QUESTION_REPLY_QUEUED', '已有一条回答正在等待处理')
+      throw wrapHostError(error)
+    }
+  }
+
   async _agentFor(sessionId) {
     try {
       const agents = svc(this.ctx, 'agents')

@@ -15,6 +15,24 @@ extension AppState {
         let other = pendingQuestions.filter { $0.sessionId != sid }
         let local = pendingQuestions.filter { $0.sessionId == sid && !serverIds.contains($0.qid) && questionsInFlight.contains($0.qid) }
         pendingQuestions = other + server + local
+        syncPendingQuestionCounts()
+    }
+
+    /// Mirror pending questions into every Session row so Home / drawer / banners can show
+    /// "等待回答" even when the question arrived while its session was not open.
+    func syncPendingQuestionCounts() {
+        var counts: [String: Int] = [:]
+        for q in pendingQuestions { counts[q.sessionId, default: 0] += 1 }
+        if var cur = session {
+            cur.pendingQuestionCount = counts[cur.sessionId, default: 0]
+            session = cur
+        }
+        for i in sessions.indices {
+            sessions[i].pendingQuestionCount = counts[sessions[i].sessionId, default: 0]
+        }
+        for i in archivedSessions.indices {
+            archivedSessions[i].pendingQuestionCount = counts[archivedSessions[i].sessionId, default: 0]
+        }
     }
 
     func upsertQuestion(_ q: PendingQuestion, notify: Bool = true) {
@@ -28,11 +46,13 @@ extension AppState {
         } else if let idx = pendingQuestions.firstIndex(where: { $0.qid == q.qid }) {
             pendingQuestions[idx] = q
         }
+        syncPendingQuestionCounts()
     }
 
     func removeQuestion(_ qid: String) {
         pendingQuestions.removeAll { $0.qid == qid }
         questionsInFlight.remove(qid)
+        syncPendingQuestionCounts()
     }
 
     @discardableResult

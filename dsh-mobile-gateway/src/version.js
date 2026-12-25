@@ -1,4 +1,4 @@
-export const GATEWAY_VERSION = '0.4.17'
+export const GATEWAY_VERSION = '0.4.20'
 export const API_VERSION = 1
 export const API_PREFIX = '/mobile-api/v1'
 export const WS_PATH = `${API_PREFIX}/stream`

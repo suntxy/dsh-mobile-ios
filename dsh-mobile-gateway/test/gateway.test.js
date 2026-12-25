@@ -840,7 +840,7 @@ test('admin API is loopback-only and rejects foreign origins / proxied headers',
   try {
     const ok = await app.api('GET', `${P}/admin/status`)
     assert.equal(ok.status, 200)
-    assert.equal(ok.body.gateway.version, '0.4.17')
+    assert.equal(ok.body.gateway.version, '0.4.20')
     assert.equal(ok.body.publicOrigin, 'https://test-host.tailnet.ts.net:8443')
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(ok.body.loopbackOrigin), 'loopbackOrigin points at the mobile gateway itself')
     assert.equal(ok.body.loopbackOrigin, `http://127.0.0.1:${ok.body.gateway.port}`)
@@ -1396,6 +1396,172 @@ test('ask_user_question: pending question over WS/REST, answer resumes the same 
     assert.ok(reply)
     assert.match(reply.data.content[0].text, /我的回答：核心修复/)
     assert.ok(page.body.events.some(e => e.type === 'assistant/message' && JSON.stringify(e.data).includes('收到你的选择')))
+  } finally { await app.close() }
+})
+
+test('user-questions host bridge: offline paired phone keeps the question pending, desktop fallback races, and late phone pickup answers it', async () => {
+  const app = await boot()
+  try {
+    const { token } = await app.pair('Offline question phone')
+    const sid = (await app.api('POST', `${P}/sessions`, { token, body: {} })).body.session.sessionId
+    const request = {
+      agent: { session: { id: sid } },
+      questions: [{ id: 'scope', question: '先做哪一项？', options: [{ label: '核心修复' }, { label: '全部整理' }] }],
+      signal: new AbortController().signal,
+    }
+    let nextCalls = 0
+    // Desktop card appears as fallback but the desktop user has not answered yet.
+    const desktopPending = new Promise(() => {})
+    const handler = app.gateway.questions.handleHostRequest(request, () => { nextCalls += 1; return desktopPending })
+    await waitUntil(() => app.gateway.questions.listPending(sid).length === 1, { label: 'offline pending question' })
+    await waitUntil(() => nextCalls === 1, { label: 'desktop fallback started' })
+    assert.equal(app.gateway.questions.listPending(sid)[0].state, 'open')
+    const listed = await app.api('GET', `${P}/sessions/${sid}/questions`, { token })
+    assert.equal(listed.body.questions.length, 1)
+    const detail = await app.api('GET', `${P}/sessions/${sid}`, { token })
+    assert.equal(detail.body.pendingQuestions.length, 1)
+    assert.equal(detail.body.session.pendingQuestionCount, 1)
+    const summary = await app.api('GET', `${P}/sessions`, { token })
+    assert.equal(summary.body.sessions.find(s => s.sessionId === sid).pendingQuestionCount, 1)
+
+    // The phone comes back later: the snapshot carries the still-pending question.
+    const dev = app.connectWs(token)
+    await dev.open()
+    const snap = await dev.waitFor(f => f.type === 'snapshot', { label: 'snapshot with pending question' })
+    assert.ok(snap.data.pendingQuestions.some(q => q.sessionId === sid && q.questions[0].id === 'scope'))
+    const qid = listed.body.questions[0].qid
+    const ans = await app.api('POST', `${P}/sessions/${sid}/questions/${qid}/answer`, {
+      token, body: { answers: [{ id: 'scope', selected: ['核心修复'] }] },
+    })
+    assert.equal(ans.status, 200)
+    assert.equal(ans.body.answered, true)
+    const answer = await handler
+    assert.deepEqual(answer, { answers: [{ id: 'scope', selected: ['核心修复'] }] })
+    await dev.waitFor(f => f.type === 'question_resolved' && f.data.question.qid === qid, { label: 'question_resolved after late answer' })
+    assert.equal(nextCalls, 1, 'desktop fallback was offered once, never twice')
+    const after = await app.api('GET', `${P}/sessions/${sid}`, { token })
+    assert.equal(after.body.pendingQuestions.length, 0)
+    assert.equal(after.body.session.pendingQuestionCount, 0)
+  } finally { await app.close() }
+})
+
+test('user-questions host bridge: desktop answer wins when phone stays offline and clears pending', async () => {
+  const app = await boot()
+  try {
+    const { token } = await app.pair('Offline desktop fallback phone')
+    const sid = (await app.api('POST', `${P}/sessions`, { token, body: {} })).body.session.sessionId
+    let nextCalls = 0
+    const answer = await app.gateway.questions.handleHostRequest({
+      agent: { session: { id: sid } },
+      questions: [{ id: 'scope', question: '先做哪一项？', options: [{ label: '核心修复' }, { label: '全部整理' }] }],
+      signal: new AbortController().signal,
+    }, async () => {
+      nextCalls += 1
+      await new Promise(r => setTimeout(r, 25))
+      return { answers: [{ id: 'scope', selected: ['全部整理'] }] }
+    })
+    assert.equal(nextCalls, 1)
+    assert.deepEqual(answer, { answers: [{ id: 'scope', selected: ['全部整理'] }] })
+    assert.equal(app.gateway.questions.listPending(sid).length, 0)
+    const detail = await app.api('GET', `${P}/sessions/${sid}`, { token })
+    assert.equal(detail.body.pendingQuestions.length, 0)
+    assert.equal(detail.body.session.pendingQuestionCount, 0)
+  } finally { await app.close() }
+})
+
+test('user-questions host bridge: connected phone gets the grace window; answer wins without opening desktop, and a disconnect hands pending to desktop', async () => {
+  const app = await boot()
+  try {
+    const { token } = await app.pair('Connected grace phone')
+    const dev = app.connectWs(token)
+    await dev.open()
+    await dev.waitFor(f => f.type === 'snapshot', { label: 'snapshot' })
+    const sid = (await app.api('POST', `${P}/sessions`, { token, body: {} })).body.session.sessionId
+    dev.send({ type: 'subscribe', sessionId: sid })
+    let nextCalls = 0
+    const next = () => { nextCalls += 1; return new Promise(() => {}) }
+    const ctrl = new AbortController()
+    const handler = app.gateway.questions.handleHostRequest({
+      agent: { session: { id: sid } },
+      questions: [{ id: 'scope', question: '先做哪一项？', options: [{ label: '核心修复' }, { label: '全部整理' }] }],
+      signal: ctrl.signal,
+    }, next)
+    const frame = await dev.waitFor(f => f.type === 'question' && f.sessionId === sid, { label: 'question frame' })
+    await new Promise(r => setTimeout(r, 60))
+    assert.equal(nextCalls, 0, 'desktop fallback must wait for the grace window while the phone is connected')
+    const qid = frame.data.question.qid
+    await app.api('POST', `${P}/sessions/${sid}/questions/${qid}/answer`, {
+      token, body: { answers: [{ id: 'scope', selected: ['核心修复'] }] },
+    })
+    const answer = await handler
+    assert.deepEqual(answer, { answers: [{ id: 'scope', selected: ['核心修复'] }] })
+    assert.equal(nextCalls, 0, 'phone answered inside the grace window so desktop was never bothered')
+
+    // Second question: the phone socket drops while the card is open. The pending record is
+    // retained and desktop gets the request immediately; desktop's answer then settles it.
+    let desktopResolve
+    const desktopAnswer = new Promise(resolve => { desktopResolve = resolve })
+    let secondNextCalls = 0
+    const handler2 = app.gateway.questions.handleHostRequest({
+      agent: { session: { id: sid } },
+      questions: [{ id: 'scope', question: '第二题？', options: [{ label: '甲' }, { label: '乙' }] }],
+      signal: new AbortController().signal,
+    }, () => { secondNextCalls += 1; return desktopAnswer })
+    const frame2 = await dev.waitFor(f => f.type === 'question' && f.sessionId === sid && f.data.question.qid !== qid, { label: 'second question frame' })
+    assert.equal(app.gateway.questions.listPending(sid).length, 1)
+    dev.close()
+    await waitUntil(() => secondNextCalls === 1, { label: 'disconnect triggers desktop fallback' })
+    assert.equal(app.gateway.questions.listPending(sid)[0].qid, frame2.data.question.qid, 'phone record survives disconnect')
+    desktopResolve({ answers: [{ id: 'scope', selected: ['乙'] }] })
+    const answer2 = await handler2
+    assert.deepEqual(answer2, { answers: [{ id: 'scope', selected: ['乙'] }] })
+    assert.equal(app.gateway.questions.listPending(sid).length, 0)
+  } finally { await app.close() }
+})
+
+test('user-questions host bridge: timed question expires to continued, stays pending, and a late answer steers through userQuestions.answer RPC', async () => {
+  const app = await boot()
+  try {
+    const { token } = await app.pair('Timed question phone')
+    const dev = app.connectWs(token)
+    await dev.open()
+    await dev.waitFor(f => f.type === 'snapshot', { label: 'snapshot' })
+    const sid = (await app.api('POST', `${P}/sessions`, { token, body: {} })).body.session.sessionId
+    dev.send({ type: 'subscribe', sessionId: sid })
+    const calls = []
+    app.gateway.questions.answerContinued = async (sessionId, callId, answer) => {
+      calls.push({ sessionId, callId, answer })
+      return true
+    }
+    const ctrl = new AbortController()
+    const handler = app.gateway.questions.handleHostRequest({
+      agent: { session: { id: sid } },
+      questions: [{ id: 'scope', question: '慢慢答？', options: [{ label: '方案甲' }, { label: '方案乙' }] }],
+      wait: { callId: 'call_timed_1', timed: true },
+      signal: ctrl.signal,
+    }, async () => { throw new Error('NO_PROVIDER') })
+    const asked = await dev.waitFor(f => f.type === 'question' && f.sessionId === sid, { label: 'timed question frame' })
+    assert.equal(asked.data.question.state, 'open')
+    assert.equal(asked.data.question.callId, 'call_timed_1')
+    const timeout = Object.assign(new Error('ask_user_question timed out before the user answered'), { code: 'ASK_TIMED_OUT', name: 'UserQuestionError' })
+    ctrl.abort(timeout)
+    await assert.rejects(handler, /NO_PROVIDER/)
+    const continued = await dev.waitFor(f => f.type === 'question' && f.data.question.qid === asked.data.question.qid && f.data.question.state === 'continued', { label: 'continued question frame' })
+    assert.ok(continued)
+    const pending = app.gateway.questions.listPending(sid)
+    assert.equal(pending.length, 1)
+    assert.equal(pending[0].state, 'continued')
+    const qid = asked.data.question.qid
+    // Normalize recommended suffix + custom override while steering the late answer.
+    const ans = await app.api('POST', `${P}/sessions/${sid}/questions/${qid}/answer`, {
+      token, body: { answers: [{ id: 'scope', selected: ['方案甲'], custom: '请按方案甲继续' }] },
+    })
+    assert.equal(ans.status, 200)
+    assert.equal(ans.body.continued, true)
+    assert.equal(calls.length, 1)
+    assert.deepEqual(calls[0], { sessionId: sid, callId: 'call_timed_1', answer: { answers: [{ id: 'scope', selected: [], custom: '请按方案甲继续' }] } })
+    await dev.waitFor(f => f.type === 'question_resolved' && f.data.question.qid === qid, { label: 'continued question resolved' })
+    assert.equal(app.gateway.questions.listPending(sid).length, 0)
   } finally { await app.close() }
 })
 

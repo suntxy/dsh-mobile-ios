@@ -99,7 +99,7 @@ test('LAN channel advertises _dsh-mobile._tcp via dns-sd with txt records and fu
     assert.equal(fake.calls.length, 1)
     const args = fake.calls[0]
     assert.deepEqual(args.slice(0, 6), ['-R', 'dsh-mobile-Adrians-MacBook-Pro', '_dsh-mobile._tcp', 'local', '30800', 'name=Adrians-MacBook-Pro'])
-    assert.ok(args.includes('version=0.4.17'))
+    assert.ok(args.includes('version=0.4.20'))
     assert.ok(args.includes('api=1'))
     assert.ok(args.includes('path=/'))
     assert.ok(args.includes('ip=192.168.31.110'))

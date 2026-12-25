@@ -235,7 +235,10 @@ struct GroupsDrawer: View {
                     HStack(spacing: 4) {
                         Text(Fmt.relative(s.updatedAt)).font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint)
                         if s.pendingCount > 0 {
-                            Text(L10n.f("· 待确认 %@", "\(s.pendingCount)")).font(Font.dshScaled(size: 10.5, weight: .semibold)).foregroundStyle(Palette.amber)
+                            Text(s.pendingQuestionOnly
+                                 ? L10n.f("· 等待回答 %@", "\(s.pendingCount)")
+                                 : L10n.f("· 待确认 %@", "\(s.pendingCount)"))
+                                .font(Font.dshScaled(size: 10.5, weight: .semibold)).foregroundStyle(Palette.amber)
                         } else if s.isRunning {
                             Text(L10n.t("· 运行中")).font(Font.dshScaled(size: 10.5, weight: .semibold)).foregroundStyle(Palette.accentInk)
                         }

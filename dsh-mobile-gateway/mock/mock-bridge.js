@@ -946,7 +946,7 @@ export class MockBridge {
           question: '先处理哪一项？',
           detail: '请选择一个选项，我会按你的选择继续完成这一轮。',
           options: [
-            { label: '核心修复', description: '先修最重要的问题' },
+            { label: '核心修复 (Recommended)', description: '先修最重要的问题' },
             { label: '全部整理', description: '统一梳理全部内容' },
           ],
           multiSelect: false,

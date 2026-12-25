@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.19）
+# dsh mobile iOS — 架构设计（v0.4.20）
 
 > English summary at the end. 配套文档：[`dsh-mobile-gateway/README.md`](dsh-mobile-gateway/README.md)（网关协议、安装与安全边界）。
 
@@ -212,6 +212,22 @@ streamActive ───────┘
 - **未改**：`ProcessSheet` / `TurnChangesSheet` / `ScheduleEditorSheet` / `PluginInstallSheet` / `ResultViewer` 等模态内部主要继承 Token 与 `Card`/`Pill` 变化，未逐个重写其局部装饰；审批、问题、拒绝、错误、运行中等强调色保持。
 - **测试**：新增 `test29_globalConsistencyScreens`（浅色主页、分组抽屉展开、定时任务、定时结果、设置、外观、插件页截图与导航往返）；更新计数 UI **29** 条；单测 38、网关 92。P2 后回归通过：test01/08/13/17/27/28 与 test04/19/24/26（见 0.4.19 证据）。
 
+### 4.17 用户提问离线可达、延迟回答与全局提醒（0.4.20）
+- **根因**：旧 `QuestionBroker.handleHostRequest` 只在当前有合格 WebSocket 客户端时拦截；手机切后台/断线瞬间，请求直接 `next()` 交给桌面。手机重连后 `pendingQuestions` 为空，卡在原轮 `ask_user_question`，看起来卡住；`ask_user_question` 的 `(Recommended)` 后缀、跳过、超时迟到回答也未对齐桌面。
+- **网关 `src/questions.js`**：
+  - `_eligibleDevices()` 读 `store.listDevices()`（`allowInput && !readOnly`）；配对设备存在即保留 pending，不再依赖在线客户端。在线手机实时收到 `question`；离线手机重连由 `snapshot.pendingQuestions` / `GET /sessions/:id` / `GET /sessions/:id/questions` 取回。
+  - legacy `handleHostRequest` 并行启动桌面兜底 `next()`：手机在线时 `fallbackGraceMs=8000` 后才启动；离线/最后一个客户端断开时立即启动。桌面先答 → `_deliverDesktop` 用同一答案 resolve pending、广播 `question_resolved`；手机先答/迟答 → 直接返回手机答案。无桌面 answerer 时忽略 `next()` 错误继续等手机。请求被宿主取消/abort 时 `_delegate` 清理并抛出取消原因。
+  - `wait.timed` 提问超时（`ASK_TIMED_OUT`）在 `_beginAsk` 的 abort 分支保留记录，`state='continued'`，resolve `{kind:'continued'}` 并再次广播 `question`；`answer()` 对 continued 调用 `answerContinued(sessionId, callId, {answers})`，成功后移除并广播 resolved，失效返回 `QUESTION_NOT_FOUND`。手机中途掉线时 timed 交还桌面 `next()`，超时后宿主返回 pending 不阻塞本轮。
+  - `answer()` 规范化选项：`canonicalOptionLabel` 去掉 `(Recommended)/(推荐)` 后缀；原始/去后缀标签都接受，统一输出 canonical；单选 custom 清空 selected；多选保留；空答案=跳过；`(Recommended)` 唯一选项不会再被过滤掉。
+- **HostBridge**：新增 `answerContinuedQuestion(sessionId, callId, answer)` → `ctx.userQuestions.answer(agent, callId, {answers})`；`BAD_ANSWER`→400、`REPLY_QUEUED`→409、其余错误映射；agent 由 `_agentFor`（`agents.get` / `resolveAgent`）取得。未接入 projection 的 continued 列表同步（见边界）。
+- **Gateway 公开面**：`publicSession` 增加 `pendingQuestionCount`；`QuestionBroker` 的 `onChanged` → `scheduleSessionsBroadcast()`，提问/回答后会话列表刷新计数；`POST …/answer` 改为 `await` 异步 answer。
+- **iOS**：
+  - `Session.pendingQuestionCount` + `pendingCount` 求和 + `pendingQuestionOnly`；`AppState+Questions.syncPendingQuestionCounts()` 在 upsert/remove/refresh/snapshot/loadSession/mergeSessionFrame 同步所有会话计数；`HomeView` / `GroupsDrawer` 显示「等待回答」/对应图标；`TimelineView` 顶栏状态、状态点与回底浮钮计入当前问题。
+  - `QuestionCard`：推荐后缀去后缀显示 + 「推荐」标签；提交时 `canonicalLabel` 去后缀；每題 `question.skip.<id>` 跳过/恢复（空 selected 无 custom）；无选项时占位「输入你的答案」；`state='continued'` 显示「已继续工作，仍可回答」（`question.continued`）；选项 + custom、多选 + custom 语义与宿主一致。
+  - `RootView`：`unattendedQuestion`（`phase == .main`，不在当前聊天时间线卡片场景时取第一个未收起 pending）→ 顶部 `questionAlertLayer`（`question.alert.open` / `question.alert.dismiss`）：显示会话名 + 问题，一键 `openSession` 返回作答；可暂收起该 qid；回答或 resolve 后自动消失。主页活跃卡/抽屉显示等待回答数量。
+- **测试**：网关 **97** 项（+5：推荐后缀/多选/单选 custom；离线 pending + snapshot + 迟答 + 桌面对话框竞速；桌面先答；在线宽限 + 断线交接；timed continued + RPC）；mock 首选项改为 `核心修复 (Recommended)` 驱动端到端规范化。iOS 单测 38；UI **30** 条（test19 扩展跳过与推荐后缀，test30 全局提醒/重进/仅自定义文本作答与提醒消失）。真实宿主离线探针证据见 `verification/ios-fixes-0.4.20/`。
+- **边界**：未接入 `userQuestions` projection 的 active/continued 列表同步——timed 提问若在**无手机在线**时直接交给桌面并在桌面超时，手机不会自动看到该 continued；已连接手机触发的 timed 超时仍保留。桌面兜底卡片若被手机抢答，桌面本地卡片可能残留至本轮结束/手动关闭；尚无真机 APNs。
+
 ### 4.7 错误处理与登出
 - 统一错误映射：`APIError`（`transport` / `http(status, code, message)` / `decoding` / `unauthorized`）经 `errorText(_:action:)` 转为用户可读中文。
 - 401 集中处理：REST 调用捕获 `APIError.unauthorized` 时 `signOut(toPairing: true)`；`handleUnauthorizedIfNeeded` 提供通用入口。
@@ -246,7 +262,7 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 ## 7. 测试策略
 
 - **单元测试（`DshMobileTests`）**：38 条。`WorkspaceGroupingTests` 7；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`SwipeNavigationTests` 3（0.4.16 边缘滑动）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 29 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题；test29 覆盖 0.4.19 P2 主页/抽屉/定时任务/设置/外观/插件页的全局一致性截图与导航）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 30 条端到端用例（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题；test29 覆盖 0.4.19 P2 主页/抽屉/定时任务/设置/外观/插件页的全局一致性截图与导航；test19/30 覆盖 0.4.20 推荐标签规范化、跳过、仅补充文本回答、离开会话后的全局问题提醒/一键返回）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 

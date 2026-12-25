@@ -41,6 +41,7 @@ extension AppState {
             }
             if let pq: [PendingQuestion] = d["pendingQuestions"]?.decode([PendingQuestion].self) {
                 pendingQuestions = pq
+                syncPendingQuestionCounts()
             }
             refreshSessionsSoon()
         case "sessions":

@@ -179,6 +179,7 @@ struct Session: Codable, Identifiable, Equatable {
     var approvalPolicy: String?
     var policySource: String?
     var pendingApprovalCount: Int?
+    var pendingQuestionCount: Int?
     var canToggleAuto: Bool?
     var model: SessionModel?
     var archived: Bool?
@@ -194,7 +195,10 @@ struct Session: Codable, Identifiable, Equatable {
     var isPinned: Bool { pinned ?? false }
     var policyIsAuto: Bool { approvalPolicy == "auto" }
     var canToggle: Bool { canToggleAuto ?? false }
-    var pendingCount: Int { pendingApprovalCount ?? 0 }
+    var pendingCount: Int { (pendingApprovalCount ?? 0) + (pendingQuestionCount ?? 0) }
+    /// True when the only thing standing between the run and progress is a human answer
+    /// (ask_user_question / plan review), so UI can say "等待回答" instead of generic 待确认.
+    var pendingQuestionOnly: Bool { (pendingQuestionCount ?? 0) > 0 && (pendingApprovalCount ?? 0) == 0 }
     var hostAuto: Bool { hostApprovalPolicy == "auto" }
 
     /// Whether the tool card should claim "auto-allowed, no prompt".

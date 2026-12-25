@@ -111,7 +111,13 @@ export class MobileGateway {
       logger: this.logger,
       onSessionChanged: session => this._handleBridgeSessionChange(session),
     })
-    this.questions = new QuestionBroker({ hub: this.hub, logger: this.logger })
+    this.questions = new QuestionBroker({
+      hub: this.hub,
+      logger: this.logger,
+      store: this.store,
+      onChanged: () => this.scheduleSessionsBroadcast(),
+      answerContinued: (sessionId, callId, answer) => this.bridge.answerContinuedQuestion(sessionId, callId, answer),
+    })
 
     this.router = new Router()
     registerPublic(this.router, this)
@@ -1019,6 +1025,7 @@ export class MobileGateway {
       approvalPolicy,
       policySource,
       pendingApprovalCount: pendingSet ? pendingSet.size : 0,
+      pendingQuestionCount: this.questions.pendingBySession.get(base.sessionId)?.size ?? 0,
       workspaceId: base.workspaceId,
     }
     if (device) out.canToggleAuto = this.canToggleAutoFor(device)

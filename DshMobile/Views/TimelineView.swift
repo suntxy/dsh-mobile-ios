@@ -61,12 +61,14 @@ struct TimelineView: View {
 
     private var dotTone: Tone {
         if !app.pendingApprovals.isEmpty { return .amber }
+        if app.currentQuestion != nil { return .amber }
         if running { return .accent }
         return .green
     }
 
     private var statusText: String {
         if !app.pendingApprovals.isEmpty { return L10n.f("等待确认 · %@ 项", "\(app.pendingApprovals.count)") }
+        if app.currentQuestion != nil { return L10n.t("等待回答") }
         if running { return L10n.t("运行中") }
         if app.events.isEmpty && app.streamingText.isEmpty { return L10n.t("空闲") }
         return L10n.t("已完成")
@@ -284,7 +286,7 @@ struct TimelineView: View {
                     }
                 }
                 HStack(spacing: 4) {
-                    StatusDot(color: dotTone.color, pulsing: running && app.pendingApprovals.isEmpty)
+                    StatusDot(color: dotTone.color, pulsing: running && app.pendingApprovals.isEmpty && app.currentQuestion == nil)
                     Text(statusText)
                         .font(Font.dshScaled(size: 11.5, weight: .regular))
                         .foregroundStyle(dotTone == .amber || dotTone == .accent ? dotTone.color : Palette.muted)
@@ -446,7 +448,7 @@ struct TimelineView: View {
     @ViewBuilder
     private func floatingPill(proxy: ScrollViewProxy) -> some View {
         if !atBottom && !app.timeline.isEmpty {
-            let pending = app.pendingApprovals.count
+            let pending = app.pendingApprovals.count + (app.currentQuestion == nil ? 0 : 1)
             Button {
                 followOnce = false
                 hasNewBelow = false
@@ -478,7 +480,9 @@ struct TimelineView: View {
                 }
             }
             .buttonStyle(PressableStyle())
-            .accessibilityLabel(pending > 0 ? L10n.f("%@ 项待确认 · 点此查看", "\(pending)") : ((app.streamActive || hasNewBelow) ? L10n.t("有新内容 · 回到底部") : L10n.t("回到底部")))
+            .accessibilityLabel(app.currentQuestion != nil
+                                ? L10n.t("等待你的回答 · 点此查看")
+                                : (pending > 0 ? L10n.f("%@ 项待确认 · 点此查看", "\(pending)") : ((app.streamActive || hasNewBelow) ? L10n.t("有新内容 · 回到底部") : L10n.t("回到底部"))))
             .padding(.bottom, 10)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .accessibilityIdentifier("timeline.floatingPill")

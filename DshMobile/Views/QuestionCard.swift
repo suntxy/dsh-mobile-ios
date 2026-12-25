@@ -7,6 +7,7 @@ struct QuestionCard: View {
     let pending: PendingQuestion
     @State private var selected: [String: Set<String>] = [:]
     @State private var custom: [String: String] = [:]
+    @State private var skipped: Set<String> = []
     @State private var sending = false
     @State private var errorText: String?
 
@@ -33,6 +34,16 @@ struct QuestionCard: View {
                 if pending.isPlanReview {
                     Pill(text: L10n.t("Plan 审查"), tone: .purple)
                 }
+            }
+            if pending.state == "continued" {
+                HStack(spacing: 5) {
+                    Image(systemName: "clock.arrow.circlepath").font(Font.dshScaled(size: 10.5, weight: .semibold))
+                    Text(L10n.t("已继续工作，仍可回答"))
+                        .font(Font.dshScaled(size: 11.5, weight: .medium))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Palette.amber)
+                .accessibilityIdentifier("question.continued")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -104,9 +115,12 @@ struct QuestionCard: View {
                 Text(L10n.t("补充说明会作为修改建议，不会批准当前计划"))
                     .font(Font.dshScaled(size: 10.5)).foregroundStyle(Palette.faint)
             }
-            TextField(L10n.t("补充说明（可选）"), text: Binding(
+            TextField(L10n.t((q.options ?? []).isEmpty ? "输入你的答案" : "补充说明（可选）"), text: Binding(
                 get: { custom[q.id] ?? "" },
-                set: { custom[q.id] = $0 }
+                set: {
+                    custom[q.id] = $0
+                    if !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { skipped.remove(q.id) }
+                }
             ), axis: .vertical)
             .textFieldStyle(.plain)
             .font(Font.dshScaled(size: 13))
@@ -115,13 +129,51 @@ struct QuestionCard: View {
             .background(RoundedRectangle(cornerRadius: 10).fill(Palette.surface2))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 0.8))
             .accessibilityIdentifier("question.custom.\(q.id)")
+            .disabled(skipped.contains(q.id))
+
+            // DSH canonical semantics: an empty answer batch item means the user explicitly
+            // skipped this question; the Agent continues without treating it as permission.
+            Button {
+                if skipped.contains(q.id) {
+                    skipped.remove(q.id)
+                } else {
+                    skipped.insert(q.id)
+                    selected[q.id] = []
+                    custom[q.id] = ""
+                    errorText = nil
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: skipped.contains(q.id) ? "arrow.uturn.backward.circle.fill" : "forward.end.circle")
+                        .font(Font.dshScaled(size: 11, weight: .medium))
+                    Text(skipped.contains(q.id) ? L10n.t("已跳过 · 点按恢复") : L10n.t("跳过此题"))
+                        .font(Font.dshScaled(size: 11.5, weight: .medium))
+                }
+                .foregroundStyle(skipped.contains(q.id) ? Palette.amber : Palette.muted)
+                .padding(.vertical, 3)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityIdentifier("question.skip.\(q.id)")
+            .accessibilityValue(skipped.contains(q.id) ? L10n.t("已跳过") : L10n.t("未跳过"))
         }
+    }
+
+    /// Canonical DSH submission value: `(Recommended)` / `(推荐)` is display-only.
+    static func canonicalLabel(_ raw: String) -> String {
+        let pattern = #"\s*(?:\((?:recommended|推荐)\)|（(?:recommended|推荐)）)\s*$"#
+        let stripped = raw.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return stripped.isEmpty ? raw.trimmingCharacters(in: .whitespacesAndNewlines) : stripped
     }
 
     private func optionRow(_ q: UserQuestionItem, _ opt: UserQuestionOption, index: Int) -> some View {
         let on = selected[q.id]?.contains(opt.label) == true
         let multi = q.multiSelect == true
+        let displayLabel = Self.canonicalLabel(opt.label)
+        let recommended = displayLabel != opt.label.trimmingCharacters(in: .whitespacesAndNewlines)
         return Button {
+            skipped.remove(q.id)
             var set = selected[q.id] ?? []
             if on {
                 set.remove(opt.label)
@@ -142,7 +194,16 @@ struct QuestionCard: View {
                     .foregroundStyle(on ? Palette.accentInk : Palette.muted)
                     .padding(.top, 1)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(opt.label).font(Font.dshScaled(size: 13.5, weight: on ? .semibold : .regular)).foregroundStyle(Palette.text)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(displayLabel).font(Font.dshScaled(size: 13.5, weight: on ? .semibold : .regular)).foregroundStyle(Palette.text)
+                        if recommended {
+                            Text(L10n.t("推荐"))
+                                .font(Font.dshScaled(size: 9.5, weight: .semibold))
+                                .foregroundStyle(Palette.accentInk)
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Palette.accent.opacity(0.12)))
+                        }
+                    }
                     if let d = opt.description, !d.isEmpty {
                         Text(d).font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.muted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -165,6 +226,7 @@ struct QuestionCard: View {
     private var canSubmit: Bool {
         guard !pending.questions.isEmpty else { return false }
         for q in pending.questions {
+            if skipped.contains(q.id) { continue }
             let picked = !(selected[q.id] ?? []).isEmpty
             let written = !(custom[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             if !picked && !written { return false }
@@ -175,10 +237,13 @@ struct QuestionCard: View {
     private func submit() {
         guard canSubmit, !sending else { return }
         let answers: [QuestionAnswer] = pending.questions.map { q in
-            let picked = Array(selected[q.id] ?? [])
+            if skipped.contains(q.id) { return QuestionAnswer(id: q.id, selected: [], custom: nil) }
+            let picked = (selected[q.id] ?? []).map(Self.canonicalLabel)
             let text = (custom[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            var selectedLabels = picked
-            if q.multiSelect != true { selectedLabels = Array(picked.prefix(1)) }
+            let multi = q.multiSelect == true
+            // Match DSH's composer: a single-select custom answer replaces the chosen option,
+            // a multi-select custom answer accompanies selections, and skipped sends nothing.
+            let selectedLabels: [String] = (!multi && !text.isEmpty) ? [] : (multi ? Array(picked) : Array(picked.prefix(1)))
             return QuestionAnswer(id: q.id, selected: selectedLabels, custom: text.isEmpty ? nil : text)
         }
         errorText = nil

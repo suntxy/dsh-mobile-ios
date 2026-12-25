@@ -22,6 +22,7 @@ struct SchedulesView: View {
                 ScheduleResultsView()
             }
         }
+        .frame(maxWidth: PadLayout.schedulesMaxWidth)
         .background(Palette.bg.ignoresSafeArea())
         .task {
             await app.refreshSchedules()

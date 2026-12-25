@@ -133,6 +133,7 @@ struct FileViewer: View {
                 }
             }
         }
+        .frame(maxWidth: PadLayout.fileViewerMaxWidth)
         .task {
             ensureLoaded(tab)
             if tab == .files && tree == nil && navPath.isEmpty { await loadTree("") }

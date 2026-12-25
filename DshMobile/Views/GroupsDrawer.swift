@@ -20,7 +20,7 @@ struct GroupsDrawer: View {
     }
 
     private var drawerWidth: CGFloat {
-        min(max(UIScreen.main.bounds.width * 0.86, 280), 350)
+        min(max(UIScreen.main.bounds.width * 0.86, 280), PadLayout.isPad ? 390 : 350)
     }
 
     var body: some View {

@@ -54,6 +54,7 @@
 		9BA0B1F8CAC58A1EC089332A /* AnswerActionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89A82479B0082B09BD954121 /* AnswerActionsView.swift */; };
 		A314D12C60DB558FB78E27D1 /* SpeechInputController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8683D10EF81B874FCCD6342E /* SpeechInputController.swift */; };
 		A475FFA42D25D89C79B98C5A /* PendingAttachment.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC22C8B0DE9F6708FC253D3A /* PendingAttachment.swift */; };
+		A63A481C9EDF65E943A76DAC /* PadLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC1BE6C13483A1F7FBD5540E /* PadLayout.swift */; };
 		AB5609624503AB80EAE4B3B6 /* AppState+Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C10A4826E4035DB9ED6BBAA /* AppState+Notifications.swift */; };
 		AC243016824C6F99AA36A54E /* DSHNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9872BC4B5F5D041170572C1 /* DSHNotifications.swift */; };
 		B5946E728642DF36E223D72C /* ScheduleResultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95EF8EEA530E8083AE3A11B /* ScheduleResultsView.swift */; };
@@ -165,6 +166,7 @@
 		B75264D0FB602D941E1DCE0A /* ScheduleEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleEditorSheet.swift; sourceTree = "<group>"; };
 		B9872BC4B5F5D041170572C1 /* DSHNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DSHNotifications.swift; sourceTree = "<group>"; };
 		BA6844DC92D6D73EEEDD3F13 /* ConnCapsule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnCapsule.swift; sourceTree = "<group>"; };
+		BC1BE6C13483A1F7FBD5540E /* PadLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLayout.swift; sourceTree = "<group>"; };
 		BEBF28B33783A2E3EF2C3CE2 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		C2EE526AC07934594C0BCF11 /* AcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcceptanceTests.swift; sourceTree = "<group>"; };
 		C7A5566B10AB4A5A29ACE974 /* DshMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DshMobileApp.swift; sourceTree = "<group>"; };
@@ -319,6 +321,7 @@
 				C7A5566B10AB4A5A29ACE974 /* DshMobileApp.swift */,
 				55A89F542425473205CC8A06 /* LocalizationEnglish.swift */,
 				06478C43455BE20F1547E98D /* MarkdownText.swift */,
+				BC1BE6C13483A1F7FBD5540E /* PadLayout.swift */,
 				5E58B33FE2FCB5606354978A /* Theme.swift */,
 			);
 			path = App;
@@ -526,6 +529,7 @@
 				01012AA182B529D772D25B7C /* MediaPlayer.swift in Sources */,
 				85D5E56A8111984193EFFDD5 /* Models.swift in Sources */,
 				C1BE3704CEEFF68B1E5F6A73 /* OfflineView.swift in Sources */,
+				A63A481C9EDF65E943A76DAC /* PadLayout.swift in Sources */,
 				241133A9FA3812CE16DE11E3 /* PairingView.swift in Sources */,
 				A475FFA42D25D89C79B98C5A /* PendingAttachment.swift in Sources */,
 				98F0A3576E1471769EA6558B /* PermissionPresets.swift in Sources */,
@@ -595,7 +599,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = YES;
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_PREVIEWS = NO;
@@ -605,7 +609,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.21;
+				MARKETING_VERSION = 0.4.22;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;
@@ -645,7 +649,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 22;
+				CURRENT_PROJECT_VERSION = 23;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DshMobile/Info.plist;
@@ -653,7 +657,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.21;
+				MARKETING_VERSION = 0.4.22;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;

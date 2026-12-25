@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.21%20(22)-lightgrey" alt="0.4.21 (22)">
+  <img src="https://img.shields.io/badge/iOS-0.4.22%20(23)-lightgrey" alt="0.4.22 (23)">
   <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
 </p>
 
@@ -33,10 +33,11 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 - **Automatic network switching**: hot-switches between LAN and Tailscale when you leave or return home while keeping the session alive. The status pill on Home and the Settings page show both links, latency and actionable hints live.
 - **Pairing**: scan the QR code on the desktop "Settings → Phone access" page (`dshmobile://` URL scheme). The device token lives in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The current app is `0.4.21 (22)` and the gateway plugin is `0.4.21`; both are in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The current app is `0.4.22 (23)` and the gateway plugin is `0.4.21`; both are in beta.
 
 ## Latest upgrades
 
+- **0.4.22 · iPad sizing**: iPhone layout is unchanged; on iPad Home / Timeline / Schedules use a centered **820pt reading column**, Settings **760pt**, pairing 620pt and offline 560pt; ResultViewer / Jobs 900pt and FileViewer 1100pt. The bottom bar becomes a centered **560pt floating dock** instead of stretching across a 13-inch screen; the groups drawer widens to 390pt, and the global question alert / toast are capped at 600pt / 620pt. Portrait, landscape and narrow Split View / Stage Manager windows fall back to full width automatically. Settings shows “This device” with an iPad icon on iPad. Adds the iPad-only UI acceptance test `test32_ipadAdaptiveLayout` (portrait + landscape + drawer width assertions).
 - **0.4.21 · Task completion notifications no longer go missing**: fixes “notifications are enabled, but no notification arrives when a task completes”. With **Task result notifications** on, a normal completion in **any session** now produces a local notification (not just the currently subscribed session), including a banner and sound while the app is in the foreground, on another tab or on Home. For every completed turn the gateway records a stable completion notice and broadcasts a global `task_finished` frame (no session subscription required). A persisted dedupe ledger on the phone handles live frames, `snapshot.completions` and `GET /notifications/completions` catch-up so each completion notifies exactly once. Adds opportunistic `BGAppRefresh` catch-up and a short background grace period. **Boundary**: there is still no bundled APNs relay — after iOS fully suspends/kills the app, delivery depends on the system's `BGAppRefresh` timing or the next app open; true remote wake-up requires an Apple APNs key and relay service.
 - **0.4.20 · Questions never leave the run stuck (offline reachability / late answers / skip / global alert)**: when the Agent calls `ask_user_question` or asks for plan review, the gateway now keeps the question pending for any paired phone with input permission even while the app is backgrounded or its WebSocket is temporarily offline. Desktop remains a fallback (an online phone gets an 8-second reading grace period; an offline phone hands over to desktop immediately; whichever answers first wins), and the phone recovers the pending card from `snapshot.pendingQuestions` when it reconnects. Timed questions that outlive their foreground wait stay answerable as “Work continued — you can still answer”; late answers are steered through the Host `userQuestions.answer` RPC. `(Recommended)` / `(推荐)` suffixes are display-only and normalized on submit; explicit **Skip this question** (empty answer semantics), optionless free text, and single/multi-select plus custom notes are supported. Pending questions now show “Waiting for answer” on the timeline header, Home active cards, drawer rows and the back-to-bottom pill; when you are outside the waiting session (Home, another tab/session, or a pushed route) a tappable/dismissible top **question alert** takes you straight back to answer.
 - **0.4.19 · Global consistency P2**: the bottom bar now uses a neutral selected state (darker icon/label + a very faint neutral wash, no saturated blue capsule, light haptic on tab switch). Home gets floating white circular groups/settings buttons, a 26pt semibold title, a radius-24 floating composer card with soft focus edge, a borderless search field and borderless 18pt session rows. Shared `Card`, `Pill`, Toast and error banners lose their strokes; Settings, Schedules, Plugins, the Groups drawer, FileViewer and Jobs adopt floating white controls and borderless rounded cards. Approvals, questions, errors and live state keep their emphasis.
@@ -198,7 +199,7 @@ The script rasterizes self-contained SVG masters with headless Chrome / Chromium
 │   ├── PrivacyInfo.xcprivacy    # No tracking, no data collection, UserDefaults CA92.1
 │   └── Info.plist
 ├── DshMobileTests/              # Swift XCTest unit tests (42)
-├── DshMobileUITests/            # XCUITest acceptance suite (31)
+├── DshMobileUITests/            # XCUITest acceptance suite (32; test32 is iPad-only)
 ├── tools/app-icon/              # Vector sources for light / dark / tinted AppIcon
 ├── tools/make_app_icon.py       # SVG → 1024px PNG / rounded preview / validation
 ├── ARCHITECTURE.md              # Architecture and data flow
@@ -218,7 +219,7 @@ More architecture detail: [ARCHITECTURE.md](ARCHITECTURE.md). Gateway source, AP
 
 ## Testing
 
-Current coverage: **42** Swift unit tests (`DshMobileTests`), **31** XCUITest acceptance cases (`DshMobileUITests`) and **98** gateway Node tests (the `test/` directory of the standalone `dsh-mobile-gateway` repository).
+Current coverage: **42** Swift unit tests (`DshMobileTests`), **32** XCUITest acceptance cases (`DshMobileUITests`; test32 runs on iPad only) and **98** gateway Node tests (the `test/` directory of the standalone `dsh-mobile-gateway` repository).
 
 ```bash
 # Gateway: clone the standalone repository and run unit / contract / channel tests (no external services)

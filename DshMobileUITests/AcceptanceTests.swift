@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// End-to-end acceptance tests for the iOS client against `dsh-mobile-gateway`'s mock host.
 ///
@@ -187,14 +188,25 @@ final class AcceptanceTests: XCTestCase {
     /// The app opens the most recent session on launch; return to Home via the groups drawer.
     func ensureHome() {
         if !field("home.input").exists, field("composer.input").waitForExistence(timeout: 2) {
-            let groups = button("groups.open")
-            if groups.waitForExistence(timeout: 3) {
-                groups.tap()
-                let newBtn = button("groups.newSession")
-                if newBtn.waitForExistence(timeout: 4) {
-                    newBtn.tap()
+            // The timeline's top-bar + button closes the current session directly. This is
+            // more reliable than the drawer's + on iPad (XCUITest sometimes loses a tap on
+            // the drawer header there), and is also faster on iPhone.
+            let timelineNew = button("timeline.newSession")
+            if timelineNew.waitForExistence(timeout: 3) {
+                usleep(350_000)
+                timelineNew.tap()
+            } else {
+                // Fallback for a session screen without the timeline top bar: drawer → +.
+                let groups = button("groups.open")
+                if groups.waitForExistence(timeout: 3) {
+                    groups.tap()
+                    let newBtn = button("groups.newSession")
+                    if newBtn.waitForExistence(timeout: 4) {
+                        usleep(1_200_000)
+                        newBtn.tap()
+                    }
+                    _ = field("home.input").waitForExistence(timeout: 8)
                 }
-                _ = field("home.input").waitForExistence(timeout: 8)
             }
         }
         waitFor(field("home.input"), 10, "主页输入框")
@@ -2733,4 +2745,88 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertFalse(field("question.card").exists, "本轮没有待回答问题")
     }
 
+    // MARK: - 0.4.22 · iPad adaptive sizing (centered reading columns, floating tab dock)
+
+    func test32_ipadAdaptiveLayout() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad-only layout acceptance")
+        launch(reset: true)
+        waitFor(field("pair.host"), 15, "配对页")
+        let win = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(win.width, 700, "iPad 窗口宽度")
+        let hostField = field("pair.host").frame
+        XCTAssertGreaterThan(hostField.minX, 140, "配对表单应在 iPad 上居中收窄：\(hostField)")
+        XCTAssertLessThan(hostField.maxX, win.width - 140, "配对表单应在 iPad 上居中收窄：\(hostField)")
+        attach("45a-ipad-pairing")
+
+        pairDevice()
+        sleep(1)
+        ensureHome()
+        waitFor(field("home.input"), 10, "主页输入框")
+        let homeInput = field("home.input").frame
+        XCTAssertGreaterThan(homeInput.minX, 80, "主页内容应有 iPad 留白：\(homeInput)")
+        XCTAssertLessThan(homeInput.maxX, win.width - 80, "主页内容应有 iPad 留白：\(homeInput)")
+        XCTAssertLessThan(homeInput.width, 800, "主页阅读列应 ≤820pt：\(homeInput)")
+        let chatTab = button("tab.chat").frame
+        let settingsTab = button("tab.settings").frame
+        XCTAssertLessThan(settingsTab.maxX - chatTab.minX, 620, "底部导航应为居中 dock，而非横跨全屏")
+        XCTAssertGreaterThan(chatTab.minX, win.width * 0.12, "底部 dock 应居中：\(chatTab)")
+        XCTAssertLessThan(settingsTab.maxX, win.width * 0.88, "底部 dock 应居中：\(settingsTab)")
+        attach("45b-ipad-home")
+
+        // Timeline column: send a quick turn and verify top bar + composer + dock.
+        field("home.input").tap()
+        field("home.input").typeText("你好")
+        button("home.send").tap()
+        waitFor(field("composer.input"), 12, "进入新会话")
+        if button("approve.allow").waitForExistence(timeout: 12) { button("approve.allow").tap() }
+        _ = text(containing: "执行完成").waitForExistence(timeout: 20)
+        let composer = field("composer.input").frame
+        XCTAssertGreaterThan(composer.minX, 80, "时间线输入区应居中：\(composer)")
+        XCTAssertLessThan(composer.maxX, win.width - 80, "时间线输入区应居中：\(composer)")
+        XCTAssertLessThan(composer.width, 800, "时间线阅读列应 ≤820pt：\(composer)")
+        XCTAssertGreaterThan(button("groups.open").frame.minX, 80, "时间线顶栏应居中")
+        XCTAssertLessThan(button("tab.chat").frame.width, 260, "dock 内单个 tab 不应横跨全屏")
+        attach("45c-ipad-timeline")
+
+        // Schedules column.
+        button("tab.schedules").tap()
+        waitFor(field("schedule.row.sch_daily_digest"), 10, "定时任务")
+        let schedRow = field("schedule.row.sch_daily_digest").frame
+        XCTAssertGreaterThan(schedRow.minX, 80, "定时任务内容应居中：\(schedRow)")
+        XCTAssertLessThan(schedRow.maxX, win.width - 80, "定时任务内容应居中：\(schedRow)")
+        attach("45d-ipad-schedules")
+
+        // Settings column (≤760pt) + landscape reflow.
+        button("tab.settings").tap()
+        waitFor(button("settings.back"), 10, "设置")
+        let row = button("settings.row.appearance").frame
+        XCTAssertGreaterThan(row.minX, 100, "设置内容应居中：\(row)")
+        XCTAssertLessThan(row.maxX, win.width - 100, "设置内容应居中：\(row)")
+        XCTAssertLessThan(row.width, 740, "设置列应 ≤760pt：\(row)")
+        attach("45e-ipad-settings")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(1)
+        let lwin = app.windows.firstMatch.frame
+        let lrow = button("settings.row.appearance").frame
+        XCTAssertGreaterThan(lrow.minX, 200, "横屏设置列仍应居中：\(lrow) window=\(lwin)")
+        XCTAssertLessThan(lrow.maxX, lwin.width - 200, "横屏设置列仍应居中：\(lrow) window=\(lwin)")
+        XCTAssertLessThan(lrow.width, 740, "横屏设置列应 ≤760pt：\(lrow)")
+        attach("45f-ipad-settings-landscape")
+
+        // Groups drawer stays a drawer on iPad, slightly wider than on iPhone (≤390pt).
+        button("tab.chat").tap()
+        sleep(1)
+        if button("groups.open").waitForExistence(timeout: 6) {
+            button("groups.open").tap()
+            waitFor(button("groups.close"), 8, "分组抽屉")
+            sleep(1)
+            let drawer = button("groups.close").frame
+            XCTAssertLessThan(drawer.maxX, 430, "iPad 抽屉宽度应 ≤390：\(drawer)")
+            attach("45g-ipad-groups-landscape")
+            button("groups.close").tap()
+        }
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+    }
 }

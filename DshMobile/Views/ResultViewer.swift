@@ -35,6 +35,7 @@ struct ResultViewer: View {
                 }
             }
         }
+        .frame(maxWidth: PadLayout.routeMaxWidth)
         .task { await load() }
         .sheet(isPresented: $showShare) {
             if let url = shareFileURL { ActivityView(items: [url]) }

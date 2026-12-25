@@ -39,6 +39,7 @@ struct SettingsView: View {
                     .transition(.move(edge: .leading).combined(with: .opacity))
             }
         }
+        .frame(maxWidth: PadLayout.settingsMaxWidth)
         .animation(.easeInOut(duration: 0.2), value: page)
         .task {
             syncName()
@@ -140,8 +141,8 @@ struct SettingsView: View {
                                        value: app.hostInfo?.displayName ?? app.overview?.hostName ?? "dsh host",
                                        identifier: "settings.row.host") { page = .host }
                             rowDivider
-                            settingRow(icon: "iphone", tint: Palette.accent,
-                                       title: L10n.t("这台手机"),
+                            settingRow(icon: PadLayout.isPad ? "ipad" : "iphone", tint: Palette.accent,
+                                       title: L10n.t(PadLayout.isPad ? "这台设备" : "这台手机"),
                                        value: app.me?.displayName ?? app.store.deviceName,
                                        identifier: "settings.row.device") { page = .device }
                         }
@@ -334,7 +335,7 @@ struct SettingsView: View {
             }
         case .device:
             VStack(spacing: 0) {
-                navBar(title: L10n.t("这台手机"), backId: "settings.device.back") { page = nil }
+                navBar(title: L10n.t(PadLayout.isPad ? "这台设备" : "这台手机"), backId: "settings.device.back") { page = nil }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) { deviceSection }
                         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 28)
@@ -1385,7 +1386,7 @@ struct SettingsView: View {
     }
 
     private var footer: some View {
-        Text("dsh mobile 0.4.21 · API v\(app.me?.apiVersion ?? 1)")
+        Text("dsh mobile 0.4.22 · API v\(app.me?.apiVersion ?? 1)")
             .font(Typo.mono(10.5))
             .foregroundStyle(Palette.faint)
             .frame(maxWidth: .infinity)

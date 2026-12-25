@@ -444,6 +444,7 @@ extension L10n {
         "还没有配对的手机：在桌面端生成配对码并在 iPhone 上完成配对。": "No paired phones yet: generate a pairing code on desktop and pair on the iPhone.",
         "这个目录下没有任何文件": "This folder has no files",
         "这台手机": "This phone",
+        "这台设备": "This device",
         "这是二进制文件，不能按文本打开": "This is a binary file and can't be opened as text",
         "进行中": "In progress",
         "远程": "Remote",

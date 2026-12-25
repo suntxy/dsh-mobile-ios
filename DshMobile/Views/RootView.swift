@@ -49,6 +49,7 @@ struct RootView: View {
             VStack {
                 Spacer()
                 ToastBanner(toast: t)
+                    .frame(maxWidth: PadLayout.toastMaxWidth)
                     .padding(.bottom, toastBottomPadding)
                     .onTapGesture { app.dismissToast() }
             }
@@ -133,6 +134,7 @@ struct RootView: View {
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Palette.amber.opacity(0.38), lineWidth: 0.9))
                 .shadow(color: Palette.shadow, radius: 16, y: 5)
                 .padding(.horizontal, 12)
+                .frame(maxWidth: PadLayout.alertMaxWidth)
                 .padding(.top, 6)
                 Spacer()
             }
@@ -149,6 +151,7 @@ struct RootView: View {
         if let notice = app.scheduledNotice {
             VStack {
                 ToastBanner(toast: ToastMessage(text: notice.text, tone: .accent, icon: "bell.badge.fill"))
+                    .frame(maxWidth: PadLayout.toastMaxWidth)
                     .padding(.top, 6)
                 Spacer()
             }
@@ -189,6 +192,7 @@ struct LaunchView: View {
                 .font(Font.dshScaled(size: 12)).foregroundStyle(Palette.faint).multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
         }
+        .frame(maxWidth: PadLayout.launchMaxWidth)
     }
 }
 
@@ -248,10 +252,39 @@ struct MainView: View {
 }
 
 /// Bottom banner with the three primary destinations: 会话任务 / 定时任务 / 设置.
+/// iPhone keeps the edge-to-edge tab bar; iPad turns it into a centered floating dock so
+/// three phone-sized targets don't stretch across the full 13-inch width.
 struct BottomBanner: View {
     @EnvironmentObject var app: AppState
 
     var body: some View {
+        if PadLayout.isPad {
+            tabItems
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .frame(maxWidth: PadLayout.tabDockMaxWidth)
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Palette.barFill))
+                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Palette.line, lineWidth: 0.7))
+                .shadow(color: Palette.shadow, radius: 18, y: 6)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 10)
+                .frame(maxWidth: .infinity)
+        } else {
+            tabItems
+                .padding(.horizontal, 10)
+                .padding(.top, 6)
+                .padding(.bottom, 3)
+                .background(
+                    ZStack(alignment: .top) {
+                        Palette.barFill
+                        Rectangle().fill(Palette.line).frame(height: 0.7)
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+                )
+        }
+    }
+
+    private var tabItems: some View {
         HStack(spacing: 4) {
             ForEach(MainTab.allCases) { tab in
                 let selected = app.mainTab == tab
@@ -286,16 +319,6 @@ struct BottomBanner: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 6)
-        .padding(.bottom, 3)
-        .background(
-            ZStack(alignment: .top) {
-                Palette.barFill
-                Rectangle().fill(Palette.line).frame(height: 0.7)
-            }
-            .ignoresSafeArea(edges: .bottom)
-        )
     }
 }
 

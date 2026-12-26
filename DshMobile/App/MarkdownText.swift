@@ -187,18 +187,69 @@ enum MarkdownParser {
     }
 }
 
+/// Inline Markdown text with tappable local file links and inline image previews.
+/// Normal inline formatting (bold / italic / code / links) still comes from AttributedString;
+/// local links are routed through `openMarkdownFile` (FileViewer) instead of the system browser.
 struct InlineMarkdown: View {
     var text: String
+    @Environment(\.openMarkdownFile) private var openFile
+    @Environment(\.markdownFileAliases) private var knownFiles
 
     var body: some View {
-        if let attr = try? AttributedString(
-            markdown: text,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        ) {
-            Text(attr)
+        let parts = MarkdownFileLinkParser.splitInline(text)
+        if parts.contains(where: { part in
+            if case .image = part { return true }
+            return false
+        }) {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    switch part {
+                    case .text(let chunk):
+                        inlineText(chunk)
+                    case .image(let image):
+                        MarkdownInlineImage(image: image)
+                            .padding(.vertical, 2)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            Text(text)
+            inlineText(text)
         }
+    }
+
+    private func inlineText(_ value: String) -> some View {
+        Text(attributedString(value))
+            .environment(\.openURL, OpenURLAction { url in
+                if let link = MarkdownFileLinkParser.parse(url: url) {
+                    openFile.open(link)
+                    return .handled
+                }
+                return .systemAction
+            })
+    }
+
+    /// Builds the inline AttributedString and additionally turns inline-code file mentions
+    /// (`` `report.md` ``, `` `samples/demo.swift` ``, produced-file paths) into links.
+    private func attributedString(_ value: String) -> AttributedString {
+        guard var attr = try? AttributedString(
+            markdown: value,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        ) else { return AttributedString(value) }
+        guard value.contains("`") else { return attr }
+        var additions: [(Range<AttributedString.Index>, URL)] = []
+        for run in attr.runs {
+            guard run.link == nil, let intent = run.inlinePresentationIntent, intent.contains(.code) else { continue }
+            let token = String(attr[run.range].characters)
+            if let link = MarkdownFileLinkParser.inlineCodeLink(token, knownFiles: Set(knownFiles.keys), aliases: knownFiles),
+               let url = MarkdownFileLinkParser.internalURL(for: link) {
+                additions.append((run.range, url))
+            } else if let url = MarkdownFileLinkParser.inlineCodeExternalURL(token) {
+                additions.append((run.range, url))
+            }
+        }
+        for (range, url) in additions { attr[range].link = url }
+        return attr
     }
 }
 

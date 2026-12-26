@@ -2829,4 +2829,85 @@ final class AcceptanceTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         sleep(1)
     }
+
+    // MARK: - 0.4.23 · generated-file links, inline images and inline-code file mentions
+
+    func test33_markdownFileLinksAndImages() {
+        let title = "结果链接测试"
+        let answer = """
+        ## 生成结果
+
+        ![示例图片](<samples/photo.png>)
+
+        - [查看 Demo 脚本](<samples/demo.swift>)
+        - [查看带行号的脚本](<samples/demo.swift#L3-L5>)
+        - [查看 README](<README.md>)
+
+        文件已写入 `samples/demo.swift` 和 `README.md`，可直接点按查看。
+        """
+        let seeded = call("POST", "/admin/mock/seed-turns", [
+            "turns": 1, "noise": 0, "title": title, "lastAnswer": answer,
+        ])
+        XCTAssertEqual(seeded.status, 200, "seed markdown fixture: \(seeded.text)")
+        launchAndPair()
+        ensureHome()
+        let row = text(containing: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "主页出现链接测试会话")
+        row.firstMatch.tap()
+        waitFor(field("composer.input"), 12, "进入会话")
+        XCTAssertTrue(field("timeline.assistant").waitForExistence(timeout: 10), "回答正文")
+
+        // 1) Local Markdown image renders inline and opens the full-screen image viewer.
+        // AssistantBlock's timeline.assistant identifier covers child buttons, so locate the
+        // image card by its accessibility label (identifier `markdown.image.photo.png` remains
+        // on the element for VoiceOver/debugging when not covered).
+        let imageCard = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "查看图片 · 示例图片")).firstMatch
+        XCTAssertTrue(scrollToHittable(imageCard, maxSwipes: 4), "Markdown 图片卡应出现且可点按")
+        attach("46a-markdown-inline-image")
+        imageCard.tap()
+        XCTAssertTrue(field("file.image").waitForExistence(timeout: 15), "点按内嵌图片应打开全屏图片查看器")
+        attach("46b-markdown-image-viewer")
+        backToFileList()
+        waitFor(button("viewer.back"), 8, "回到文件查看器")
+        button("viewer.back").tap()
+        waitFor(field("composer.input"), 8, "回到时间线")
+
+        // 2) Local Markdown link opens the file inside the app (demo.swift).
+        let scriptLink = app.links.matching(NSPredicate(format: "label CONTAINS %@", "查看 Demo 脚本")).firstMatch
+        XCTAssertTrue(scrollToHittable(scriptLink, maxSwipes: 6), "蓝色本地文件链接应可点按")
+        scriptLink.tap()
+        XCTAssertTrue(text(containing: "A small Swift sample").waitForExistence(timeout: 15), "点按链接应在 App 内打开 demo.swift")
+        attach("46c-markdown-link-demo-swift")
+        backToFileList()
+        waitFor(button("viewer.back"), 8, "链接文件返回")
+        button("viewer.back").tap()
+        waitFor(field("composer.input"), 8, "回到时间线")
+
+        // 3) Link with #L line suffix opens the same file (suffix stripped, not part of path).
+        let lineLink = app.links.matching(NSPredicate(format: "label CONTAINS %@", "查看带行号的脚本")).firstMatch
+        if scrollToHittable(lineLink, maxSwipes: 4) {
+            lineLink.tap()
+            XCTAssertTrue(text(containing: "A small Swift sample").waitForExistence(timeout: 15), "带 #L 行号的本地链接也应打开文件")
+            backToFileList()
+            waitFor(button("viewer.back"), 8, "行号链接返回")
+            button("viewer.back").tap()
+            waitFor(field("composer.input"), 8, "回到时间线")
+        } else {
+            XCTFail("带行号的 Markdown 链接不可点按")
+        }
+
+        // 4) Inline-code file mention (same vocabulary/heuristic as dsh's produced-file lots)
+        //    opens the file too.
+        let codeLink = app.links.matching(NSPredicate(format: "label CONTAINS %@", "samples/demo.swift")).firstMatch
+        if scrollToHittable(codeLink, maxSwipes: 4) {
+            codeLink.tap()
+            XCTAssertTrue(text(containing: "A small Swift sample").waitForExistence(timeout: 15), "inline code 文件提及应打开文件")
+            attach("46d-inline-code-file-open")
+            backToFileList()
+            waitFor(button("viewer.back"), 8, "inline code 返回")
+            button("viewer.back").tap()
+        } else {
+            XCTFail("inline code 文件提及不可点按")
+        }
+    }
 }

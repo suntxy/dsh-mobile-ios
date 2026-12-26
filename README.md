@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.22%20(23)-lightgrey" alt="0.4.22 (23)">
+  <img src="https://img.shields.io/badge/iOS-0.4.23%20(24)-lightgrey" alt="0.4.23 (24)">
   <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
 </p>
 
@@ -33,10 +33,11 @@
 - **网络自动切换**：出门 / 回家时在局域网与 Tailscale 之间自动热切换并保持连接；主页胶囊与设置页实时展示两条链路状态、延迟与操作提示；
 - **配对**：扫描桌面端「设置 → 手机连接」里的二维码（`dshmobile://` URL Scheme）即可完成配对，设备令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前 App 版本 `0.4.22 (23)`，网关插件版本 `0.4.21`，处于测试阶段。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前 App 版本 `0.4.23 (24)`，网关插件版本 `0.4.21`，处于测试阶段。
 
 ## 最新升级
 
+- **0.4.23 · 回答里的文件链接与图片可在 App 内直接打开**：模型回答里的本地 Markdown 文件链接（`[报告](</Users/.../报告.md>)`、相对路径、`#L24-L30` / `:24` 行号后缀、百分号编码、中文与空格路径）点按即在 App 内文件查看器打开，沿用代码高亮 / Markdown / CSV / 图片 / PDF / 音频视频等全部查看能力；本地 Markdown 图片 `![图表](<...png>)` 现在直接显示为带说明的缩略图卡，点按进入全屏图片查看器（可双指缩放 / 分享）；回答里的 inline code 文件提及（如 `` `report.md` ``、`` `src/config.js` ``）也变为可点文件链接（本轮产物词表 + 路径 / 扩展名保守判断）。HTTP(S) 外链仍交给系统浏览器；工作区外的路径由文件查看器显示明确错误。附带修复浅色主题下文件查看器标题 / 工具按钮白字不可见，并新增 6 条解析单测与 `test33_markdownFileLinksAndImages`。
 - **0.4.22 · iPad 尺寸适配**：iPhone 布局保持不变；iPad 上主页 / 会话时间线 / 定时任务使用居中的 **820pt 阅读列**，设置使用 **760pt** 列，配对页 620pt、离线页 560pt；结果查看器 / 任务与终端 900pt、文件查看器 1100pt。底栏在 iPad 上变为居中的 **560pt 悬浮 Dock**（不再横跨 13 英寸屏幕），分组抽屉加宽到 390pt，全局问题提醒 600pt / Toast 620pt 居中。横屏、竖屏、Split View / Stage Manager 窄窗自动回退为全宽；设置中 iPad 显示「这台设备」与 iPad 图标。新增 iPad 专用 UI 验收 `test32_ipadAdaptiveLayout`（竖屏 + 横屏 + 抽屉尺寸断言）。
 - **0.4.21 · 任务完成通知不再漏报**：修复「通知已开启，但任务完成后没有通知」。开启「任务结果通知」后，**任意会话正常完成**都会发本地通知（不再只限当前订阅的会话）；App 在前台、其它 tab / 页面或主页时也显示**横幅 + 声音**。网关为每个完成的 turn 生成稳定完成记录并广播**全局 `task_finished`** 帧（无需订阅该会话）；App 用持久去重账本统一处理实时帧、重连 `snapshot.completions` 与 `GET /notifications/completions` 补投，同一完成只通知一次；新增 `BGAppRefresh` 机会式后台补投与后台短时保活。**边界**：仍未内置 APNs 中继——App 被 iOS 完全挂起/杀掉后，通知依赖系统 `BGAppRefresh` 时机或下次打开 App 的补投，真正的远程唤醒需要 Apple APNs 密钥与中继服务。
 - **0.4.20 · 提问不再卡住（离线可达 / 延迟回答 / 跳过与全局提醒）**：Agent 调 `ask_user_question` / Plan 审查时，只要手机已配对且有输入权限，网关在手机切后台或 WebSocket 暂时离线时也**保留问题**，桌面端同时作为兜底（手机在线先给 8 秒阅读宽限，离线立即交桌面；谁先答谁生效，手机重新连上时从 `snapshot.pendingQuestions` 取回并继续回答）。定时提问超时后保留为「已继续工作，仍可回答」，迟答通过宿主 `userQuestions.answer` 注入；选项 `(Recommended)/(推荐)` 后缀只用于显示、提交自动去后缀并规范过滤；支持**跳过此题**（空回答语义）与无选项/单选/多选 + 补充说明；等待回答时顶栏/主页活跃卡/分组抽屉/回底浮钮显示「等待回答」，用户不在该会话或暂停在其它 tab / 路由时顶部出现可点按、可收起的**全局问题提醒**，一键回到会话作答。
@@ -55,7 +56,7 @@
 - 打开 App 默认进入最近一次会话；底部导航切换「会话任务 / 定时任务 / 设置」；WebSocket 实时流式更新，断线自动重连并热切换可用通道
 - **工作区与会话分组**：左上角分组入口对齐 dsh 工作区浏览器 —— 按权威 `sessionIds` 账本列出会话，所有独立会话汇入末尾唯一的「未分组」（不再按 cwd 猜分组）；工作区归属变化经 WebSocket 实时同步，置顶会话在最近列表与所属分组内置顶并显示图钉
 - **紧凑中间过程**：主会话只突出用户输入与最终总结；每轮过程收成一行低对比状态 + 用时，最多列出三个活动摘要关键步骤（如「执行了命令」「修改了文件」「已重试模型请求」）。点开过程小窗才显示思考预览、完整工具卡、阶段回复、命令结果与模型重试信息（延迟、原因、错误码）；普通完成轮不再出现「第 N 轮完成」分隔线
-- **全宽答复与完整 Markdown**：最终回答铺满时间线宽度；支持标题、列表、引用、代码块、粗斜体、链接、删除线，以及 GitHub 风格 **表格**（列对齐、横向滚动、单元格行内 Markdown）与 **任务清单**（`- [x]` 勾选态、删除线），也支持 `~~~` 围栏与 `1)` 有序列表
+- **全宽答复与完整 Markdown**：最终回答铺满时间线宽度；支持标题、列表、引用、代码块、粗斜体、链接、删除线，以及 GitHub 风格 **表格**（列对齐、横向滚动、单元格行内 Markdown）与 **任务清单**（`- [x]` 勾选态、删除线），也支持 `~~~` 围栏与 `1)` 有序列表；**0.4.23 起回答里的本地文件链接、内嵌本地图片与 inline code 文件提及都可直接点开 App 内查看器**
 - **整轮历史与轮末改动**：首次加载最近 8 个完整用户轮次（问题、过程、最终答复、轮末改动），向上滚动可每次再取 8 轮，即使一轮有数百条工具事件也不会被截断问题；「本轮改动」默认收起，只显示文件数与 +/− 行数，点开查看逐文件 diff
 - **输入与附件**：点击输入框可展开至多 9 行；相册图片自动压到 1600px JPEG（兼容 HEIC），Files 文件单文件 ≤6 MB、一次 ≤8 个、总计 ≤20 MB；图片以原生 image 内容块发送，文件走宿主 `fileUploads` receipt，用户气泡保留附件名。语音输入使用 iOS Speech 本地识别，转写落到可编辑输入框
 - **交互式提问与 Plan 审查**：Agent 调用 `ask_user_question` 或提交 Plan 时，输入区上方出现单选 / 多选 / 补充说明 / 跳过卡片与 Plan Markdown 预览；回答后同一轮继续并写入时间线。Plan 审查中 `Approve` 才批准，填写备注会被当作修改反馈（但选择「跳过」不等于同意）；手机离线时问题仍在网关排队、桌面端兜底，手机回来后可在主页「等待回答」或全局提醒中看到并补答；超时后的 timed 提问仍可迟答。仅当手机无配对/无输入权限或全部被撤销时完全交回桌面
@@ -198,8 +199,8 @@ python3 tools/make_app_icon.py                # 从 tools/app-icon/*.svg 渲染�
 │   ├── en.lproj/, zh-Hans.lproj/
 │   ├── PrivacyInfo.xcprivacy    # 不追踪、不收集数据、UserDefaults CA92.1
 │   └── Info.plist
-├── DshMobileTests/              # Swift XCTest 单元测试（42 条）
-├── DshMobileUITests/            # XCUITest 验收测试（32 条，test32 仅 iPad）
+├── DshMobileTests/              # Swift XCTest 单元测试（48 条）
+├── DshMobileUITests/            # XCUITest 验收测试（33 条，test32 仅 iPad）
 ├── tools/app-icon/              # 三态 AppIcon 矢量源稿（light / dark / tinted）
 ├── tools/make_app_icon.py       # SVG → 1024px PNG / 圆角预览 / 校验
 ├── ARCHITECTURE.md              # 架构设计与数据流
@@ -219,7 +220,7 @@ python3 tools/make_app_icon.py                # 从 tools/app-icon/*.svg 渲染�
 
 ## 测试
 
-最新覆盖：**42** 条 Swift 单元测试（`DshMobileTests`）、**32** 条 XCUITest 验收用例（`DshMobileUITests`，其中 test32 仅 iPad 运行）、**98** 条网关 Node 测试（独立仓库 `dsh-mobile-gateway` 的 `test/`）。
+最新覆盖：**48** 条 Swift 单元测试（`DshMobileTests`）、**33** 条 XCUITest 验收用例（`DshMobileUITests`，其中 test32 仅 iPad 运行）、**98** 条网关 Node 测试（独立仓库 `dsh-mobile-gateway` 的 `test/`）。
 
 ```bash
 # 网关：克隆独立仓库并运行单元 / 契约 / 通道测试（零外部服务）

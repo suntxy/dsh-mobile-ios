@@ -762,7 +762,7 @@ struct FileContentView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Palette.bg, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarColorScheme(Palette.isDark ? .dark : .light, for: .navigationBar)
         .tint(Palette.accentInk)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -1831,7 +1831,7 @@ struct DiffDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Palette.bg, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarColorScheme(Palette.isDark ? .dark : .light, for: .navigationBar)
         .tint(Palette.accentInk)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

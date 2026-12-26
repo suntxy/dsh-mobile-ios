@@ -23,6 +23,8 @@ struct RootView: View {
         .onAppear { settings.updateSystemColorScheme(colorScheme) }
         .onChange(of: colorScheme) { _, scheme in settings.updateSystemColorScheme(scheme) }
         .onChange(of: app.toast) { _, _ in }
+        .environment(\.openMarkdownFile, MarkdownFileOpenAction { link in app.openMarkdownFile(link) })
+        .environment(\.markdownFileAliases, app.markdownFileAliases)
     }
 
     @ViewBuilder

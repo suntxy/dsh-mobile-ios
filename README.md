@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.23%20(24)-lightgrey" alt="0.4.23 (24)">
+  <img src="https://img.shields.io/badge/iOS-0.4.23%20(25)-lightgrey" alt="0.4.23 (25)">
   <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
 </p>
 
@@ -33,7 +33,7 @@
 - **网络自动切换**：出门 / 回家时在局域网与 Tailscale 之间自动热切换并保持连接；主页胶囊与设置页实时展示两条链路状态、延迟与操作提示；
 - **配对**：扫描桌面端「设置 → 手机连接」里的二维码（`dshmobile://` URL Scheme）即可完成配对，设备令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前 App 版本 `0.4.23 (24)`，网关插件版本 `0.4.21`，处于测试阶段。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。当前 App 版本 `0.4.23 (25)`，网关插件版本 `0.4.21`，处于测试阶段。
 
 ## 最新升级
 
@@ -246,6 +246,13 @@ xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
 - [x] App 图标（M 鲸跃 · 海盐蓝，含深色 / 着色三态）、隐私清单、TestFlight 准备
 - [x] **开源配套网关插件**（独立仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway)，MIT）
 - [ ] 上架 TestFlight 公测
+
+## 隐私与支持
+
+- [隐私政策 PRIVACY.md](PRIVACY.md)
+- [支持与常见问题 SUPPORT.md](SUPPORT.md)
+- 公网地址：<https://github.com/suntxy/dsh-mobile-ios/blob/main/PRIVACY.md> · <https://github.com/suntxy/dsh-mobile-ios/blob/main/SUPPORT.md>
+- App Store 上架资料与审核备注见 [`AppStore/`](AppStore/README.md)
 
 ## 许可
 

@@ -14,8 +14,9 @@
 | `app-privacy-plan.md` | App 隐私问卷 →「不收集数据」及依据 |
 | `age-rating-plan.md` | 年龄分级问卷逐项答案（预期 4+） |
 | `pricing-availability-plan.md` | ¥8 买断 + 全球市场设置 |
-| `../../docs/app-review/demo.mp4` | App Review 演示视频（原型/本地测试主机，模拟器录制） |
-| `screenshots/` | App Store 截图（iPhone 6.9" 1320×2868；iPad 13" 2064×2752） |
+| `../../docs/app-review/demo.mp4` | App Review 演示视频（43.3s，iPhone 模拟器 + 本地演示主机，静音录制；说明见 `docs/app-review/README.md`） |
+| `screenshots/iphone-6.9/` | 5 张 iPhone 6.9" 截图（1320×2868）：主页 / 回答与内嵌图表 / 报告文件查看器 / 定时任务 / 显示与语言 |
+| `screenshots/ipad-13/` | 5 张 iPad 13" 截图（2064×2752）：同一套流程的 iPad 居中阅读列与悬浮 Dock 布局 |
 
 ## 公开 URL（已推送到公开仓库 main）
 
@@ -30,5 +31,5 @@
 - [ ] Paid Apps Agreement / 税务 / 银行信息已生效（否则只能免费）
 - [ ] App 记录、Bundle ID 与 Xcode Cloud 构建 0.4.23 (25) 已就绪
 - [ ] 隐私政策与支持 URL 公网可访问（返回 200）
-- [ ] 截图已上传并保存到各设备尺寸
+- [ ] 截图已上传：6.9" iPhone 5 张 + 13" iPad 5 张（`AppStore/screenshots/`，已按 App Store 顺序命名）
 - [ ] 审核联系人姓名、电话、邮箱已确认（ASC 中可能已有）

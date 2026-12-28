@@ -3,7 +3,7 @@
 > 填入 App Store Connect →「App 审核信息」→「备注」。审核联系人姓名 / 电话 / 邮箱将在登录后从账号资料确认或向用户索取。
 
 ```text
-App: dsh mobile (com.adriansunny.dshmobile), version 0.4.23 (25)
+App: dsh mobile terminal (com.adriansunny.dshmobile), version 0.4.23 (31)
 
 ABOUT THE APP
 dsh mobile is a remote companion client for DeepSeek Harness (DSH), an open-source AI agent that runs on the user's own Mac. The app is not an AI service, has no user accounts, and does not connect to any developer-operated server. It pairs directly with a Mac running the DSH desktop app plus the open-source gateway plugin `dsh-mobile-gateway` (https://github.com/suntxy/dsh-mobile-gateway).

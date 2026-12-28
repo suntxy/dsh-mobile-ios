@@ -1,10 +1,10 @@
 # App Store 元数据 · 简体中文（zh-Hans）
 
-> 适用范围：`dsh mobile` / Bundle ID `com.adriansunny.dshmobile`；首次提交版本 **0.4.23**（构建 **25**）。
+> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；首次提交版本 **0.4.23**（构建 **31**）。
 
 | 字段 | 内容 | 长度 |
 |---|---|---|
-| App 名称 | dsh mobile | 10/30 |
+| App 名称 | dsh mobile terminal | 19/30 |
 | 副标题 | 远程查看并操控 Mac 上的 DSH 会话 | 21/30 |
 | 推广文本 | 一次购买，无订阅、无广告。把 Mac 上的 DeepSeek Harness 带到 iPhone 与 iPad：实时查看会话、处理审批、管理定时任务与工作区文件。需在 Mac 上运行 DSH 桌面端与开源网关。 | 105/170 |
 | 关键词 | DeepSeek,Harness,DSH,AI,Agent,远程,控制,会话,工作区,文件,终端,定时任务,通知,编程,助手 | 62/100 |
@@ -14,7 +14,7 @@
 | 版权 | 2026 Yuan Sun | — |
 | 主要类别 | 开发者工具（Developer Tools） | — |
 | 次要类别 | 效率（Productivity） | — |
-| 年龄分级 | 以 ASC 年龄分级问卷实际结果为准（预期 4+；见 age-rating-plan.md） | — |
+| 年龄分级 | 4+（ASC 年龄分级问卷结果；见 age-rating-plan.md） | — |
 | 定价 | 买断付费：中国区基准价 **¥8.00**；全球所有国家/地区上架（其他地区由 Apple 自动等值换算） | — |
 | App 内购买 | 无（无订阅、无内购、无广告） | — |
 

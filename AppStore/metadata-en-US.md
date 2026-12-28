@@ -1,10 +1,10 @@
 # App Store Metadata · English (en-US)
 
-> App: `dsh mobile` / Bundle ID `com.adriansunny.dshmobile`; first submission version **0.4.23** (build **25**).
+> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; first submission version **0.4.23** (build **31**).
 
 | Field | Value | Length |
 |---|---|---|
-| App Name | dsh mobile | 10/30 |
+| App Name | dsh mobile terminal | 19/30 |
 | Subtitle | DeepSeek Harness remote client | 30/30 |
 | Promotional Text | One-time purchase. No subscription or ads. DeepSeek Harness on iPhone and iPad: live sessions, approvals, schedules and files. Requires DSH on a Mac with the gateway. | 166/170 |
 | Keywords | DeepSeek,Harness,DSH,AI,agent,remote,chat,workspace,terminal,files,developer,assistant | 86/100 |

@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.23%20(25)-lightgrey" alt="0.4.23 (25)">
+  <img src="https://img.shields.io/badge/iOS-0.4.23%20(31)-lightgrey" alt="0.4.23 (31)">
   <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
 </p>
 
@@ -33,7 +33,7 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 - **Automatic network switching**: hot-switches between LAN and Tailscale when you leave or return home while keeping the session alive. The status pill on Home and the Settings page show both links, latency and actionable hints live.
 - **Pairing**: scan the QR code on the desktop "Settings → Phone access" page (`dshmobile://` URL scheme). The device token lives in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The current app is `0.4.23 (25)` and the gateway plugin is `0.4.21`; both are in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The App Store listing name is **dsh mobile terminal**; the current submitted build is `0.4.23 (31)` (submitted for review), and the gateway plugin is `0.4.21`; both are in beta.
 
 ## Latest upgrades
 

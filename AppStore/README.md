@@ -1,9 +1,16 @@
-# App Store 上架材料 · dsh mobile
+# App Store 上架材料 · dsh mobile terminal
 
-- 版本：iOS **0.4.23**，构建 **25**（修复 `CFBundleVersion` 未随构建递增的问题；`CFBundleVersion` 现由 `$(CURRENT_PROJECT_VERSION)` 生成）
-- Bundle ID：`com.adriansunny.dshmobile`
-- 定价：中国区基准 **¥8.00 买断**；全球 175 个店面可用；无 IAP / 订阅 / 广告
-- 类别：开发者工具（主要）/ 效率（次要）
+- App Store 名称：**dsh mobile terminal**（`dsh mobile` 在 App Store 已被占用，故采用此名称；App 图标与品牌仍是 dsh mobile）
+- Bundle ID：`com.adriansunny.dshmobile`；App Store Connect App ID：`6849469830`
+- 版本：iOS **0.4.23**；提交构建 **0.4.23 (31)**
+  - 源码 `project.yml` 的 `CURRENT_PROJECT_VERSION` 为 25；Xcode Cloud 构建会使用自己的构建号，本次 App Store 分发构建为 31。
+- 定价：中国区基准 **¥8.00 买断**；全球 **175** 个店面可用；无 IAP / 订阅 / 广告
+- 类别：开发者工具（主要）/ 效率（次要）；年龄分级 **4+**
+- 本地化：简体中文（主要）、English (U.S.)、English (Australia)（同一份英文元数据）
+- **当前状态：已提交 App 审核 — 正在等待审核**
+  - 提交时间：2026-12-28 10:32（Asia/Shanghai）
+  - 提交 ID：`1f33fa32-2d1d-4dba-a971-808155276681`
+  - 已选择「自动发布此版本」：审核通过后自动上架；审核完成前不会在 App Store 公开
 
 ## 文件
 
@@ -12,11 +19,12 @@
 | `metadata-zh-Hans.md` / `metadata-en-US.md` | 名称、副标题、推广文本、关键词、描述、此版本新增内容（已校验字符上限） |
 | `review-notes.md` | App 审核信息备注（英文，含 Mac 主机依赖、配对步骤、权限说明与演示视频链接） |
 | `app-privacy-plan.md` | App 隐私问卷 →「不收集数据」及依据 |
-| `age-rating-plan.md` | 年龄分级问卷逐项答案（预期 4+） |
+| `age-rating-plan.md` | 年龄分级问卷逐项答案（结果 4+） |
 | `pricing-availability-plan.md` | ¥8 买断 + 全球市场设置 |
 | `../../docs/app-review/demo.mp4` | App Review 演示视频（43.3s，iPhone 模拟器 + 本地演示主机，静音录制；说明见 `docs/app-review/README.md`） |
-| `screenshots/iphone-6.9/` | 5 张 iPhone 6.9" 截图（1320×2868）：主页 / 回答与内嵌图表 / 报告文件查看器 / 定时任务 / 显示与语言 |
-| `screenshots/ipad-13/` | 5 张 iPad 13" 截图（2064×2752）：同一套流程的 iPad 居中阅读列与悬浮 Dock 布局 |
+| `screenshots/iphone-6.3/` | **实际提交**的 5 张 iPhone 6.1/6.3" 截图（1206×2622），上传到 ASC「带灵动岛的 iPhone（中等显示屏）」 |
+| `screenshots/ipad-13/` | **实际提交**的 5 张 iPad 13" 截图（2064×2752），上传到 ASC「iPad 13 英寸显示屏」 |
+| `screenshots/iphone-6.9/` | 原始 6.9" 截图（1320×2868），作为 `iphone-6.3/` 的 1206×2622 尺寸来源，未直接上传 |
 
 ## 公开 URL（已推送到公开仓库 main）
 
@@ -25,11 +33,21 @@
 - 营销页：<https://github.com/suntxy/dsh-mobile-ios>
 - 问题反馈：<https://github.com/suntxy/dsh-mobile-ios/issues>
 
-## 提交前检查
+## App Store Connect 已填写内容（2026-12-28 提交）
 
-- [ ] App Store Connect 已登录（需用户本人完成 Apple ID / 双重认证）
-- [ ] Paid Apps Agreement / 税务 / 银行信息已生效（否则只能免费）
-- [ ] App 记录、Bundle ID 与 Xcode Cloud 构建 0.4.23 (25) 已就绪
-- [ ] 隐私政策与支持 URL 公网可访问（返回 200）
-- [ ] 截图已上传：6.9" iPhone 5 张 + 13" iPad 5 张（`AppStore/screenshots/`，已按 App Store 顺序命名）
-- [ ] 审核联系人姓名、电话、邮箱已确认（ASC 中可能已有）
+- [x] App 信息：名称 `dsh mobile terminal`；副标题中文「远程查看并操控 Mac 上的 DSH 会话」/ 英文「DeepSeek Harness remote client」；主要语言简体中文；类别开发者工具 + 效率；内容版权「否」；年龄分级 4+
+- [x] App 隐私：已发布「未收集数据」；隐私政策 URL 已填写（简体中文 / 英语美国 / 英语澳大利亚）
+- [x] 价格与销售范围：中国大陆基准价 **CNY 8.00**，175 个国家或地区可用；自动换算其他地区价格
+- [x] 审核信息：取消「需要登录」；联系人已填（姓名 Yuan Sun / 邮箱 adriansunny0615@gmail.com / 用户提供的联系电话）；备注含 host 依赖、测试步骤、权限说明与 demo 视频；附 43 秒演示视频链接
+- [x] App 合规（中国大陆）：安全评估 →「否」；人工智能生成或合成内容 →「否」；两项 ASC 状态均为「有效」
+- [x] 构建版本：**0.4.23 (31)** 已附加到 iOS 0.4.23 版本（Xcode Cloud 将分发准备设为 App Store Connect 后手动构建；成功）
+- [x] 截图：iPhone 5 张 + iPad 5 张均上传成功
+- [x] 版本发布：**自动发布此版本**
+- [x] 已点击「提交以供审核」→ ASC 状态「等待审核 / 正在等待审核」（2026-12-28 10:32）
+- [x] 付费 App 协议、银行账户、税务表：ASC 商务页显示有效；可正常设置付费价格
+
+## 说明
+
+- App 预览（视频）没有上传到 ASC；演示视频链接已写在审核备注中，`docs/app-review/demo.mp4` 也已在公开仓库。
+- iPhone Duo 截图未上传；本次提交未被 ASC 要求。
+- ASC 版本在审核通过前不会公开；「已提交」不等于「已通过审核」或「已上线」。

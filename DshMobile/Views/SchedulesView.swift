@@ -22,7 +22,7 @@ struct SchedulesView: View {
                 ScheduleResultsView()
             }
         }
-        .frame(maxWidth: PadLayout.schedulesMaxWidth)
+        .frame(maxWidth: PadLayout.pageMaxWidth)
         .background(Palette.bg.ignoresSafeArea())
         .task {
             await app.refreshSchedules()
@@ -90,6 +90,8 @@ struct SchedulesView: View {
         }
         .padding(3)
         .background(Capsule().fill(Palette.surface2))
+        .frame(maxWidth: PadLayout.segmentedMaxWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
     }

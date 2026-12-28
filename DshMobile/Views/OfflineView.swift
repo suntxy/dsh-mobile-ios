@@ -88,7 +88,7 @@ struct OfflineView: View {
         }
         .padding(.horizontal, 22)
         .padding(.bottom, 16)
-        .frame(maxWidth: PadLayout.offlineMaxWidth)
+        .frame(maxWidth: PadLayout.pageMaxWidth)
     }
 
     private func checkRow(_ text: String) -> some View {

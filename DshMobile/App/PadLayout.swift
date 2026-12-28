@@ -1,27 +1,27 @@
+import SwiftUI
 import UIKit
 
-/// iPad layout metrics. iPhone stays exactly as before: every max width is larger than any
-/// iPhone width, so only iPad (and wide Stage Manager / Split View windows) enters the
-/// centered-column layout. Keeping the reading column bounded avoids phone-sized cards
-/// stretching across a 13-inch canvas while still letting Split View fall back gracefully.
+/// iPad layout metrics.
+///
+/// Main pages (Home / Timeline / Schedules / Settings / viewers / pairing / offline) use
+/// the **full available window width** on iPad. The previous release kept fixed centered
+/// columns (820pt / 760pt / 620pt …); on a 13-inch iPad that left 100–300pt blank on each
+/// side in portrait and landscape. These screens already own their standard horizontal
+/// padding (12–22pt), so filling the page removes the dead gutters without changing the
+/// iPhone layout: every old max width was larger than any iPhone screen, so iPhone was
+/// already effectively full-width.
+///
 enum PadLayout {
     static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
-    /// Primary reading columns (Home / Timeline / Schedules).
-    static let homeMaxWidth: CGFloat = 820
-    static let timelineMaxWidth: CGFloat = 820
-    static let schedulesMaxWidth: CGFloat = 820
-    /// Settings has denser rows and value labels; a slightly narrower column reads better.
-    static let settingsMaxWidth: CGFloat = 760
-    /// Pairing / offline / launch are one-task screens.
-    static let pairingMaxWidth: CGFloat = 620
-    static let offlineMaxWidth: CGFloat = 560
-    static let launchMaxWidth: CGFloat = 480
-    /// Full-page viewers can use more of an iPad screen than reading columns.
-    static let routeMaxWidth: CGFloat = 900
-    static let fileViewerMaxWidth: CGFloat = 1100
-    /// Floating overlays and the bottom tab dock.
+    /// Full-window page width used by top-level pages on iPad (and unchanged on iPhone).
+    static let pageMaxWidth: CGFloat = .infinity
+    /// Keep the small Tasks/Results switcher from stretching across a 13-inch canvas.
+    static let segmentedMaxWidth: CGFloat = 440
+
+    /// Floating overlays, launch card and the bottom tab dock stay compact and centered.
     static let toastMaxWidth: CGFloat = 620
     static let alertMaxWidth: CGFloat = 600
     static let tabDockMaxWidth: CGFloat = 560
+    static let launchMaxWidth: CGFloat = 480
 }

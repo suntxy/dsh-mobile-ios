@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.23%20(31)-lightgrey" alt="0.4.23 (31)">
+  <img src="https://img.shields.io/badge/iOS-0.4.24%20(26)-lightgrey" alt="0.4.24 (26)">
   <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
 </p>
 
@@ -33,10 +33,11 @@
 - **网络自动切换**：出门 / 回家时在局域网与 Tailscale 之间自动热切换并保持连接；主页胶囊与设置页实时展示两条链路状态、延迟与操作提示；
 - **配对**：扫描桌面端「设置 → 手机连接」里的二维码（`dshmobile://` URL Scheme）即可完成配对，设备令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。App Store 上架名称为 **dsh mobile terminal**，当前提交版本 `0.4.23 (31)`（已提交审核）；网关插件版本 `0.4.21`，处于测试阶段。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。App Store 上架名称为 **dsh mobile terminal**；已提交审核的版本为 `0.4.23 (31)`，当前开发版本 `0.4.24 (26)`（iPad 全宽自适应）；网关插件版本 `0.4.21`，处于测试阶段。
 
 ## 最新升级
 
+- **0.4.24 · iPad 全宽自适应**：取消 iPad 上 820pt / 760pt / 620pt / 560pt 等固定居中列宽，主页、时间线、定时任务、设置、结果与文件查看器、配对页和离线页都随窗口宽度自适应铺满（沿用各自 12–22pt 的标准内边距）；iPhone 宽度与布局不变。横屏与竖屏即时重排；定时任务的「任务 / 结果」切换条限宽 440pt 并左对齐，不随屏幕无限拉伸；底部 560pt 悬浮 Dock、分组抽屉与浮层保持原设计。更新 `test32_ipadAdaptiveLayout` 验证竖屏与横屏下主页、时间线、定时任务、设置的真实占宽，并新增横屏时间线 / 主页断言。
 - **0.4.23 · 回答里的文件链接与图片可在 App 内直接打开**：模型回答里的本地 Markdown 文件链接（`[报告](</Users/.../报告.md>)`、相对路径、`#L24-L30` / `:24` 行号后缀、百分号编码、中文与空格路径）点按即在 App 内文件查看器打开，沿用代码高亮 / Markdown / CSV / 图片 / PDF / 音频视频等全部查看能力；本地 Markdown 图片 `![图表](<...png>)` 现在直接显示为带说明的缩略图卡，点按进入全屏图片查看器（可双指缩放 / 分享）；回答里的 inline code 文件提及（如 `` `report.md` ``、`` `src/config.js` ``）也变为可点文件链接（本轮产物词表 + 路径 / 扩展名保守判断）。HTTP(S) 外链仍交给系统浏览器；工作区外的路径由文件查看器显示明确错误。附带修复浅色主题下文件查看器标题 / 工具按钮白字不可见，并新增 6 条解析单测与 `test33_markdownFileLinksAndImages`。
 - **0.4.22 · iPad 尺寸适配**：iPhone 布局保持不变；iPad 上主页 / 会话时间线 / 定时任务使用居中的 **820pt 阅读列**，设置使用 **760pt** 列，配对页 620pt、离线页 560pt；结果查看器 / 任务与终端 900pt、文件查看器 1100pt。底栏在 iPad 上变为居中的 **560pt 悬浮 Dock**（不再横跨 13 英寸屏幕），分组抽屉加宽到 390pt，全局问题提醒 600pt / Toast 620pt 居中。横屏、竖屏、Split View / Stage Manager 窄窗自动回退为全宽；设置中 iPad 显示「这台设备」与 iPad 图标。新增 iPad 专用 UI 验收 `test32_ipadAdaptiveLayout`（竖屏 + 横屏 + 抽屉尺寸断言）。
 - **0.4.21 · 任务完成通知不再漏报**：修复「通知已开启，但任务完成后没有通知」。开启「任务结果通知」后，**任意会话正常完成**都会发本地通知（不再只限当前订阅的会话）；App 在前台、其它 tab / 页面或主页时也显示**横幅 + 声音**。网关为每个完成的 turn 生成稳定完成记录并广播**全局 `task_finished`** 帧（无需订阅该会话）；App 用持久去重账本统一处理实时帧、重连 `snapshot.completions` 与 `GET /notifications/completions` 补投，同一完成只通知一次；新增 `BGAppRefresh` 机会式后台补投与后台短时保活。**边界**：仍未内置 APNs 中继——App 被 iOS 完全挂起/杀掉后，通知依赖系统 `BGAppRefresh` 时机或下次打开 App 的补投，真正的远程唤醒需要 Apple APNs 密钥与中继服务。

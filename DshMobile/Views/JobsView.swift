@@ -57,7 +57,7 @@ struct JobsView: View {
                 .refreshable { await load() }
             }
         }
-        .frame(maxWidth: PadLayout.routeMaxWidth)
+        .frame(maxWidth: PadLayout.pageMaxWidth)
         .task { await load() }
         .sheet(isPresented: Binding(get: { outputTitle != nil }, set: { if !$0 { outputTitle = nil; outputText = nil } })) {
             outputSheet

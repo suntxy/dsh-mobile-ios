@@ -80,7 +80,7 @@ struct HomeView: View {
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await app.refreshSessions() }
         }
-        .frame(maxWidth: PadLayout.homeMaxWidth)
+        .frame(maxWidth: PadLayout.pageMaxWidth)
         .background(Palette.bg.ignoresSafeArea())
         .task {
             if app.workspaces.isEmpty || app.models == nil { await app.refreshMeta() }

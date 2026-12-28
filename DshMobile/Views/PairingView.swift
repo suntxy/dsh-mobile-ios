@@ -35,7 +35,7 @@ struct PairingView: View {
             .padding(.bottom, 30)
         }
         .scrollDismissesKeyboard(.interactively)
-        .frame(maxWidth: PadLayout.pairingMaxWidth)
+        .frame(maxWidth: PadLayout.pageMaxWidth)
         .background(Palette.bg.ignoresSafeArea())
         .onAppear {
             loadPrefill()

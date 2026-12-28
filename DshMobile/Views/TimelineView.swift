@@ -142,9 +142,10 @@ struct TimelineView: View {
                 }
                 composerArea
             }
-            // iPad: keep the transcript, top bar and composer in one centered reading
-            // column. On iPhone the width is unchanged.
-            .frame(width: min(outer.size.width, PadLayout.timelineMaxWidth))
+            // iPad: use the full window width (the previous 820pt centered column left
+            // dead gutters in both orientations). Top bar / transcript / composer keep
+            // their own horizontal padding, so edge spacing stays consistent.
+            .frame(width: outer.size.width)
             .padding(.bottom, keyboardOverlap(containerBottom: outer.frame(in: .global).maxY))
             .frame(width: outer.size.width, height: outer.size.height, alignment: .top)
         }

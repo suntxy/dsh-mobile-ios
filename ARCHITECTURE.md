@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.23）
+# dsh mobile iOS — 架构设计（v0.4.24）
 
 > English summary at the end. 配套文档：独立网关仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 的 [README](https://github.com/suntxy/dsh-mobile-gateway#readme)（网关协议、安装与安全边界）。
 
@@ -243,7 +243,7 @@ streamActive ───────┘
 - **后台路径**：`UIBackgroundModes: fetch` + `BGTaskSchedulerPermittedIdentifiers: com.adriansunny.dshmobile.refresh`；`DshMobileApp` `.backgroundTask(.appRefresh(...))` → `AppState.performBackgroundNotificationRefresh()`（`refreshSessions()` + `/notifications/completions` + 若仍有 running/pending 则再排下一次）。进入后台时调用 `beginBackgroundTask`（`NotificationBackgroundGrace`，约 30 秒）让 WebSocket 有机会撑过短任务；回前台 `onForeground()` 后也调用 REST 补投。**边界**：无 APNs 密钥/中继；App 被 iOS 完全挂起后 `BGAppRefresh` 时机由系统决定（不保证即时），真正远程唤醒仍需 APNs。
 - **测试**：`CompletionNoticeTests` 4 条（首次 bulk 基线、首 live 不丢、持久化/上限、网关 payload 解码；单测 38→42）；新增 UI `test31_taskCompletionNotificationDeliveredWhenEnabled`（`-uitest-notify-capture` 捕获会投递的通知，断言任务完成后只生成一条 `任务完成 · 你好`，`-uitest-notify-authorized`；UI 30→31）；回归 test01/17/19/21/22/30/31。真实宿主 0.4.21 探针（未订阅会话的 WS）收到 `task_finished`，`snapshot.completions` 与 REST `since` 验证通过；证据见 `verification/ios-fixes-0.4.21/`。
 
-### 4.19 iPad 尺寸适配（0.4.22）
+### 4.19 iPad 尺寸适配（0.4.22；0.4.24 已改为全宽自适应，见 4.21）
 
 - **策略**：iPhone 布局逐像素保持原样（所有 `maxWidth` 常量都大于 iPhone 宽度）；iPad 上采用居中的阅读列 + 悬浮底栏 Dock，而不是把手机卡片横向拉满 1032/1376pt。`PadLayout`（`DshMobile/App/PadLayout.swift`）集中定义常量，`UIDevice.current.userInterfaceIdiom == .pad` 判定；Split View / Stage Manager 窄窗宽度小于列宽时自动回退全宽，无需额外分支。
 - **列宽**：主页 / 时间线 / 定时任务 `820pt`（`HomeView` 根 VStack `.frame(maxWidth:)`；`TimelineView` 的 `GeometryReader` 内整列 `min(outer.size.width, 820)` 居中，顶栏、时间线、回底浮钮、输入区一起收窄；`SchedulesView` 根 VStack）；设置 `760pt`（`SettingsView` 根 ZStack）；配对 `620pt`、离线 `560pt`、启动 `480pt`；`ResultViewer` / `JobsView` `900pt`、`FileViewer` `1100pt`（`NavigationStack` 根）。
@@ -263,6 +263,15 @@ streamActive ───────┘
 - **附带修复**：`FileContentView` 与 `DiffView` 的 `.toolbarColorScheme(.dark, for: .navigationBar)` 在默认浅色主题下让标题与操作图标白字不可见；改为 `Palette.isDark ? .dark : .light`，正好覆盖从回答链接进入的代码 / 图片查看页。
 - **测试**：`MarkdownFileLinkTests` 6 条（绝对/编码/相对/行号/外链、inline code 词表与启发、图片拆分 / linked image、dshfile roundtrip；单测 42→48）；新增 UI `test33_markdownFileLinksAndImages`（mock `seed-turns` 的 `lastAnswer` 夹具：内嵌图片卡 → `file.image` → 返回；Markdown 链接 → demo.swift；`#L3-L5` 链接；inline code 文件 token；UI 32→33，iPhone 模拟器通过）。运行时代码网关无改动；仅 `mock/mock-bridge.js` / `mock/server.js` 的 seed 接口增加仅测试用 `lastAnswer` 参数（网关 `npm test` 98 通过，版本保持 0.4.21）。真实宿主 0.4.21 只读探针确认会话 d80f 里的绝对图片路径在网关 fences 内可 stat/raw。
 - **边界**：行号仅剥离、不滚动定位；inline code 启发式可能把不存在的文件名当链接，此时 FileViewer 显示明确错误；网关工作区 fences 之外的路径按既有安全策略拒绝；图片缩略为内存缓存不持久化，远程图片走 AsyncImage 系统缓存；Markdown 文件预览中的相对链接/图片仍按会话 cwd 解析（非预览文件所在目录）。
+
+### 4.21 iPad 全宽自适应布局（0.4.24）
+
+- **问题**：0.4.22 的居中阅读列（主页 / 时间线 / 定时任务 820pt、设置 760pt、配对 620pt、离线 560pt、ResultViewer / Jobs 900pt、FileViewer 1100pt）在 13" iPad 竖屏（1032pt）与横屏（1376pt）两侧各留 100–300pt 空白，浪费屏幕。
+- **方案**：`PadLayout` 移除固定列宽常量，新增 `pageMaxWidth = .infinity`。iPad 上主页、时间线、定时任务、设置、ResultViewer / Jobs / FileViewer、配对页与离线页的根容器改为 `.frame(maxWidth: PadLayout.pageMaxWidth)`；`TimelineView` 使用 `outer.size.width`、不再 `min(…, 820)`。页面自身原有的 12–22pt 水平内边距保留，所以内容是「全宽 + 正常边距」而不是贴边。iPhone 的所有旧上限都大于屏宽，因此 iPhone 布局不变。
+- **混合控件**：Schedules 的「任务 / 结果」分段条加 `maxWidth: 440` 并左对齐（避免在 13" 横屏拉成整行）；`BottomBanner` 维持 560pt 居中悬浮 Dock；Toast 620 / 全局问题提醒 600 / 启动页 480 / GroupsDrawer 390 保留；其余大块内容（行、卡片、输入区、查看器）随窗口宽度伸缩。
+- **响应式**：无方向特判；SwiftUI `maxWidth: .infinity` + `TimelineView` 的 `GeometryReader` 在旋转 / Split View / Stage Manager 改变窗口宽度时自动重排。竖屏 1032pt 的内容区由约 820pt 增到约 1000pt；横屏 1376pt 由约 820pt 增到约 1344pt。
+- **测试**：重写 `test32_ipadAdaptiveLayout` 的断言：配对输入 / 主页输入 / 时间线输入 / 设置行 / 定时任务行在竖屏与横屏下都接近窗口全宽（minX < 40，maxX > 宽度−40，宽度 > 85–88%）；保留 Dock 居中与抽屉宽度断言；新增横屏时间线输入与横屏主页输入检查；横屏截图 45f–45i。iPad 13-inch M4 模拟器上 `test32` 通过（44.3s）。
+- **未改**：网关、数据流、通知、手势逻辑不变；未新增 iPad 专属 Sidebar / 双栏布局（本轮目标是消除留白并让内容随窗口自适应）。Split View / Stage Manager 由无固定宽度自然适配，本轮未单独 UI 实测。
 
 ## 5. 目录结构
 

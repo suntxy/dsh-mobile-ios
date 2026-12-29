@@ -455,13 +455,13 @@ final class AcceptanceTests: XCTestCase {
         chip.tap()
         XCTAssertTrue(text(containing: "任务报告").waitForExistence(timeout: 10), "⑧ 结果文件内容查看")
         attach("07-file-report")
-        if app.navigationBars.buttons.firstMatch.exists {
-            app.navigationBars.buttons.firstMatch.tap()
-        }
-        waitFor(button("viewer.back"), 8, "文件查看器")
-        attach("07b-file-tree")
-        button("viewer.back").tap()
-        waitFor(field("composer.input"), 8, "回到时间线")
+        // 0.4.26: a file opened from the conversation returns directly to that session;
+        // it must not stop on the workspace file browser first.
+        XCTAssertTrue(field("file.back").waitForExistence(timeout: 6), "会话内打开的文件应有返回会话键")
+        XCTAssertFalse(button("viewer.back").exists, "不应先落到工作区文件页")
+        field("file.back").tap()
+        waitFor(field("composer.input"), 8, "直接回到时间线")
+        XCTAssertFalse(button("viewer.back").exists, "返回后不应出现工作区返回键")
     }
 
     // MARK: - ⑥ ⑨ ⑦⑧ file/results views
@@ -930,6 +930,13 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertFalse(field("file.limit.title").exists, "25MB 上限内的大图应正常预览")
         sleep(1)
         attach("18b-large-image")
+        // 0.4.26: images inside the file browser can be tapped for the Photos-style full-screen
+        // preview too; closing it returns to this file detail page (browser-origin path).
+        field("file.image").tap()
+        XCTAssertTrue(field("photo.image").waitForExistence(timeout: 10), "文件查看器内图片可进入全屏预览")
+        attach("18c-large-image-fullscreen")
+        field("photo.close").tap()
+        waitFor(field("file.image"), 8, "关闭全屏回到图片文件页")
     }
 
     func test07_previewLimitFallback() {
@@ -2927,7 +2934,7 @@ final class AcceptanceTests: XCTestCase {
         static let `default`: CGFloat = 280
     }
 
-    // MARK: - 0.4.23 · generated-file links, inline images and inline-code file mentions
+    // MARK: - 0.4.23 / 0.4.26 · generated-file links, inline images, direct back and full-screen photo viewer
 
     func test33_markdownFileLinksAndImages() {
         let title = "结果链接测试"
@@ -2954,7 +2961,7 @@ final class AcceptanceTests: XCTestCase {
         waitFor(field("composer.input"), 12, "进入会话")
         XCTAssertTrue(field("timeline.assistant").waitForExistence(timeout: 10), "回答正文")
 
-        // 1) Local Markdown image renders inline and opens the full-screen image viewer.
+        // 1) Local Markdown image renders inline and opens the Photos-style full-screen viewer.
         // AssistantBlock's timeline.assistant identifier covers child buttons, so locate the
         // image card by its accessibility label (identifier `markdown.image.photo.png` remains
         // on the element for VoiceOver/debugging when not covered).
@@ -2962,12 +2969,27 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(scrollToHittable(imageCard, maxSwipes: 4), "Markdown 图片卡应出现且可点按")
         attach("46a-markdown-inline-image")
         imageCard.tap()
-        XCTAssertTrue(field("file.image").waitForExistence(timeout: 15), "点按内嵌图片应打开全屏图片查看器")
-        attach("46b-markdown-image-viewer")
-        backToFileList()
-        waitFor(button("viewer.back"), 8, "回到文件查看器")
-        button("viewer.back").tap()
-        waitFor(field("composer.input"), 8, "回到时间线")
+        let photoImage = field("photo.image")
+        XCTAssertTrue(photoImage.waitForExistence(timeout: 15), "点按内嵌图片应直接打开全屏图片查看器")
+        let win = app.windows.firstMatch.frame
+        let photoFrame = photoImage.frame
+        XCTAssertGreaterThan(photoFrame.width, win.width * 0.95,
+                             "全屏图片预览应铺满窗口宽度（不受文件区/侧边栏限制）：\(photoFrame) window=\(win)")
+        XCTAssertGreaterThan(photoFrame.height, win.height * 0.90,
+                             "全屏图片预览应铺满窗口高度：\(photoFrame) window=\(win)")
+        XCTAssertTrue(field("photo.close").exists, "全屏图片预览应有返回/关闭按钮")
+        XCTAssertTrue(field("photo.share").exists, "全屏图片预览应有分享按钮")
+        XCTAssertTrue(text(containing: "samples/photo.png").exists, "全屏图片预览显示文件路径")
+        XCTAssertEqual(photoImage.value as? String ?? "", "100%", "全屏预览初始应适配屏幕")
+        attach("46b-fullscreen-photo")
+        photoImage.doubleTap()
+        sleep(1)
+        XCTAssertNotEqual(field("photo.image").value as? String ?? "", "100%", "双击应放大图片（Photos 风格缩放）")
+        attach("46b2-photo-zoomed")
+        field("photo.close").tap()
+        waitFor(field("composer.input"), 10, "关闭全屏预览后直接回到会话")
+        XCTAssertFalse(button("viewer.back").exists, "关闭图片全屏后不应先回到工作区")
+        XCTAssertFalse(field("file.back").exists, "会话内图片不应停留在文件详情页")
 
         // 2) Local Markdown link opens the file inside the app (demo.swift).
         let scriptLink = app.links.matching(NSPredicate(format: "label CONTAINS %@", "查看 Demo 脚本")).firstMatch
@@ -2975,20 +2997,21 @@ final class AcceptanceTests: XCTestCase {
         scriptLink.tap()
         XCTAssertTrue(text(containing: "A small Swift sample").waitForExistence(timeout: 15), "点按链接应在 App 内打开 demo.swift")
         attach("46c-markdown-link-demo-swift")
-        backToFileList()
-        waitFor(button("viewer.back"), 8, "链接文件返回")
-        button("viewer.back").tap()
-        waitFor(field("composer.input"), 8, "回到时间线")
+        XCTAssertTrue(field("file.back").waitForExistence(timeout: 6), "会话内直开的代码文件应有返回会话键")
+        XCTAssertFalse(button("viewer.back").exists, "不应先显示工作区返回键")
+        field("file.back").tap()
+        waitFor(field("composer.input"), 8, "代码文件应直接回到时间线")
+        XCTAssertFalse(button("viewer.back").exists, "返回后不应先到工作区")
 
         // 3) Link with #L line suffix opens the same file (suffix stripped, not part of path).
         let lineLink = app.links.matching(NSPredicate(format: "label CONTAINS %@", "查看带行号的脚本")).firstMatch
         if scrollToHittable(lineLink, maxSwipes: 4) {
             lineLink.tap()
             XCTAssertTrue(text(containing: "A small Swift sample").waitForExistence(timeout: 15), "带 #L 行号的本地链接也应打开文件")
-            backToFileList()
-            waitFor(button("viewer.back"), 8, "行号链接返回")
-            button("viewer.back").tap()
-            waitFor(field("composer.input"), 8, "回到时间线")
+            XCTAssertTrue(field("file.back").waitForExistence(timeout: 6), "行号链接应有返回会话键")
+            field("file.back").tap()
+            waitFor(field("composer.input"), 8, "行号链接直接回到时间线")
+            XCTAssertFalse(button("viewer.back").exists, "行号链接不应先到工作区")
         } else {
             XCTFail("带行号的 Markdown 链接不可点按")
         }
@@ -3000,9 +3023,10 @@ final class AcceptanceTests: XCTestCase {
             codeLink.tap()
             XCTAssertTrue(text(containing: "A small Swift sample").waitForExistence(timeout: 15), "inline code 文件提及应打开文件")
             attach("46d-inline-code-file-open")
-            backToFileList()
-            waitFor(button("viewer.back"), 8, "inline code 返回")
-            button("viewer.back").tap()
+            XCTAssertTrue(field("file.back").waitForExistence(timeout: 6), "inline code 文件应有返回会话键")
+            field("file.back").tap()
+            waitFor(field("composer.input"), 8, "inline code 文件直接回到时间线")
+            XCTAssertFalse(button("viewer.back").exists, "inline code 不应先到工作区")
         } else {
             XCTFail("inline code 文件提及不可点按")
         }

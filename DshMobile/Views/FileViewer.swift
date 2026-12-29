@@ -101,8 +101,13 @@ struct FileViewer: View {
     @State private var treeError: String?
     // bookkeeping
     @State private var loadedTabs: Set<ViewerTab> = []
+    /// Non-nil when this viewer was opened straight from a conversation file link/result chip.
+    /// In that case the file detail is the only screen in the stack, and its back control must
+    /// close the whole route instead of exposing the workspace file browser underneath.
+    private let initialPath: String?
 
     init(initialTab: ViewerTab = .changes, initialPath: String? = nil) {
+        self.initialPath = initialPath
         if let p = initialPath, !p.isEmpty {
             _tab = State(initialValue: .files)
             _navPath = State(initialValue: [.file(p)])
@@ -127,7 +132,9 @@ struct FileViewer: View {
             .navigationDestination(for: FileViewerRoute.self) { route in
                 switch route {
                 case .file(let path):
-                    FileContentView(path: path).environmentObject(app)
+                    FileContentView(path: path,
+                                    directEntry: initialPath != nil && navPath.count == 1)
+                        .environmentObject(app)
                 case .diff(let path):
                     DiffDetailView(path: path).environmentObject(app)
                 }
@@ -704,6 +711,10 @@ struct FileViewer: View {
 struct FileContentView: View {
     @EnvironmentObject var app: AppState
     let path: String
+    /// Opened directly from a conversation file link / result chip. The only screen in the
+    /// file navigation stack in that case: back closes the route to the session (not to the
+    /// workspace browser), and local images auto-open in the full-screen Photos-style viewer.
+    let directEntry: Bool
 
     enum Mode: Equatable {
         case loading
@@ -732,7 +743,6 @@ struct FileContentView: View {
     @State private var decodedImage: UIImage?
     @State private var htmlString: String = ""
     @State private var loadingMore = false
-    @State private var zoom: CGFloat = 1
     @State private var showShare = false
     @State private var shareURL: URL?
     @State private var language: SyntaxLanguage?
@@ -741,8 +751,14 @@ struct FileContentView: View {
     @State private var shareProgress: DownloadProgress?
     @State private var mediaKind: MediaKind = .video
     @State private var mediaURL: URL?
+    @State private var showPhotoViewer = false
+    @State private var didAutoPresentPhoto = false
 
     private var fileName: String { PathUtil.baseName(path) }
+
+    private var displayImage: UIImage? {
+        decodedImage ?? rawData.flatMap { UIImage(data: $0) }
+    }
 
     private var textContent: String {
         lines.map { $0.text }.joined(separator: "\n")
@@ -760,11 +776,24 @@ struct FileContentView: View {
         }
         .navigationTitle(fileName)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(directEntry)
         .toolbarBackground(Palette.bg, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(Palette.isDark ? .dark : .light, for: .navigationBar)
         .tint(Palette.accentInk)
         .toolbar {
+            if directEntry {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        app.closeRoute()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(Font.dshScaled(size: 15, weight: .semibold))
+                    }
+                    .accessibilityLabel(L10n.t("返回会话"))
+                    .accessibilityIdentifier("file.back")
+                }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
                     app.copyToPasteboard(path, label: L10n.t("已复制路径"))
@@ -795,7 +824,22 @@ struct FileContentView: View {
                 .accessibilityIdentifier("file.share")
             }
         }
-        .task { await load() }
+        .task {
+            await load()
+            autoPresentPhotoIfNeeded()
+        }
+        .onChange(of: mode) { _, _ in
+            autoPresentPhotoIfNeeded()
+        }
+        .fullScreenCover(isPresented: $showPhotoViewer) {
+            if let img = displayImage {
+                PhotoViewerScreen(image: img,
+                                  fileName: fileName,
+                                  path: path,
+                                  rawData: rawData,
+                                  onClose: closePhotoViewer)
+            }
+        }
         .sheet(isPresented: $showShare) {
             if let u = shareURL { ActivityView(items: [u]) }
         }
@@ -804,6 +848,24 @@ struct FileContentView: View {
                 shareProgressView(p)
             }
         }
+    }
+
+    /// A conversation image is a destination in its own right: once its bytes are loaded,
+    /// open the Photos-style full-screen viewer directly. Closing it closes the file route
+    /// (one step back to the conversation), while file-browser images stay in the file stack.
+    private func autoPresentPhotoIfNeeded() {
+        guard directEntry, mode == .image, displayImage != nil, !didAutoPresentPhoto else { return }
+        didAutoPresentPhoto = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            guard directEntry, mode == .image, displayImage != nil, !showPhotoViewer else { return }
+            showPhotoViewer = true
+        }
+    }
+
+    private func closePhotoViewer() {
+        showPhotoViewer = false
+        if directEntry { app.closeRoute() }
     }
 
     private func shareProgressView(_ p: DownloadProgress) -> some View {
@@ -1125,50 +1187,41 @@ struct FileContentView: View {
     }
 
     private var imageView: some View {
-        ScrollView([.horizontal, .vertical]) {
-            if let img = decodedImage ?? rawData.flatMap({ UIImage(data: $0) }) {
-                Image(uiImage: img)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: max(UIScreen.main.bounds.width - 24, 160))
-                    .scaleEffect(zoom, anchor: .topLeading)
-                    .padding(12)
-                    .animation(.easeOut(duration: 0.15), value: zoom)
-                    .accessibilityIdentifier("file.image")
+        ZStack {
+            Palette.bg
+            if let img = displayImage {
+                Button {
+                    showPhotoViewer = true
+                } label: {
+                    Image(uiImage: img)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("file.image")
+                .accessibilityLabel(L10n.f("全屏查看 %@", fileName))
+                .accessibilityHint(L10n.t("双指缩放、双击放大"))
             } else {
                 EmptyHint(icon: "photo", title: L10n.t("无法解码图片"), detail: L10n.t("文件可能已损坏或格式不受支持"))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.bg)
-        .gesture(
-            MagnificationGesture()
-                .onChanged { v in zoom = min(max(v, 1), 5) }
-                .onEnded { _ in }
-        )
-        .overlay(alignment: .bottomTrailing) {
-            if zoom > 1.02 {
-                Button {
-                    withAnimation(.easeOut(duration: 0.15)) { zoom = 1 }
-                } label: {
-                    Text(L10n.f("还原 %@×", "\(String(format: "%.1f", zoom))"))
-                        .font(Font.dshScaled(size: 11.5, weight: .semibold))
-                        .foregroundStyle(Palette.text)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Palette.surface3))
-                        .overlay(Capsule().stroke(Palette.line2, lineWidth: 0.8))
-                }
-                .buttonStyle(PressableStyle())
-                .padding(14)
-            } else {
-                Text(L10n.t("双指缩放查看大图"))
-                    .font(Font.dshScaled(size: 10.5))
-                    .foregroundStyle(Palette.faint)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(Palette.surface.opacity(0.9)))
-                    .padding(14)
+        .overlay(alignment: .bottom) {
+            if displayImage != nil {
+                Text(L10n.t("点按全屏查看"))
+                    .font(Font.dshScaled(size: 11, weight: .medium))
+                    .foregroundStyle(Palette.muted)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Palette.surface.opacity(0.92)))
+                    .overlay(Capsule().stroke(Palette.line, lineWidth: 0.7))
+                    .padding(.bottom, 14)
+                    .allowsHitTesting(false)
             }
         }
     }
@@ -1216,10 +1269,11 @@ struct FileContentView: View {
         rawData = nil
         decodedImage = nil
         htmlString = ""
-        zoom = 1
         language = nil
         downloadProgress = nil
         mediaURL = nil
+        showPhotoViewer = false
+        didAutoPresentPhoto = false
         preparingShare = false
         shareProgress = nil
         size = nil

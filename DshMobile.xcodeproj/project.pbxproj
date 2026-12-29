@@ -79,6 +79,7 @@
 		E077E742EF701AD0A64B4B6E /* PermissionPresetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78801342E0FC50935A0C425A /* PermissionPresetTests.swift */; };
 		E0BA2E7C0A9EA0ADD3799116 /* AppState+Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E90377051C4DE5C04F39D71 /* AppState+Plugins.swift */; };
 		E15265A76750FE1DE1E7FCCC /* CommandPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 618390A8C3F0B4A58D2DCD76 /* CommandPalette.swift */; };
+		E6F86A26BFD6CE60C1AF7807 /* PadSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FD6C8753ABB285EDD118977 /* PadSidebarView.swift */; };
 		EA0905804F44961DA291F232 /* SessionPanelSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62710C06B9B1DA84C88D43EA /* SessionPanelSheet.swift */; };
 		EAC0E057732AC2F28EDC2DB5 /* CompletionNoticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10E723BE7FA4A1669EF9E542 /* CompletionNoticeTests.swift */; };
 		ECE13B3F2C3A9B0A34F700D5 /* ResultViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CBBD1DE39534B64D4E23C9D /* ResultViewer.swift */; };
@@ -133,6 +134,7 @@
 		495BE3F322A363F23FC189F7 /* TimelineBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineBuilder.swift; sourceTree = "<group>"; };
 		4CBBD1DE39534B64D4E23C9D /* ResultViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultViewer.swift; sourceTree = "<group>"; };
 		4F0F56228466CE75E369140A /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		4FD6C8753ABB285EDD118977 /* PadSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadSidebarView.swift; sourceTree = "<group>"; };
 		50B0A4053953BCB884CB4F10 /* MarkdownParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownParserTests.swift; sourceTree = "<group>"; };
 		518705F33A53B5D9A09DB6E2 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		53AC2B12F6BD0325D01396AA /* PermissionPresets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionPresets.swift; sourceTree = "<group>"; };
@@ -302,6 +304,7 @@
 				14C978B946199935E17BE18A /* MarkdownInlineImage.swift */,
 				866F0BA16E218458F0F6D46E /* MediaPlayer.swift */,
 				3CE47D24A83B5B6B39952336 /* OfflineView.swift */,
+				4FD6C8753ABB285EDD118977 /* PadSidebarView.swift */,
 				B4EE3D2B39BA1B10364FAE14 /* PairingView.swift */,
 				36B5A31B0DC9CC893240E938 /* PluginsView.swift */,
 				B2AC816DAF10C59B795DBCB6 /* ProcessView.swift */,
@@ -546,6 +549,7 @@
 				85D5E56A8111984193EFFDD5 /* Models.swift in Sources */,
 				C1BE3704CEEFF68B1E5F6A73 /* OfflineView.swift in Sources */,
 				A63A481C9EDF65E943A76DAC /* PadLayout.swift in Sources */,
+				E6F86A26BFD6CE60C1AF7807 /* PadSidebarView.swift in Sources */,
 				241133A9FA3812CE16DE11E3 /* PairingView.swift in Sources */,
 				A475FFA42D25D89C79B98C5A /* PendingAttachment.swift in Sources */,
 				98F0A3576E1471769EA6558B /* PermissionPresets.swift in Sources */,
@@ -615,7 +619,7 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				COPY_PHASE_STRIP = YES;
-				CURRENT_PROJECT_VERSION = 26;
+				CURRENT_PROJECT_VERSION = 27;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_PREVIEWS = NO;
@@ -625,7 +629,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.24;
+				MARKETING_VERSION = 0.4.25;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;
@@ -665,7 +669,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 26;
+				CURRENT_PROJECT_VERSION = 27;
 				ENABLE_PREVIEWS = NO;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = DshMobile/Info.plist;
@@ -673,7 +677,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.4.24;
+				MARKETING_VERSION = 0.4.25;
 				PRODUCT_BUNDLE_IDENTIFIER = com.adriansunny.dshmobile;
 				PRODUCT_NAME = DshMobile;
 				SDKROOT = iphoneos;

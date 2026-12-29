@@ -11,6 +11,8 @@ struct DshMobileApp: App {
         // UI-test hook: launch with `-uitest-reset` to start from a clean, unpaired state.
         if ProcessInfo.processInfo.arguments.contains("-uitest-reset") {
             KeychainStore.shared.clear()
+            UserDefaults.standard.removeObject(forKey: PadLayout.sidebarWidthKey)
+            UserDefaults.standard.removeObject(forKey: PadLayout.sidebarCollapsedKey)
         }
     }
 

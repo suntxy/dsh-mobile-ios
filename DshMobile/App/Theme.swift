@@ -53,6 +53,8 @@ enum Palette {
     static var bubbleStroke: Color { Color.clear }
     /// Bottom tab bar / floating panel fill.
     static var barFill: Color { isDark ? Color(hex: 0x101114, alpha: 0.96) : Color(hex: 0xFFFFFF, alpha: 0.97) }
+    /// Persistent iPad sidebar fill (DSH desktop's slightly cool neutral column).
+    static var sidebar: Color { pick(0x0E0F12, 0xF2F3F5) }
     /// Very light raised wash for quiet secondary groups inside the transcript.
     static var quietSurface: Color { isDark ? Color(hex: 0x15171B, alpha: 0.82) : Color(hex: 0xFFFFFF, alpha: 0.72) }
 }

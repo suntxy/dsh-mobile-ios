@@ -188,11 +188,14 @@ final class AcceptanceTests: XCTestCase {
     /// The app opens the most recent session on launch; return to Home via the groups drawer.
     func ensureHome() {
         if !field("home.input").exists, field("composer.input").waitForExistence(timeout: 2) {
-            // The timeline's top-bar + button closes the current session directly. This is
-            // more reliable than the drawer's + on iPad (XCUITest sometimes loses a tap on
-            // the drawer header there), and is also faster on iPhone.
-            let timelineNew = button("timeline.newSession")
-            if timelineNew.waitForExistence(timeout: 3) {
+            // iPad: the persistent sidebar's New Session is the way back to Home.
+            let padNew = button("pad.sidebar.newSession")
+            if padNew.exists {
+                usleep(350_000)
+                padNew.tap()
+            } else if button("timeline.newSession").waitForExistence(timeout: 3) {
+                // iPhone: the timeline's top-bar + button closes the current session directly.
+                let timelineNew = button("timeline.newSession")
                 usleep(350_000)
                 timelineNew.tap()
             } else {
@@ -2745,10 +2748,23 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertFalse(field("question.card").exists, "本轮没有待回答问题")
     }
 
-    // MARK: - 0.4.22 / 0.4.24 · iPad adaptive sizing (fluid full-width pages, floating tab dock)
+    // MARK: - 0.4.25 · iPad DSH-style persistent sidebar, resizable width, no bottom tabs
 
     func test32_ipadAdaptiveLayout() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad-only layout acceptance")
+        let alpha = "侧边栏会话甲"
+        let beta = "侧边栏会话乙"
+        let seedA = call("POST", "/admin/mock/seed-turns", [
+            "turns": 1, "noise": 0, "title": alpha,
+            "lastAnswer": "会话甲的回复正文", "prompt": "打开会话甲",
+        ])
+        XCTAssertEqual(seedA.status, 200, "seed sidebar session A: \(seedA.text)")
+        let seedB = call("POST", "/admin/mock/seed-turns", [
+            "turns": 1, "noise": 0, "title": beta,
+            "lastAnswer": "会话乙的回复正文", "prompt": "打开会话乙",
+        ])
+        XCTAssertEqual(seedB.status, 200, "seed sidebar session B: \(seedB.text)")
+
         launch(reset: true)
         waitFor(field("pair.host"), 15, "配对页")
         let win = app.windows.firstMatch.frame
@@ -2763,91 +2779,152 @@ final class AcceptanceTests: XCTestCase {
         sleep(1)
         ensureHome()
         waitFor(field("home.input"), 10, "主页输入框")
+
+        // Persistent DSH-style sidebar: brand, new session, chat/schedule/settings rows,
+        // seeded sessions and the resize handle are all visible on Home after pairing.
+        XCTAssertTrue(button("pad.sidebar.newSession").exists, "侧边栏新建会话")
+        XCTAssertTrue(button("pad.sidebar.tab.chat").exists, "侧边栏会话任务")
+        XCTAssertTrue(button("pad.sidebar.tab.schedules").exists, "侧边栏定时任务")
+        XCTAssertTrue(button("pad.sidebar.tab.settings").exists, "侧边栏设置")
+        XCTAssertFalse(button("tab.chat").exists, "iPad 底部会话任务栏应已移除")
+        XCTAssertFalse(button("tab.schedules").exists, "iPad 底部定时任务栏应已移除")
+        XCTAssertFalse(button("tab.settings").exists, "iPad 底部设置栏应已移除")
+        XCTAssertFalse(button("home.groups").exists, "iPad 不应再显示旧的分组抽屉按钮")
+        XCTAssertFalse(button("home.settings").exists, "iPad 设置入口已在侧边栏")
+        XCTAssertTrue(button("pad.sidebar.tab.chat").isSelected, "会话任务为默认选中项")
+        waitFor(field("pad.sidebar.session.\(alpha)"), 12, "侧边栏会话甲")
+        waitFor(field("pad.sidebar.session.\(beta)"), 12, "侧边栏会话乙")
+        let settingsRow = button("pad.sidebar.tab.settings").frame
+        let sidebarWidth = settingsRow.maxX + 8
+        XCTAssertEqual(sidebarWidth, PadSidebarWidth.default, accuracy: 5, "侧边栏默认宽度为 280pt")
+        XCTAssertTrue(field("pad.sidebar.resizer").exists, "侧边栏边界线应可拖拽")
+
+        // Home uses the remaining content pane, not the full window.
         let homeInput = field("home.input").frame
-        XCTAssertLessThan(homeInput.minX, 40, "主页内容从前缘标准内边距开始，不再留大块空白：\(homeInput)")
-        XCTAssertGreaterThan(homeInput.maxX, win.width - 40, "主页内容应铺满右侧：\(homeInput)")
-        XCTAssertGreaterThan(homeInput.width, win.width * 0.88, "主页内容应自适应 iPad 全宽：\(homeInput)")
-        let chatTab = button("tab.chat").frame
-        let settingsTab = button("tab.settings").frame
-        XCTAssertLessThan(settingsTab.maxX - chatTab.minX, 620, "底部导航应为居中 dock，而非横跨全屏")
-        XCTAssertGreaterThan(chatTab.minX, win.width * 0.12, "底部 dock 应居中：\(chatTab)")
-        XCTAssertLessThan(settingsTab.maxX, win.width * 0.88, "底部 dock 应居中：\(settingsTab)")
-        attach("45b-ipad-home")
+        XCTAssertGreaterThan(homeInput.minX, sidebarWidth, "主页应位于侧边栏右侧：\(homeInput)")
+        XCTAssertLessThan(homeInput.minX, sidebarWidth + 70, "主页应紧贴主内容区左边距：\(homeInput)")
+        XCTAssertGreaterThan(homeInput.maxX, win.width - 40, "主页右侧应铺满窗口：\(homeInput)")
+        XCTAssertGreaterThan(homeInput.width, (win.width - sidebarWidth) * 0.88, "主页应使用侧边栏之外的宽度")
+        attach("47b-ipad-sidebar-home")
 
-        // Timeline: send a quick turn and verify top bar + composer + dock fill the width too.
-        field("home.input").tap()
-        field("home.input").typeText("你好")
-        button("home.send").tap()
-        waitFor(field("composer.input"), 12, "进入新会话")
-        if button("approve.allow").waitForExistence(timeout: 12) { button("approve.allow").tap() }
-        _ = text(containing: "执行完成").waitForExistence(timeout: 20)
+        // Tapping a session opens it in place: the sidebar must stay fixed open.
+        field("pad.sidebar.session.\(alpha)").tap()
+        waitFor(field("composer.input"), 12, "进入会话甲")
+        XCTAssertTrue(text(containing: "会话甲的回复正文").waitForExistence(timeout: 10), "会话甲内容")
+        XCTAssertTrue(field("pad.sidebar.resizer").exists, "点击会话后侧边栏仍固定打开")
+        XCTAssertTrue(button("pad.sidebar.collapse").exists, "点击会话后侧边栏未收起")
+        XCTAssertTrue(field("pad.sidebar.session.\(alpha)").isSelected, "当前会话应在侧边栏选中")
         let composer = field("composer.input").frame
-        XCTAssertLessThan(composer.minX, 40, "时间线输入区不应再被 820pt 列收窄：\(composer)")
-        XCTAssertGreaterThan(composer.maxX, win.width - 40, "时间线输入区应铺满右侧：\(composer)")
-        XCTAssertGreaterThan(composer.width, win.width * 0.88, "时间线输入区应自适应 iPad 全宽：\(composer)")
-        XCTAssertLessThan(button("groups.open").frame.minX, 40, "时间线顶栏应贴近左侧标准边距")
-        XCTAssertLessThan(button("tab.chat").frame.width, 260, "dock 内单个 tab 不应横跨全屏")
-        attach("45c-ipad-timeline")
+        XCTAssertGreaterThan(composer.minX, sidebarWidth, "时间线应位于侧边栏右侧：\(composer)")
+        XCTAssertLessThan(composer.minX, sidebarWidth + 70, "时间线左边距：\(composer)")
+        XCTAssertGreaterThan(composer.maxX, win.width - 40, "时间线右侧应铺满窗口：\(composer)")
+        XCTAssertGreaterThan(composer.width, (win.width - sidebarWidth) * 0.88, "时间线应使用剩余宽度")
+        attach("47c-ipad-sidebar-timeline")
 
-        // Schedules: the card should use the full content width.
-        button("tab.schedules").tap()
+        // Switching sessions from the sidebar keeps it in place too.
+        field("pad.sidebar.session.\(beta)").tap()
+        XCTAssertTrue(text(containing: "会话乙的回复正文").waitForExistence(timeout: 12), "切换会话乙")
+        XCTAssertTrue(field("pad.sidebar.session.\(beta)").isSelected, "会话乙应为当前项")
+        XCTAssertTrue(field("pad.sidebar.resizer").exists, "切换会话后侧边栏仍保留")
+        // Let the post-load session refresh settle before the next sidebar tap (XCUITest
+        // can otherwise drop a tap that lands mid SwiftUI state update).
+        sleep(1)
+
+        // Sidebar destinations: schedules + settings open in the right pane.
+        button("pad.sidebar.tab.schedules").tap()
         waitFor(field("schedule.row.sch_daily_digest"), 10, "定时任务")
+        XCTAssertTrue(button("pad.sidebar.tab.schedules").isSelected, "定时任务应高亮")
+        XCTAssertTrue(field("pad.sidebar.resizer").exists, "定时任务页仍显示侧边栏")
         let schedRow = field("schedule.row.sch_daily_digest").frame
-        XCTAssertLessThan(schedRow.minX, 100, "定时任务行从左侧内容边距开始：\(schedRow)")
+        XCTAssertGreaterThan(schedRow.minX, sidebarWidth + 10, "定时任务内容应位于侧边栏右侧：\(schedRow)")
         let schedDelete = button("schedule.delete.sch_daily_digest").frame
-        XCTAssertGreaterThan(schedDelete.maxX, win.width - 50, "定时任务行应铺满右侧：\(schedDelete)")
-        attach("45d-ipad-schedules")
+        XCTAssertGreaterThan(schedDelete.maxX, win.width - 50, "定时任务行应铺满主内容区右侧：\(schedDelete)")
+        attach("47d-ipad-sidebar-schedules")
 
-        // Settings + landscape reflow.
-        button("tab.settings").tap()
+        button("pad.sidebar.tab.settings").tap()
         waitFor(button("settings.back"), 10, "设置")
+        XCTAssertTrue(button("pad.sidebar.tab.settings").isSelected, "设置应高亮")
         let row = button("settings.row.appearance").frame
-        XCTAssertLessThan(row.minX, 40, "设置内容应从左侧标准边距开始：\(row)")
-        XCTAssertGreaterThan(row.maxX, win.width - 40, "设置内容应铺满右侧：\(row)")
-        XCTAssertGreaterThan(row.width, win.width * 0.85, "设置页应自适应 iPad 全宽：\(row)")
-        attach("45e-ipad-settings")
+        XCTAssertGreaterThan(row.minX, sidebarWidth, "设置内容应位于侧边栏右侧：\(row)")
+        XCTAssertLessThan(row.minX, sidebarWidth + 80, "设置内容左边距：\(row)")
+        XCTAssertGreaterThan(row.maxX, win.width - 40, "设置内容右侧应铺满主内容区：\(row)")
+        XCTAssertGreaterThan(row.width, (win.width - sidebarWidth) * 0.85, "设置页应使用剩余宽度")
+        attach("47e-ipad-sidebar-settings")
 
+        // Collapse to the 56pt DSH rail and expand again; expanded width is restored.
+        button("pad.sidebar.collapse").tap()
+        sleep(1)
+        XCTAssertTrue(button("pad.sidebar.expand").waitForExistence(timeout: 5), "收起后显示侧边栏展开钮")
+        XCTAssertFalse(button("pad.sidebar.collapse").exists, "收起后不再显示收起钮")
+        XCTAssertFalse(field("pad.sidebar.resizer").exists, "收起后不显示 resize handle")
+        let collapsedRow = button("settings.row.appearance").frame
+        XCTAssertLessThan(collapsedRow.minX, 120, "56pt rail 收起后主内容左移：\(collapsedRow)")
+        XCTAssertGreaterThan(collapsedRow.width, win.width * 0.85, "收起后设置页占满其余宽度")
+        attach("47f-ipad-sidebar-collapsed")
+        button("pad.sidebar.expand").tap()
+        sleep(1)
+        waitFor(field("pad.sidebar.resizer"), 5, "展开后的 resize handle")
+        let expandedAgain = button("pad.sidebar.tab.settings").frame.maxX + 8
+        XCTAssertEqual(expandedAgain, sidebarWidth, accuracy: 6, "展开后恢复拖拽前的宽度")
+
+        // Drag the boundary line wider; the sidebar grows and the main pane reflows.
+        let handle = field("pad.sidebar.resizer")
+        let dragStart = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.42))
+        dragStart.press(forDuration: 0.15, thenDragTo: dragStart.withOffset(CGVector(dx: 64, dy: 0)))
+        sleep(1)
+        let resizedWidth = button("pad.sidebar.tab.settings").frame.maxX + 8
+        XCTAssertGreaterThan(resizedWidth, sidebarWidth + 40, "拖拽边界线应增大侧边栏：\(sidebarWidth) → \(resizedWidth)")
+        XCTAssertLessThanOrEqual(resizedWidth, 424, "侧边栏不应超过 420pt 上限")
+        let resizedRow = button("settings.row.appearance").frame
+        XCTAssertGreaterThan(resizedRow.minX, resizedWidth, "主内容应随侧边栏增宽右移：\(resizedRow)")
+        XCTAssertGreaterThan(resizedRow.maxX, win.width - 40, "设置页右侧仍应铺满")
+        attach("47g-ipad-sidebar-resized")
+
+        // Landscape: sidebar width and selection survive rotation.
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(1)
         let lwin = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(lwin.width, win.width, "横屏窗口应更宽")
+        let lsidebar = button("pad.sidebar.tab.settings").frame.maxX + 8
+        XCTAssertEqual(lsidebar, resizedWidth, accuracy: 6, "旋转后保留拖拽宽度")
         let lrow = button("settings.row.appearance").frame
-        XCTAssertLessThan(lrow.minX, 40, "横屏设置内容应铺满左侧：\(lrow) window=\(lwin)")
-        XCTAssertGreaterThan(lrow.maxX, lwin.width - 40, "横屏设置内容应铺满右侧：\(lrow) window=\(lwin)")
-        XCTAssertGreaterThan(lrow.width, lwin.width * 0.85, "横屏设置页应自适应全宽：\(lrow) window=\(lwin)")
-        attach("45f-ipad-settings-landscape")
+        XCTAssertGreaterThan(lrow.minX, lsidebar, "横屏设置内容应位于侧边栏右侧：\(lrow)")
+        XCTAssertLessThan(lrow.minX, lsidebar + 80, "横屏设置左边距：\(lrow)")
+        XCTAssertGreaterThan(lrow.maxX, lwin.width - 40, "横屏设置右侧应铺满主内容区：\(lrow)")
+        XCTAssertGreaterThan(lrow.width, (lwin.width - lsidebar) * 0.85, "横屏设置应使用剩余宽度")
+        attach("47h-ipad-sidebar-settings-landscape")
 
-        // Timeline in landscape also fills the window.
-        button("tab.chat").tap()
+        button("pad.sidebar.tab.chat").tap()
         sleep(1)
         waitFor(field("composer.input"), 10, "横屏时间线")
+        XCTAssertTrue(button("pad.sidebar.tab.chat").isSelected, "横屏会话任务应高亮")
         let lcomposer = field("composer.input").frame
-        XCTAssertLessThan(lcomposer.minX, 40, "横屏时间线输入区应从标准边距开始：\(lcomposer)")
-        XCTAssertGreaterThan(lcomposer.maxX, lwin.width - 40, "横屏时间线输入区应铺满右侧：\(lcomposer)")
-        XCTAssertGreaterThan(lcomposer.width, lwin.width * 0.88, "横屏时间线应自适应全宽：\(lcomposer)")
-        attach("45g-ipad-timeline-landscape")
+        XCTAssertGreaterThan(lcomposer.minX, lsidebar, "横屏时间线应位于侧边栏右侧：\(lcomposer)")
+        XCTAssertGreaterThan(lcomposer.maxX, lwin.width - 40, "横屏时间线右侧应铺满：\(lcomposer)")
+        XCTAssertGreaterThan(lcomposer.width, (lwin.width - lsidebar) * 0.88, "横屏时间线应使用剩余宽度")
+        attach("47i-ipad-sidebar-timeline-landscape")
 
-        // Groups drawer stays a drawer on iPad, slightly wider than on iPhone (≤390pt).
-        if button("groups.open").waitForExistence(timeout: 6) {
-            button("groups.open").tap()
-            waitFor(button("groups.close"), 8, "分组抽屉")
-            sleep(1)
-            let drawer = button("groups.close").frame
-            XCTAssertLessThan(drawer.maxX, 430, "iPad 抽屉宽度应 ≤390：\(drawer)")
-            attach("45h-ipad-groups-landscape")
-            button("groups.close").tap()
-        }
-
-        // Home in landscape as well (close the session to return from the timeline).
-        if button("timeline.newSession").waitForExistence(timeout: 5) { button("timeline.newSession").tap() }
+        // New Session from the sidebar returns to Home; sidebar persists and Home fills remaining space.
+        button("pad.sidebar.newSession").tap()
         waitFor(field("home.input"), 10, "横屏主页")
+        XCTAssertTrue(field("pad.sidebar.resizer").exists, "新建会话后侧边栏仍固定打开")
         let lhome = field("home.input").frame
-        XCTAssertLessThan(lhome.minX, 40, "横屏主页应从标准边距开始：\(lhome)")
-        XCTAssertGreaterThan(lhome.maxX, lwin.width - 40, "横屏主页应铺满右侧：\(lhome)")
-        XCTAssertGreaterThan(lhome.width, lwin.width * 0.88, "横屏主页应自适应全宽：\(lhome)")
-        attach("45i-ipad-home-landscape")
+        XCTAssertGreaterThan(lhome.minX, lsidebar, "横屏主页应位于侧边栏右侧：\(lhome)")
+        XCTAssertGreaterThan(lhome.maxX, lwin.width - 40, "横屏主页右侧应铺满：\(lhome)")
+        XCTAssertGreaterThan(lhome.width, (lwin.width - lsidebar) * 0.88, "横屏主页应使用剩余宽度")
+        attach("47j-ipad-sidebar-home-landscape")
 
         XCUIDevice.shared.orientation = .portrait
         sleep(1)
+        waitFor(field("home.input"), 8, "转回竖屏主页")
+        let restoredInput = field("home.input").frame
+        XCTAssertGreaterThan(restoredInput.minX, resizedWidth - 4, "转回竖屏后侧边栏宽度仍保留")
+        XCTAssertGreaterThan(restoredInput.maxX, win.width - 40, "转回竖屏后主页仍铺满")
+    }
+
+    private enum PadSidebarWidth {
+        /// Default width from `PadLayout.sidebarDefaultWidth` (iPhone tests don't compile the app module).
+        static let `default`: CGFloat = 280
     }
 
     // MARK: - 0.4.23 · generated-file links, inline images and inline-code file mentions

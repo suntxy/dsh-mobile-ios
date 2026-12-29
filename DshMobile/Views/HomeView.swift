@@ -65,13 +65,17 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     composerCard
-                    searchBar
+                    if !PadLayout.isPad { searchBar }
                     if let err = app.listError {
                         ErrorBanner(text: err) { Task { await app.refreshSessions() } }
                     }
                     if !activeSessions.isEmpty { activeSection }
-                    recentSection
-                    archivedSection
+                    if PadLayout.isPad {
+                        if activeSessions.isEmpty { padWelcome }
+                    } else {
+                        recentSection
+                    }
+                    if !PadLayout.isPad || !app.archivedSessions.isEmpty { archivedSection }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 4)
@@ -103,20 +107,22 @@ struct HomeView: View {
 
     private var topBar: some View {
         HStack(alignment: .center, spacing: 8) {
-            Button {
-                app.showGroups = true
-            } label: {
-                Image(systemName: "square.stack.3d.up.fill")
-                    .font(Font.dshScaled(size: 13.5, weight: .semibold))
-                    .foregroundStyle(Palette.text)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.floating))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
-                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
+            if !PadLayout.isPad {
+                Button {
+                    app.showGroups = true
+                } label: {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(Font.dshScaled(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Palette.floating))
+                        .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                        .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(L10n.t("分组与会话"))
+                .accessibilityIdentifier("home.groups")
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(L10n.t("分组与会话"))
-            .accessibilityIdentifier("home.groups")
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -135,24 +141,43 @@ struct HomeView: View {
             }
             Spacer(minLength: 4)
             ConnCapsule()
-            Button {
-                app.mainTab = .settings
-            } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(Font.dshScaled(size: 13.5, weight: .semibold))
-                    .foregroundStyle(Palette.text)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.floating))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
-                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
+            if !PadLayout.isPad {
+                Button {
+                    app.mainTab = .settings
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(Font.dshScaled(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Palette.floating))
+                        .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                        .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(L10n.t("设置"))
+                .accessibilityIdentifier("home.settings")
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(L10n.t("设置"))
-            .accessibilityIdentifier("home.settings")
         }
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 10)
+    }
+
+    /// iPad: sessions live in the persistent left sidebar, so the Home surface becomes a
+    /// quiet new-session page (composer + guidance) like DSH's blank-session panel.
+    private var padWelcome: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "bubble.left.and.bubble.right")
+                .font(Font.dshScaled(size: 24, weight: .regular))
+                .foregroundStyle(Palette.faint)
+            Text(L10n.t("从左侧选择会话，或直接输入开始新会话"))
+                .font(Font.dshScaled(size: 13, weight: .medium))
+                .foregroundStyle(Palette.muted)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 46)
+        .padding(.horizontal, 20)
     }
 
     // MARK: - composer

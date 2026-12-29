@@ -15,8 +15,12 @@ struct RootView: View {
             content.id(settings.revision)
             toastLayer
             scheduledNoticeLayer
-            EdgeSwipeNavigation(onBack: { app.swipeBack() }, onForward: { app.swipeForward() })
-                .ignoresSafeArea()
+            // Phone-only navigation idiom: on iPad the persistent sidebar (and a left-edge
+            // drag that belongs to it) replaces edge swipes entirely.
+            if !PadLayout.isPad {
+                EdgeSwipeNavigation(onBack: { app.swipeBack() }, onForward: { app.swipeForward() })
+                    .ignoresSafeArea()
+            }
             questionAlertLayer
             NotificationCaptureProbe()
         }
@@ -167,6 +171,7 @@ struct RootView: View {
     private var toastBottomPadding: CGFloat {
         if app.route != nil { return 30 }
         if app.mainTab == .chat && app.sessionId != nil { return 148 }
+        if PadLayout.isPad { return 28 }
         return 84
     }
 }
@@ -200,10 +205,22 @@ struct LaunchView: View {
 
 struct MainView: View {
     @EnvironmentObject var app: AppState
+    @AppStorage(PadLayout.sidebarCollapsedKey) private var sidebarCollapsed = false
+    @AppStorage(PadLayout.sidebarWidthKey) private var sidebarWidth: Double = Double(PadLayout.sidebarDefaultWidth)
 
     private var chatWithSession: Bool { app.mainTab == .chat && app.sessionId != nil }
 
+    @ViewBuilder
     var body: some View {
+        if PadLayout.isPad {
+            padLayout
+        } else {
+            phoneLayout
+        }
+    }
+
+    /// iPhone: unchanged full-width pages + bottom tab bar + modal groups drawer.
+    private var phoneLayout: some View {
         ZStack {
             VStack(spacing: 0) {
                 tabContent
@@ -232,6 +249,59 @@ struct MainView: View {
         .animation(.easeInOut(duration: 0.2), value: app.showGroups)
     }
 
+    /// iPad: persistent resizable left sidebar (DSH desktop layout) + content pane. Routes
+    /// and toasts stay inside the content pane's hierarchy; the sidebar never disappears
+    /// when a session is opened, and a session tap only changes the right-hand page.
+    private var padLayout: some View {
+        GeometryReader { geo in
+            let maxSidebarWidth = max(
+                PadLayout.sidebarMinWidth,
+                min(PadLayout.sidebarMaxWidth, geo.size.width - PadLayout.sidebarMinMainWidth)
+            )
+            let clampedWidth = min(
+                max(CGFloat(sidebarWidth), PadLayout.sidebarMinWidth),
+                maxSidebarWidth
+            )
+            let renderedSidebarWidth = sidebarCollapsed ? PadLayout.sidebarRailWidth : clampedWidth
+
+            HStack(spacing: 0) {
+                PadSidebarView(collapsed: $sidebarCollapsed)
+                    .frame(width: renderedSidebarWidth)
+                    .overlay(alignment: .trailing) {
+                        if !sidebarCollapsed {
+                            PadSidebarResizeHandle(
+                                width: $sidebarWidth,
+                                currentWidth: renderedSidebarWidth,
+                                minWidth: PadLayout.sidebarMinWidth,
+                                maxWidth: maxSidebarWidth
+                            )
+                        }
+                    }
+
+                padContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .background(Palette.bg.ignoresSafeArea())
+        }
+        .animation(.easeInOut(duration: 0.2), value: sidebarCollapsed)
+        .animation(.easeInOut(duration: 0.22), value: app.sessionId)
+        .animation(.easeInOut(duration: 0.24), value: app.route)
+        .animation(.easeInOut(duration: 0.2), value: app.mainTab)
+    }
+
+    @ViewBuilder
+    private var padContent: some View {
+        ZStack {
+            tabContent
+            if let route = app.route {
+                RouteHost(route: route)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .zIndex(10)
+            }
+        }
+        .background(Palette.bg.ignoresSafeArea())
+    }
+
     @ViewBuilder
     private var tabContent: some View {
         switch app.mainTab {
@@ -253,37 +323,23 @@ struct MainView: View {
     }
 }
 
-/// Bottom banner with the three primary destinations: 会话任务 / 定时任务 / 设置.
-/// iPhone keeps the edge-to-edge tab bar; iPad turns it into a centered floating dock so
-/// three phone-sized targets don't stretch across the full 13-inch width.
+/// iPhone bottom banner with the three primary destinations: 会话任务 / 定时任务 / 设置.
+/// iPad has no bottom bar any more: those destinations live in `PadSidebarView`.
 struct BottomBanner: View {
     @EnvironmentObject var app: AppState
 
     var body: some View {
-        if PadLayout.isPad {
-            tabItems
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .frame(maxWidth: PadLayout.tabDockMaxWidth)
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Palette.barFill))
-                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Palette.line, lineWidth: 0.7))
-                .shadow(color: Palette.shadow, radius: 18, y: 6)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 10)
-                .frame(maxWidth: .infinity)
-        } else {
-            tabItems
-                .padding(.horizontal, 10)
-                .padding(.top, 6)
-                .padding(.bottom, 3)
-                .background(
-                    ZStack(alignment: .top) {
-                        Palette.barFill
-                        Rectangle().fill(Palette.line).frame(height: 0.7)
-                    }
-                    .ignoresSafeArea(edges: .bottom)
-                )
-        }
+        tabItems
+            .padding(.horizontal, 10)
+            .padding(.top, 6)
+            .padding(.bottom, 3)
+            .background(
+                ZStack(alignment: .top) {
+                    Palette.barFill
+                    Rectangle().fill(Palette.line).frame(height: 0.7)
+                }
+                .ignoresSafeArea(edges: .bottom)
+            )
     }
 
     private var tabItems: some View {

@@ -259,21 +259,23 @@ struct TimelineView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            Button {
-                inputFocused = false
-                app.showGroups = true
-            } label: {
-                Image(systemName: "square.stack.3d.up.fill")
-                    .font(Font.dshScaled(size: 13.5, weight: .semibold))
-                    .foregroundStyle(Palette.text)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(Palette.floating))
-                    .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
-                    .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
+            if !PadLayout.isPad {
+                Button {
+                    inputFocused = false
+                    app.showGroups = true
+                } label: {
+                    Image(systemName: "square.stack.3d.up.fill")
+                        .font(Font.dshScaled(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Palette.text)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Palette.floating))
+                        .overlay(Circle().stroke(Palette.line, lineWidth: 0.6))
+                        .shadow(color: Palette.shadow.opacity(0.9), radius: 9, y: 2)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(L10n.t("分组与会话"))
+                .accessibilityIdentifier("groups.open")
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(L10n.t("分组与会话"))
-            .accessibilityIdentifier("groups.open")
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -304,20 +306,22 @@ struct TimelineView: View {
             // One quiet floating pill for the two top-right actions: new session (plus) and
             // session settings (gear). Keeps the title area dominant like WorkBuddy's header.
             HStack(spacing: 0) {
-                Button {
-                    inputFocused = false
-                    Haptics.soft()
-                    app.closeSession()
-                } label: {
-                    Image(systemName: "plus")
-                        .font(Font.dshScaled(size: 15, weight: .semibold))
-                        .foregroundStyle(Palette.text)
-                        .frame(width: 34, height: 34)
-                        .contentShape(Rectangle())
+                if !PadLayout.isPad {
+                    Button {
+                        inputFocused = false
+                        Haptics.soft()
+                        app.closeSession()
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(Font.dshScaled(size: 15, weight: .semibold))
+                            .foregroundStyle(Palette.text)
+                            .frame(width: 34, height: 34)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityLabel(L10n.t("新建会话"))
+                    .accessibilityIdentifier("timeline.newSession")
                 }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(L10n.t("新建会话"))
-                .accessibilityIdentifier("timeline.newSession")
                 sessionMenu
             }
             .padding(2)

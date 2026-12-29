@@ -72,7 +72,7 @@ App 只能读取你在 Mac 的 DSH 会话工作区及相关产物目录内的文
 ### 支持哪些系统？
 - iPhone / iPad：iOS 17.0 或更高版本。
 - Mac：DeepSeek Harness 桌面端（网关兼容 DSH `>=0.3.0-rc.3, <0.4.0`），Node.js 20+。
-- 当前网关版本：`0.4.21`；App 版本：`0.4.24`。
+- 当前网关版本：`0.4.21`；App 版本：`0.4.25`。
 
 ## 反馈与支持
 
@@ -106,7 +106,7 @@ App 只能读取你在 Mac 的 DSH 会话工作区及相关产物目录内的文
 - **No notifications?** Enable iOS notifications for dsh mobile and the relevant toggles in app Settings. Notifications use the background connection and local notifications; if iOS fully suspends the app, delivery may be deferred until the next wake/refresh (no remote APNs relay is configured in this version).
 - **File won't open?** Only files inside your session workspace and allowed artifact/attachment roots on the Mac can be read; other paths are refused by the gateway's security policy.
 - **Image doesn't load inline?** Very large images show a tappable placeholder that opens the file viewer, where preview limits and Share are available.
-- **System requirements:** iOS/iPadOS 17.0+; macOS with DeepSeek Harness desktop; gateway compatible with DSH `>=0.3.0-rc.3, <0.4.0` and Node.js 20+. App 0.4.24, gateway 0.4.21.
+- **System requirements:** iOS/iPadOS 17.0+; macOS with DeepSeek Harness desktop; gateway compatible with DSH `>=0.3.0-rc.3, <0.4.0` and Node.js 20+. App 0.4.25, gateway 0.4.21.
 
 ### Contact
 

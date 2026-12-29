@@ -1,4 +1,4 @@
-# dsh mobile iOS — 架构设计（v0.4.24）
+# dsh mobile iOS — 架构设计（v0.4.25）
 
 > English summary at the end. 配套文档：独立网关仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 的 [README](https://github.com/suntxy/dsh-mobile-gateway#readme)（网关协议、安装与安全边界）。
 
@@ -264,7 +264,7 @@ streamActive ───────┘
 - **测试**：`MarkdownFileLinkTests` 6 条（绝对/编码/相对/行号/外链、inline code 词表与启发、图片拆分 / linked image、dshfile roundtrip；单测 42→48）；新增 UI `test33_markdownFileLinksAndImages`（mock `seed-turns` 的 `lastAnswer` 夹具：内嵌图片卡 → `file.image` → 返回；Markdown 链接 → demo.swift；`#L3-L5` 链接；inline code 文件 token；UI 32→33，iPhone 模拟器通过）。运行时代码网关无改动；仅 `mock/mock-bridge.js` / `mock/server.js` 的 seed 接口增加仅测试用 `lastAnswer` 参数（网关 `npm test` 98 通过，版本保持 0.4.21）。真实宿主 0.4.21 只读探针确认会话 d80f 里的绝对图片路径在网关 fences 内可 stat/raw。
 - **边界**：行号仅剥离、不滚动定位；inline code 启发式可能把不存在的文件名当链接，此时 FileViewer 显示明确错误；网关工作区 fences 之外的路径按既有安全策略拒绝；图片缩略为内存缓存不持久化，远程图片走 AsyncImage 系统缓存；Markdown 文件预览中的相对链接/图片仍按会话 cwd 解析（非预览文件所在目录）。
 
-### 4.21 iPad 全宽自适应布局（0.4.24）
+### 4.21 iPad 全宽自适应布局（0.4.24；0.4.25 起内容宽度改为侧边栏之外的剩余区域）
 
 - **问题**：0.4.22 的居中阅读列（主页 / 时间线 / 定时任务 820pt、设置 760pt、配对 620pt、离线 560pt、ResultViewer / Jobs 900pt、FileViewer 1100pt）在 13" iPad 竖屏（1032pt）与横屏（1376pt）两侧各留 100–300pt 空白，浪费屏幕。
 - **方案**：`PadLayout` 移除固定列宽常量，新增 `pageMaxWidth = .infinity`。iPad 上主页、时间线、定时任务、设置、ResultViewer / Jobs / FileViewer、配对页与离线页的根容器改为 `.frame(maxWidth: PadLayout.pageMaxWidth)`；`TimelineView` 使用 `outer.size.width`、不再 `min(…, 820)`。页面自身原有的 12–22pt 水平内边距保留，所以内容是「全宽 + 正常边距」而不是贴边。iPhone 的所有旧上限都大于屏宽，因此 iPhone 布局不变。
@@ -272,6 +272,18 @@ streamActive ───────┘
 - **响应式**：无方向特判；SwiftUI `maxWidth: .infinity` + `TimelineView` 的 `GeometryReader` 在旋转 / Split View / Stage Manager 改变窗口宽度时自动重排。竖屏 1032pt 的内容区由约 820pt 增到约 1000pt；横屏 1376pt 由约 820pt 增到约 1344pt。
 - **测试**：重写 `test32_ipadAdaptiveLayout` 的断言：配对输入 / 主页输入 / 时间线输入 / 设置行 / 定时任务行在竖屏与横屏下都接近窗口全宽（minX < 40，maxX > 宽度−40，宽度 > 85–88%）；保留 Dock 居中与抽屉宽度断言；新增横屏时间线输入与横屏主页输入检查；横屏截图 45f–45i。iPad 13-inch M4 模拟器上 `test32` 通过（44.3s）。
 - **未改**：网关、数据流、通知、手势逻辑不变；未新增 iPad 专属 Sidebar / 双栏布局（本轮目标是消除留白并让内容随窗口自适应）。Split View / Stage Manager 由无固定宽度自然适配，本轮未单独 UI 实测。
+
+### 4.22 iPad DSH 风格常驻侧边栏（0.4.25）
+
+- **布局**：`MainView` 在 `PadLayout.isPad` 时改为 `GeometryReader → HStack(spacing: 0) { PadSidebarView.frame(width:) ; padContent }`。`padContent` 的 `ZStack` 同时承载 `tabContent` 与 `RouteHost`，所以文件 / 结果 / 设置等路由不再全屏覆盖左栏；iPhone 继续走原 `phoneLayout`（底部 tab、`GroupsDrawer`、全屏 `RouteHost`）。
+- **侧边栏组成（`PadSidebarView.swift`）**：从上到下为 fish 品牌行 + host 名 + 收起钮 →「新建会话」 (`plus.bubble`) →「会话任务」(`bubble.left.and.bubble.right`)、「定时任务」(`clock`) → 会话区（搜索、分组折叠、会话行）→ 底部「设置」(`gearshape`)。图标对齐 DSH 桌面：`IconNewChatOutlineMedium` / `IconClockOutlineRegular` / `IconSettingsOutlineMedium` / `IconPanelLeftOutlineRegular` 分别映射到 `plus.bubble` / `clock` / `gearshape` / `sidebar.left`；品牌用 `fish.fill`。
+- **固定打开 + 导航**：点击会话仅 `app.openSession(id)`（并设 `mainTab = .chat`），不关闭侧边栏、不使用 `showGroups`；点击三个入口调用 `selectTab`（清 `route/routeStack`、`settingsSubpage`，切 `mainTab`）；「新建会话」清当前会话回 Home。列表沿用 `WorkspaceGrouping.groups`（工作区账本 / 未分组、隐藏归档与空白会话），默认展开全部工作区并支持逐个折叠；本地搜索过滤标题、工作区名/路径与 cwd。
+- **宽度与持久化**：`PadLayout` 新增 `sidebarDefaultWidth 280`、`sidebarMinWidth 264`、`sidebarMaxWidth 420`、`sidebarRailWidth 56`、`sidebarMinMainWidth 360`；`@AppStorage("dsh.pad.sidebar.width")` / `...collapsed`，`-uitest-reset` 清这两个 key。`PadSidebarResizeHandle` 覆盖在右边界 12pt 命中区，`DragGesture` 以拖动起始宽度 + translation 实时 clamp 264–420；hover/drag 时高亮 2pt 线；VoiceOver 支持 increment/decrement ±24pt。窄 Split View 下上限自动收缩至 window−360，低于 264 时保底 264。
+- **收起态**：`sidebar.left` 收起为 56pt 图标轨道（展开 / 新建会话 / 会话任务 / 定时任务 / 设置，均为 36×36 同址 `pad.sidebar.*` 标识）；展开恢复拖拽前宽度。`PadLayout.tabDockMaxWidth` 与 iPad 悬浮 Dock 删除，`BottomBanner` 只服务 iPhone。
+- **iPad 主页 / 顶栏**：主页在 iPad 上隐藏 `searchBar` 与 `recentSection`，新增居中的「从左侧选择会话，或直接输入开始新会话」引导（`padWelcome`）；`activeSection` 与有归档时的 `archivedSection` 仍保留。主页隐藏 `home.groups` / `home.settings`，时间线隐藏 `groups.open` 与 `timeline.newSession`（保留 `timeline.sessionSettings` 菜单）；iPhone 分支完全保留原按钮与布局。
+- **交互收口**：iPad 不再挂载 `EdgeSwipeNavigation`（左缘现在属于侧边栏，导航由三个侧边栏入口承担；iPhone 仍保留边缘左右滑动）。
+- **测试**：重写 `test32_ipadAdaptiveLayout`（iPad-only）：先 `seed-turns` 两条会话；断言无 `tab.*`、侧边栏三个入口 / 新建会话 / resizer / 默认 280pt；点击会话甲、乙后侧边栏仍固定并高亮，当前主内容占 `window−sidebar`；从侧边栏进定时任务 / 设置；收起 rail、展开恢复原宽；拖拽边界线增宽并验证 clamp 与主内容重排；横屏保留宽度、时间线 / 新建会话 / 主页仍在剩余区域内。截图 47a–47j（见 `verification/ios-ipad-dsh-sidebar-0.4.25/`）。iPhone 回归 test01 / test29 / test33 仍通过。
+- **未改 / 边界**：网关、数据流、通知、iPhone 布局不变；iPad 侧边栏会话行本轮未加右键/长按 rename/archive 菜单（仍在时间线 `timeline.sessionSettings` 菜单操作）；搜索是本地过滤当前已加载会话标题 / 工作区 / cwd，不复用会改写 `app.sessions` 的宿主全文搜索；Split View 仅按宽度 clamp，未单独 UI 实测。
 
 ## 5. 目录结构
 
@@ -300,7 +312,7 @@ project.yml         XcodeGen 工程定义（版本号、权限文案、URL Schem
 ## 7. 测试策略
 
 - **单元测试（`DshMobileTests`）**：48 条（0.4.23 新增 `MarkdownFileLinkTests` 6 条：链接/行号/外链、inline code 词表与启发、图片拆分与 linked image、dshfile URL roundtrip；0.4.21 新增 `CompletionNoticeTests` 4 条）。`WorkspaceGroupingTests` 7；`StepGroupSummaryTests` 6；`PermissionPresetTests` 3（0.4.10）；`SettingsPreferencesTests` 3（0.4.11 system 主题解析、dsh enum 值；0.4.14 通知类型独立持久化）；`MarkdownParserTests` 4（0.4.13 表格/转义竖线/任务清单/围栏与有序列表）；`SwipeNavigationTests` 3（0.4.16 边缘滑动）；`TimelineBuilderGroupingTests` 12（阶段回复收纳为单过程 note、真实 `llm/retry` 两 attempt 聚合与顺序、取消重试、计时/turn-start→turn-end、live 占位、最多 3 个关键步骤、工具结果与正常完成轮 divider 移除、停止/错误分隔线、阶段回复带 tool-call 时不闪现为 live assistant、stale streaming 去重、中途排队输入时过程保持 running 到 turn 结束）。
-- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 33 条端到端用例（test32 仅 iPad 运行）（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题；test29 覆盖 0.4.19 P2 主页/抽屉/定时任务/设置/外观/插件页的全局一致性截图与导航；test19/30 覆盖 0.4.20 推荐标签规范化、跳过、仅补充文本回答、离开会话后的全局问题提醒/一键返回；test31 覆盖 0.4.21 开启任务结果通知后完成时只生成一条本地通知；test32 覆盖 0.4.22 iPad 竖/横屏列宽、Dock 与抽屉适配；test33 覆盖 0.4.23 回答内嵌图片、Markdown 本地文件链接（含 #L 行号）与 inline code 文件提及打开 App 内查看器）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
+- **XCUITest 验收（`DshMobileUITests/AcceptanceTests`）**：依赖 mock 网关与 `-uitest-*` 启动参数，覆盖配对、首页最近会话、发送/插话/排队/停止、审批与 dsh 权限预设切换、模型切换、分组抽屉、文件预览与上限、媒体播放、离线回滚等 33 条端到端用例（test32 仅 iPad 运行）（其中 test14 为可选真实宿主用例，默认 XCTSkip，设 DSH_UITEST_LIVE=1 运行；test15 覆盖 0.4.11 紧凑过程条、类别过滤/全部过程小窗、阶段回复与思考收纳、0.4.12 默认收起的 turn changes 与会话面板；test16 覆盖 0.4.10 权限目录/风险确认/宿主切换实时同步；test17 覆盖 0.4.11 会话与交互设置、默认权限风险确认、默认模型/主页跟随、实时过程条与排队发送，并在结尾恢复 mock 默认值；test18 覆盖 0.4.12 整轮历史分页、加载更早与答复全宽排版；test19 覆盖 0.4.13 Markdown 表格/任务清单、附件/语音、交互式 ask_user_question 与顶栏去权限入口；test20 覆盖 0.4.13 手机新建/编辑/删除定时任务；test21 覆盖 0.4.14 消息通知状态/打开按钮/三类开关与主页摘要；test22 覆盖 0.4.14 定时任务触发后的 scheduled_task 提醒；test23 覆盖 0.4.15 插件禁用/启用/预检/安装与默认启用；test24 覆盖 0.4.15 定时任务「任务/结果」横条切换、历史结果与点按打开运行会话；test25 覆盖 0.4.16 边缘左右滑动切换主 tab 与逐级返回；test26 覆盖 0.4.16 输入框点击展开、多行输入与底部按钮工具条；test27 覆盖 0.4.17 会话页加号/设置菜单、运行环境、全部产物、置顶/取消置顶与归档返回；test28 覆盖 0.4.18 默认浅色阅读面、复制/朗读/停止/分享操作行与深色可选主题；test29 覆盖 0.4.19 P2 主页/抽屉/定时任务/设置/外观/插件页的全局一致性截图与导航；test19/30 覆盖 0.4.20 推荐标签规范化、跳过、仅补充文本回答、离开会话后的全局问题提醒/一键返回；test31 覆盖 0.4.21 开启任务结果通知后完成时只生成一条本地通知；test32 覆盖 0.4.25 iPad DSH 风格常驻侧边栏、会话固定打开、拖拽边界线（264–420）、rail 收起与横竖屏；test33 覆盖 0.4.23 回答内嵌图片、Markdown 本地文件链接（含 #L 行号）与 inline code 文件提及打开 App 内查看器）。`expandLastStep()` 现在点最新 `timeline.steps` 状态条，打开底部小窗后点 `step.*` 行；需要操作底层时间线/顶栏前调用 `closeProcessSheet()`。
 - **确定性开关**：`-uitest-static` 关闭通道周期监控与部分动画/自动 Toast，避免测试竞态；`-uitest-preview-limit-kb` 等参数用于边界用例。
 - **纯逻辑可测性**：`TimelineBuilder`、`WorkspaceGrouping`、`StepGroupSummary`、`ProcessPresentation`、`AppState` 的候选排序/归一化/通道分组的静态函数均为无副作用纯函数，`DshMobileTests` 单元测试 target 已接入（0.4.9 起覆盖分组与标题派生；0.4.10 起覆盖权限预设标签映射与目录解码；0.4.11 起覆盖重试/计时/实时流抑制与主题解析）。
 

@@ -29,6 +29,10 @@ struct RootView: View {
         .onChange(of: app.toast) { _, _ in }
         .environment(\.openMarkdownFile, MarkdownFileOpenAction { link in app.openMarkdownFile(link) })
         .environment(\.markdownFileAliases, app.markdownFileAliases)
+        .fullScreenCover(item: $app.photoPreview) { request in
+            PhotoPreviewViewer(request: request)
+                .environmentObject(app)
+        }
     }
 
     @ViewBuilder

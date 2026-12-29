@@ -421,7 +421,12 @@ struct ResultsChipsCard: View {
 
     private func chipButton(_ chip: FileChip) -> some View {
         Button {
-            app.openRoute(.file(chip.path))
+            // Image result chips open full screen directly, just like inline Markdown images.
+            if PhotoPreviewPolicy.canPreview(chip.path) {
+                app.openPhotoPreview(path: chip.path, title: chip.title)
+            } else {
+                app.openRoute(.file(chip.path))
+            }
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: chip.isImage ? "photo" : "doc.text")

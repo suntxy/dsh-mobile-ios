@@ -132,6 +132,9 @@ final class AppState: ObservableObject {
     @Published var listError: String?
     @Published var route: AppRoute?
     @Published var routeStack: [AppRoute] = []
+    /// Direct full-screen image request (Photos-style). Presented above everything from
+    /// RootView, so conversation images never pass through the file viewer first.
+    @Published var photoPreview: PhotoPreviewRequest?
     /// Currently selected bottom tab.
     @Published var mainTab: MainTab = .chat
     @Published var scheduleSection: ScheduleSection = .tasks
@@ -412,6 +415,7 @@ final class AppState: ObservableObject {
         settingsSubpage = nil
         route = nil
         routeStack = []
+        photoPreview = nil
         mainTab = .chat
         scheduleSection = .tasks
         showGroups = false
@@ -436,6 +440,19 @@ final class AppState: ObservableObject {
         } else {
             route = nil
         }
+    }
+
+    /// Open a local image in the full-screen viewer immediately (no intermediate file page).
+    func openPhotoPreview(path: String, title: String? = nil) {
+        guard let sid = sessionId else {
+            toast(L10n.t("会话已关闭"), tone: .amber)
+            return
+        }
+        photoPreview = PhotoPreviewRequest(sessionId: sid, path: path, title: title)
+    }
+
+    func closePhotoPreview() {
+        photoPreview = nil
     }
 
     // MARK: - edge swipe navigation

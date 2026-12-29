@@ -51,6 +51,13 @@ extension AppState {
             toast(L10n.t("会话已关闭"), tone: .amber)
             return
         }
+        // Images in a conversation open straight into the Photos-style full-screen viewer.
+        // Routing them through FileViewer would show the file area first and then a second
+        // full-screen transition.
+        if PhotoPreviewPolicy.canPreview(link.path) {
+            openPhotoPreview(path: link.path)
+            return
+        }
         openRoute(.file(link.path))
     }
 }

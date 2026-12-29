@@ -2934,7 +2934,7 @@ final class AcceptanceTests: XCTestCase {
         static let `default`: CGFloat = 280
     }
 
-    // MARK: - 0.4.23 / 0.4.26 · generated-file links, inline images, direct back and full-screen photo viewer
+    // MARK: - 0.4.23 / 0.4.26 / 0.4.27 · generated-file links, inline images, direct back and full-screen photo viewer
 
     func test33_markdownFileLinksAndImages() {
         let title = "结果链接测试"
@@ -2969,6 +2969,10 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(scrollToHittable(imageCard, maxSwipes: 4), "Markdown 图片卡应出现且可点按")
         attach("46a-markdown-inline-image")
         imageCard.tap()
+        // 0.4.27: conversation images present the Photos-style cover directly from RootView.
+        // There must be no intermediate workspace/file page (old flow pushed FileViewer first).
+        XCTAssertFalse(button("viewer.back").exists, "点击图片不应先进入工作区文件页")
+        XCTAssertFalse(field("file.image").exists, "点击图片不应先显示文件详情页")
         let photoImage = field("photo.image")
         XCTAssertTrue(photoImage.waitForExistence(timeout: 15), "点按内嵌图片应直接打开全屏图片查看器")
         let win = app.windows.firstMatch.frame

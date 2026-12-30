@@ -22,6 +22,101 @@
 
 ---
 
+<a id="connection"></a>
+## 连接配置（先看这里）
+
+> **只需两步：① 在 Mac 的 DSH 上安装网关插件 → ② 在 iPhone / iPad 的 dsh mobile 里扫码配对。**
+> 装好插件并配对一次后，App 会自动连接：同一 Wi‑Fi 走局域网，异地自动走 Tailscale，不用重新配对。
+>
+> English instructions: [README_EN.md → Connect & pair](README_EN.md#connection)
+
+**你需要准备**
+
+| 位置 | 需要什么 |
+|---|---|
+| Mac | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 桌面端（已安装并登录）、Node.js 20+ |
+| iPhone / iPad | iOS 17.0+，已安装 **dsh mobile**（App Store 名称：`dsh mobile terminal`；若尚未在商店看到，可按[从源码构建](#从源码构建开发者)安装） |
+| 网络 | 首次配对建议手机与 Mac 连同一个 Wi‑Fi；异地使用可选装 Tailscale |
+
+### 第 1 步：在 DSH 上安装网关插件
+
+网关 [**dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway)（当前 `0.4.21`）是运行在 Mac DSH 内的插件。**必须先安装并启用它，手机 App 才能连上你的 Mac。**
+
+**方式 A · DSH 桌面 App 安装（推荐）**
+
+1. 打开 DSH 桌面端 **设置 → 插件 → 安装**。
+2. 填入 GitHub 地址：`https://github.com/suntxy/dsh-mobile-gateway` → 确认安装并启用。
+3. 如果装过旧版：先在插件页移除旧的 `dsh-mobile-gateway`，再安装新版。
+
+**方式 B · 命令行安装**
+
+```bash
+# 如装过旧版，先移除（首次安装可跳过）
+dsh plugin --profile desktop remove dsh-mobile-gateway
+dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway
+```
+
+<details>
+<summary>方式 C · 从源码 / 本地 tgz 安装（可选，点击展开）</summary>
+
+```bash
+git clone https://github.com/suntxy/dsh-mobile-gateway.git
+cd dsh-mobile-gateway
+npm ci
+npm test          # 98 项网关测试（可选）
+npm pack          # 生成 dsh-mobile-gateway-0.4.21.tgz
+
+dsh plugin --profile desktop remove dsh-mobile-gateway   # 升级时先移除旧版
+dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.21.tgz
+```
+
+也可以在 DSH 桌面端 **设置 → 插件 → 本地安装** 中选择该 tgz 或目录。
+
+</details>
+
+**装完确认（必做）**
+
+1. **完全退出并重新打开 DeepSeek Harness**，让插件生效。
+2. 在终端确认网关已经启动（能看到端口监听和健康检查 JSON）：
+
+```bash
+lsof -nP -iTCP:30800 -sTCP:LISTEN
+curl -s http://127.0.0.1:30800/mobile-api/v1/health
+```
+
+3. DSH 的 **设置** 里应出现 **手机连接** 页面，说明插件已加载：
+   - 看不到「手机连接」：确认插件已启用、DSH 已重启，并在 DSH 插件页 / 日志确认 `dsh-mobile-gateway` 启动成功。
+   - 版本要求：DSH `>=0.3.0-rc.3, <0.4.0`，Node.js 20+。
+
+### 第 2 步：在 App 中配对
+
+1. 在 Mac 上打开 DSH 的 **设置 → 手机连接** → 点 **生成配对码**。桌面端会显示二维码、6 位配对码和可用地址；**配对码 5 分钟内有效、只能使用一次**，过期请重新生成。
+2. 在 iPhone / iPad 上打开 **dsh mobile**；首次打开未配对时会进入配对页。
+3. 任选一种方式连接，然后点 **连接并配对**：
+   - **扫码（推荐）**：点 **扫码配对** → 允许相机权限 → 对准桌面上的二维码。
+   - **附近的 Mac**：手机与 Mac 在同一 Wi‑Fi 时，在「附近 Mac」列表点这台 Mac（自动填入局域网地址并测试）。
+   - **手动 / 配对链接**：点 **粘贴配对链接**（先点桌面端「复制配对链接」），或手动填主机地址（例如 `http://192.168.x.x:30800`）与 6 位配对码。
+4. 配对成功后进入主页并开始实时连接。设备令牌只保存在本机钥匙串，以后不用重复配对。
+
+**配对后（可选）**：在桌面 DSH 的 **设置 → 手机连接 → 已配对设备** 中，可单独设置这台手机是否允许发送指令 / 审批 / 查看文件与结果 / 查看终端与任务，可开启「只读模式」，也可随时吊销设备。
+
+### 连接方式（通常自动切换）
+
+- **同一 Wi‑Fi**：自动局域网直连（Bonjour / mDNS 发现 `_dsh-mobile._tcp.local`，无需填 IP）。局域网是明文 HTTP，请只在可信 Wi‑Fi 使用。
+- **异地远程（可选）**：Mac 与手机都安装并登录同一 Tailscale 账号（同一 tailnet），且 Mac 已有由 `tailscale serve` 暴露的 HTTPS 端口。插件会自动复用该端口，把网关挂到 `/dsh-mobile`；回到同一 Wi‑Fi 会自动切回局域网，**无需重新配对**。
+- 网关配置项（`lanEnabled`、`autoTailscale`、`servePath`、`publicUrl`、`port` 等）见 [网关 README → 配置](https://github.com/suntxy/dsh-mobile-gateway#配置)；连接状态与延迟可在 App 连接状态 / 设置页查看。
+
+### 安装 / 配对常见问题
+
+- **「附近 Mac」找不到 Mac**：确认手机与 Mac 在同一个 Wi‑Fi、路由器没有开 AP 隔离；在 iOS 设置 → dsh mobile 中允许「本地网络」；确认桌面「手机连接」的局域网直连已开启；或改用扫码 / 手动地址。
+- **扫码没反应 / 相机无画面**：在 iOS 设置 → dsh mobile 中允许相机；模拟器没有相机，请用「粘贴配对链接」或手动输入主机地址与 6 位配对码。
+- **配对码无效 / 过期**：配对码一次性且 5 分钟过期，在桌面端重新生成后立即使用。若提示令牌失效或设备被吊销，在 App 设置中解除配对后重新扫码。
+- **离开同一 Wi‑Fi 就连不上**：确认两端已登录同一 Tailscale tailnet、Mac 已有 `tailscale serve` HTTPS 端口；或查看桌面端「手机连接」的 Tailscale 通道状态。
+- **端口 30800 被占用**：在网关配置中修改 `port`，并在 App 手动填写对应地址（一般无需改动）。
+- 更多问题见 [SUPPORT.md](SUPPORT.md)，或在 [GitHub Issues](https://github.com/suntxy/dsh-mobile-ios/issues) 反馈（请勿附设备令牌或隐私文件内容）。
+
+---
+
 ## 简介
 
 **dsh mobile** 是一个用 SwiftUI 编写的原生 iOS 客户端，用来连接运行在 Mac 上的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（`dsh`）桌面端。
@@ -118,7 +213,9 @@
 - Mac 端：DeepSeek Harness 桌面端 + 独立仓库的 [`dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 插件；从源码测试 / 打包需要 Node.js 20+（`npm ci` 安装依赖）
 - 重新生成 App 图标（可选）：Python 3 + Pillow + 本机 Chrome / Chromium（或用 `CHROME_BIN` 指定路径）
 
-## 快速开始
+## 从源码构建（开发者）
+
+> App Store / TestFlight 用户无需构建；网关安装与配对见文档最前面的 [连接配置](#connection)。
 
 ```bash
 git clone https://github.com/suntxy/dsh-mobile-ios.git
@@ -137,31 +234,7 @@ xcodegen generate
    - 如 Bundle ID `com.adriansunny.dshmobile` 与账号冲突，改成你的反向域名标识（同步修改 `project.yml` 的 `PRODUCT_BUNDLE_IDENTIFIER` 后重新生成）。
 2. 选择模拟器或真机运行 App。
 
-### 在 Mac 桌面端安装网关并配对
-
-从独立仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) 安装（v0.4.21）：
-
-```bash
-# 方式一：在 DSH 里直接按 GitHub 仓库安装（如已安装旧版，先 remove dsh-mobile-gateway）
-dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway
-# 或者：桌面 App → 设置 → 插件 → 安装 → 填 https://github.com/suntxy/dsh-mobile-gateway
-
-# 方式二：从源码打包后本地安装
-git clone https://github.com/suntxy/dsh-mobile-gateway.git
-cd dsh-mobile-gateway
-npm ci
-npm test                                  # 98 项网关测试
-npm pack                                  # 生成 dsh-mobile-gateway-0.4.21.tgz
-
-# 装进 desktop profile（与桌面 App 共用 ~/.dsh/profiles/desktop）
-dsh plugin --profile desktop remove dsh-mobile-gateway   # 升级时先移除旧版
-dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.21.tgz
-# 或者：桌面 App → 设置 → 插件 → 本地安装 → 选择 tgz / 本目录
-```
-
-重启 DeepSeek Harness，打开桌面「设置 → 手机连接」生成二维码，再用 App 扫码配对。网关会自动维护局域网 Bonjour 广播与 Tailscale 通道；详细配置项、HTTP / WebSocket API 与安全边界见 [网关仓库 README](https://github.com/suntxy/dsh-mobile-gateway#readme)。
-
-> 仅调试客户端时不必连接真实宿主：克隆独立网关仓库后，在其目录执行 `npm ci && DSH_MOBILE_LAN=0 npm run mock`，会在 `127.0.0.1:30800` 启动完整 mock 网关。
+> 本地调试客户端时不必连接真实宿主：克隆独立网关仓库后，在其目录执行 `npm ci && DSH_MOBILE_LAN=0 npm run mock`，会在 `127.0.0.1:30800` 启动完整 mock 网关。网关安装、配对与配置见顶部 [连接配置](#connection)。
 
 ### 命令行构建与归档
 

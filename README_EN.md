@@ -22,6 +22,101 @@
 
 ---
 
+<a id="connection"></a>
+## Quick start: connect & pair
+
+> **Two steps: ① install the gateway plugin in DSH on your Mac → ② pair in the dsh mobile app on iPhone / iPad.**
+> Once installed and paired, the app connects automatically: LAN on the same Wi‑Fi, Tailscale when away — no re-pairing needed.
+>
+> 中文说明：[README.md → 连接配置](README.md#connection)
+
+**What you need**
+
+| Where | Requirement |
+|---|---|
+| Mac | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) desktop installed and signed in, Node.js 20+ |
+| iPhone / iPad | iOS 17.0+, **dsh mobile** installed (App Store name: `dsh mobile terminal`; if it is not listed yet, build from source below) |
+| Network | Same Wi‑Fi for first pairing; Tailscale is optional for remote access |
+
+### Step 1 · Install the gateway plugin in DSH on your Mac
+
+The companion [**dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway) (currently `0.4.21`) is a DSH plugin running inside the Mac desktop app. **Install and enable it first — the iOS app cannot connect to your Mac without it.**
+
+**Option A · Install from the DSH desktop app (recommended)**
+
+1. Open DSH desktop → **Settings → Plugins → Install**.
+2. Enter `https://github.com/suntxy/dsh-mobile-gateway` → install and enable it.
+3. Upgrading from an older version? Remove the old `dsh-mobile-gateway` in Plugins first, then install the new one.
+
+**Option B · Command line**
+
+```bash
+# remove an older install first (skip on first install)
+dsh plugin --profile desktop remove dsh-mobile-gateway
+dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway
+```
+
+<details>
+<summary>Option C · Build from source / local tgz (optional, click to expand)</summary>
+
+```bash
+git clone https://github.com/suntxy/dsh-mobile-gateway.git
+cd dsh-mobile-gateway
+npm ci
+npm test          # 98 gateway tests (optional)
+npm pack          # -> dsh-mobile-gateway-0.4.21.tgz
+
+dsh plugin --profile desktop remove dsh-mobile-gateway   # when upgrading from an older version
+dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.21.tgz
+```
+
+You can also use DSH desktop **Settings → Plugins → Local install** and choose the tgz or directory.
+
+</details>
+
+**Confirm the install (required)**
+
+1. **Quit and reopen DeepSeek Harness** completely so the plugin takes effect.
+2. In Terminal, confirm the gateway is running (a listening port and a health-check JSON response):
+
+```bash
+lsof -nP -iTCP:30800 -sTCP:LISTEN
+curl -s http://127.0.0.1:30800/mobile-api/v1/health
+```
+
+3. **Settings → Phone access** should now appear in DSH:
+   - No "Phone access" page? Check the plugin is enabled, restart DSH, and confirm in the DSH plugin page / logs that `dsh-mobile-gateway` started.
+   - Requirements: DSH `>=0.3.0-rc.3, <0.4.0`, Node.js 20+.
+
+### Step 2 · Pair in the dsh mobile app
+
+1. On your Mac, open DSH **Settings → Phone access** → **Generate pairing code**. The desktop shows a QR code, a 6-digit pairing code and available addresses; the code is **single-use and valid for 5 minutes** — generate a new one if it expires.
+2. On iPhone / iPad, open **dsh mobile**. The pairing screen appears on first launch while unpaired.
+3. Choose one method, then tap **Connect & Pair**:
+   - **Scan QR code (recommended)**: tap **Scan to pair** → allow Camera → aim at the desktop QR code.
+   - **Nearby Macs**: on the same Wi‑Fi, tap this Mac in the **Nearby Macs** list (the LAN address is filled and tested automatically).
+   - **Manual / pairing link**: tap **Paste pairing link** (use **Copy pairing link** on desktop first), or enter the host address (e.g. `http://192.168.x.x:30800`) and the 6-digit code.
+4. After pairing, the app opens Home and connects live. The device token is stored only in the iOS Keychain — you never need to pair again.
+
+**After pairing (optional)**: desktop DSH **Settings → Phone access → Paired devices** lets you allow/deny input, approvals, file & results access, and terminal / jobs access per device. You can also enable **Read-only mode** or revoke the device at any time.
+
+### Connection paths (usually automatic)
+
+- **Same Wi‑Fi**: automatic LAN direct (Bonjour / mDNS discovers `_dsh-mobile._tcp.local`, no IP typing needed). LAN traffic is plain HTTP — use trusted Wi‑Fi only.
+- **Remote access (optional)**: install Tailscale on both the Mac and the phone, sign in to the same tailnet, and make sure the Mac already exposes an HTTPS port via `tailscale serve`. The plugin reuses that port at `/dsh-mobile`; returning to the same Wi‑Fi switches back automatically — **no re-pairing**.
+- Gateway options (`lanEnabled`, `autoTailscale`, `servePath`, `publicUrl`, `port`, …): [gateway README → Configuration](https://github.com/suntxy/dsh-mobile-gateway#configuration). Connection status and latency are shown in the app's connection status / Settings.
+
+### Setup & pairing FAQ
+
+- **No Mac in "Nearby Macs"**: make sure the phone and Mac are on the same Wi‑Fi without AP isolation; allow **Local Network** for dsh mobile in iOS Settings; confirm LAN direct is enabled in desktop Phone access; or use QR / manual address.
+- **QR scanner doesn't react / no camera**: allow **Camera** for dsh mobile in iOS Settings. Simulators have no camera — use **Paste pairing link** or the host address + 6-digit code.
+- **Pairing code invalid / expired**: codes are single-use and expire after 5 minutes; generate a fresh one on desktop. If the token is invalid or the device was revoked, unpair in the app and scan again.
+- **Can't connect away from the same Wi‑Fi**: both devices must be signed in to the same Tailscale tailnet, and the Mac must expose HTTPS via `tailscale serve`; check the Tailscale channel status in desktop Phone access.
+- **Port 30800 is in use**: change `port` in the gateway config and enter the matching address in the app (not usually needed).
+- More: [SUPPORT.md](SUPPORT.md) · [GitHub Issues](https://github.com/suntxy/dsh-mobile-ios/issues). Please don't attach device tokens or private file contents.
+
+---
+
 ## Overview
 
 **dsh mobile** is a native SwiftUI iOS client that connects to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) running on your Mac.
@@ -118,7 +213,9 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 - On the Mac: DeepSeek Harness desktop app + the [`dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) plugin from its standalone repository; testing / packing it from source needs Node.js 20+ and `npm ci`
 - Rebuilding the app icon (optional): Python 3, Pillow and a local Chrome / Chromium (`CHROME_BIN` can point to it)
 
-## Getting Started
+## Build from source (developers)
+
+> App Store / TestFlight users do not need to build; gateway installation and pairing are at the top in [Quick start: connect & pair](#connection).
 
 ```bash
 git clone https://github.com/suntxy/dsh-mobile-ios.git
@@ -137,31 +234,7 @@ xcodegen generate
    - If the bundle ID `com.adriansunny.dshmobile` conflicts with your account, change it to your own reverse-DNS identifier (update `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` and regenerate).
 2. Pick a simulator or device and run the app.
 
-### Install the Mac gateway and pair
-
-Install the plugin from the standalone [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway) repository (v0.4.21):
-
-```bash
-# Option 1: install directly from GitHub inside DSH (if an older version is installed, remove dsh-mobile-gateway first)
-dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway
-# Or: desktop app → Settings → Plugins → Install → https://github.com/suntxy/dsh-mobile-gateway
-
-# Option 2: build the tarball from source and install locally
-git clone https://github.com/suntxy/dsh-mobile-gateway.git
-cd dsh-mobile-gateway
-npm ci
-npm test                                  # 98 gateway tests
-npm pack                                  # -> dsh-mobile-gateway-0.4.21.tgz
-
-# Install into the desktop profile (shared with the desktop app at ~/.dsh/profiles/desktop)
-dsh plugin --profile desktop remove dsh-mobile-gateway   # when upgrading from an older version
-dsh plugin --profile desktop add ./dsh-mobile-gateway-0.4.21.tgz
-# Or: desktop app → Settings → Plugins → Local install → choose the tgz / this directory
-```
-
-Restart DeepSeek Harness, open desktop "Settings → Phone access", generate the QR code and scan it with the app. The gateway automatically maintains the LAN Bonjour broadcast and the Tailscale channel. See the [gateway README](https://github.com/suntxy/dsh-mobile-gateway#readme) for configuration, the full HTTP / WebSocket API and security boundaries.
-
-> For client work without a real host, clone the standalone gateway repository and run `npm ci && DSH_MOBILE_LAN=0 npm run mock` inside it to start the complete mock gateway on `127.0.0.1:30800`.
+> For client work without a real host, clone the standalone gateway repository and run `npm ci && DSH_MOBILE_LAN=0 npm run mock` inside it to start the complete mock gateway on `127.0.0.1:30800`. Gateway installation, pairing and configuration are at the top in [Quick start: connect & pair](#connection).
 
 ### Command-line build & archive
 

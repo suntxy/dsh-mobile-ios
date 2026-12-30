@@ -13,11 +13,17 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830"><b>App Store 下载 · dsh mobile terminal</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/suntxy/dsh-mobile-gateway"><b>配套网关插件 dsh-mobile-gateway →</b></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
   <img src="https://img.shields.io/badge/iOS-0.4.27%20(29)-lightgrey" alt="0.4.27 (29)">
-  <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
+  <a href="https://github.com/suntxy/dsh-mobile-gateway"><img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21"></a>
 </p>
 
 ---
@@ -35,7 +41,7 @@
 | 位置 | 需要什么 |
 |---|---|
 | Mac | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 桌面端（已安装并登录）、Node.js 20+ |
-| iPhone / iPad | iOS 17.0+，已安装 **dsh mobile**（App Store 名称：`dsh mobile terminal`；若尚未在商店看到，可按[从源码构建](#从源码构建开发者)安装） |
+| iPhone / iPad | iOS 17.0+，从 [App Store 下载 dsh mobile terminal](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)（若所在区域未上架，可按[从源码构建](#从源码构建开发者)安装） |
 | 网络 | 首次配对建议手机与 Mac 连同一个 Wi‑Fi；异地使用可选装 Tailscale |
 
 ### 第 1 步：在 DSH 上安装网关插件
@@ -128,7 +134,7 @@ curl -s http://127.0.0.1:30800/mobile-api/v1/health
 - **网络自动切换**：出门 / 回家时在局域网与 Tailscale 之间自动热切换并保持连接；主页胶囊与设置页实时展示两条链路状态、延迟与操作提示；
 - **配对**：扫描桌面端「设置 → 手机连接」里的二维码（`dshmobile://` URL Scheme）即可完成配对，设备令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。App Store 上架名称为 **dsh mobile terminal**；已提交审核的版本为 `0.4.23 (31)`，当前开发版本 `0.4.27 (29)`（会话图片直接全屏预览）；网关插件版本 `0.4.21`，处于测试阶段。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。App Store 上架名称为 **dsh mobile terminal**（[App Store 下载](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)）；已上架版本为 `0.4.23 (31)`，当前开发版本 `0.4.27 (29)`（会话图片直接全屏预览）；配套网关插件 [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) 版本 `0.4.21`。
 
 ## 最新升级
 

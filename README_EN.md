@@ -13,11 +13,17 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830"><b>Download on the App Store · dsh mobile terminal</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/suntxy/dsh-mobile-gateway"><b>Companion gateway dsh-mobile-gateway →</b></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
   <img src="https://img.shields.io/badge/iOS-0.4.27%20(29)-lightgrey" alt="0.4.27 (29)">
-  <img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21">
+  <a href="https://github.com/suntxy/dsh-mobile-gateway"><img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21"></a>
 </p>
 
 ---
@@ -35,7 +41,7 @@
 | Where | Requirement |
 |---|---|
 | Mac | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) desktop installed and signed in, Node.js 20+ |
-| iPhone / iPad | iOS 17.0+, **dsh mobile** installed (App Store name: `dsh mobile terminal`; if it is not listed yet, build from source below) |
+| iPhone / iPad | iOS 17.0+, download **dsh mobile terminal** from the [App Store](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830) (if it is not available in your storefront, build from source below) |
 | Network | Same Wi‑Fi for first pairing; Tailscale is optional for remote access |
 
 ### Step 1 · Install the gateway plugin in DSH on your Mac
@@ -128,7 +134,7 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 - **Automatic network switching**: hot-switches between LAN and Tailscale when you leave or return home while keeping the session alive. The status pill on Home and the Settings page show both links, latency and actionable hints live.
 - **Pairing**: scan the QR code on the desktop "Settings → Phone access" page (`dshmobile://` URL scheme). The device token lives in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The App Store listing name is **dsh mobile terminal**; `0.4.23 (31)` is submitted for review, and the current development version is `0.4.27 (29)` (conversation images go straight to full screen). The gateway plugin is `0.4.21`; both are in beta.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The App Store listing name is **dsh mobile terminal** ([download on the App Store](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)); `0.4.23 (31)` is live on the App Store, and the current development version is `0.4.27 (29)` (conversation images go straight to full screen). The companion gateway plugin [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) is `0.4.21`.
 
 ## Latest upgrades
 

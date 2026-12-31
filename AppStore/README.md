@@ -2,15 +2,16 @@
 
 - App Store 名称：**dsh mobile terminal**（`dsh mobile` 在 App Store 已被占用，故采用此名称；App 图标与品牌仍是 dsh mobile）
 - Bundle ID：`com.adriansunny.dshmobile`；App Store Connect App ID：`6849469830`
-- 版本：线上 **0.4.23 (31)**；最新提交 **0.4.27 (37)**（0.4.27 (36) 于 2026-12-31 被 Guideline 4.1(a) Copycats 拒绝后修订重提）
-  - 源码 `project.yml` 的 `CURRENT_PROJECT_VERSION` 为 30；Xcode Cloud 构建会使用自己的构建号，0.4.27 分发构建为 37。
+- 版本：线上 **0.4.23 (31)**；最新提交 **0.4.27 (39)**（0.4.27 (36) 于 2026-12-31 被 Guideline 4.1(a) Copycats 拒绝后修订重提）
+  - 源码 `project.yml` 的 `CURRENT_PROJECT_VERSION` 为 30；Xcode Cloud 构建会使用自己的构建号，0.4.27 分发构建为 39。
 - 定价：中国区基准 **¥8.00 买断**；全球 **175** 个店面可用；无 IAP / 订阅 / 广告
 - 类别：开发者工具（主要）/ 效率（次要）；年龄分级 **4+**
 - 本地化：简体中文（主要）、English (U.S.)、English (Australia)（同一份英文元数据）
 - **当前状态：已上架 App Store — 0.4.23 (31)**
   - App Store：<https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830>（美区等商店可查；中国大陆区 lookup 暂未返回）
   - 原提交记录：2026-12-28 10:32（Asia/Shanghai）提交，提交 ID `1f33fa32-2d1d-4dba-a971-808155276681`；已选择「自动发布此版本」
-- **0.4.27 审核记录**：0.4.27 (36) 被 Guideline 4.1(a) Copycats 拒绝（审核称图标与副标题引用 DeepSeek）→ 已更换原创图标、中立副标题与全部品牌文案，重新提交 0.4.27 (37)
+- **0.4.27 审核记录**：0.4.27 (36) 被 Guideline 4.1(a) Copycats 拒绝（审核称图标与副标题引用 DeepSeek）→ 已更换原创图标、中立副标题与全部品牌文案，重新提交 0.4.27 (39)
+  - 2026-12-31 17:27（Asia/Shanghai）重新提交成功：提交 ID `e0de444c-c143-4fea-ba4a-930bd35af883`，状态「正在等待审核」；已附 build 39、替换全部截图，并更新 3 个本地化的副标题 / 描述 / 关键词 / 推广文本 / 新增内容与审核备注
 
 ## 文件
 

@@ -1,6 +1,6 @@
 # App Store 元数据 · 简体中文（zh-Hans）
 
-> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；当前提交版本 **0.4.27**（构建 **37**，App Review 4.1(a) 修订版；线上下载版本 0.4.23 (31)）。
+> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；当前提交版本 **0.4.27**（构建 **39**，App Review 4.1(a) 修订版；线上下载版本 0.4.23 (31)）。
 > 2026-12-31 4.1(a) 修订：更换原创应用图标、副标题与全部品牌文案，移除对第三方品牌的引用。
 
 | 字段 | 内容 | 长度 |

@@ -3,7 +3,7 @@
 > 填入 App Store Connect →「App 审核信息」→「备注」。审核联系人姓名 / 电话 / 邮箱将在登录后从账号资料确认或向用户索取。
 
 ```text
-App: dsh mobile terminal (com.adriansunny.dshmobile), version 0.4.27 (build 37)
+App: dsh mobile terminal (com.adriansunny.dshmobile), version 0.4.27 (build 39)
 
 ABOUT THE APP
 dsh mobile terminal is an independent, third-party remote client for a Mac-based agent workspace host ("the dsh host"). It is not an AI service, has no user accounts, and does not connect to any developer-operated server. It pairs directly with a Mac running the compatible host software and its open-source gateway plugin `dsh-mobile-gateway` (https://github.com/suntxy/dsh-mobile-gateway).

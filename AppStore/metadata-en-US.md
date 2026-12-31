@@ -1,6 +1,6 @@
 # App Store Metadata · English (en-US)
 
-> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; current submission version **0.4.27** (build **37**, App Review 4.1(a) revision; live App Store version 0.4.23 (31)).
+> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; current submission version **0.4.27** (build **39**, App Review 4.1(a) revision; live App Store version 0.4.23 (31)).
 > 2026-12-31 4.1(a) revision: new original app icon, new subtitle and neutral brand copy; removed third-party brand references.
 
 | Field | Value | Length |

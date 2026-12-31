@@ -199,7 +199,7 @@ struct LaunchView: View {
                 Text(L10n.f("正在连接 %@…", "\(app.pairHost.isEmpty ? L10n.t("主机") : app.pairHost)"))
                     .font(Font.dshScaled(size: 13)).foregroundStyle(Palette.muted)
             }
-            Text(L10n.t("通过 Tailscale 安全隧道连接你 Mac 上的 dsh 主机"))
+            Text(L10n.t("通过 Tailscale 安全隧道连接你 Mac 上的 DeepSeek Harness"))
                 .font(Font.dshScaled(size: 12)).foregroundStyle(Palette.faint).multilineTextAlignment(.center)
                 .padding(.horizontal, 40)
         }

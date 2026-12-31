@@ -182,7 +182,7 @@ enum ChannelHints {
         case "lan_local_error":
             return L10n.t("桌面端 Bonjour 广播异常") + (detail.map { "（\($0)）" } ?? "") + L10n.t("。可在桌面端点「重新检测通道」重试；按 IP 直连通常仍然可用。")
         case "lan_selfcheck_failed":
-            return L10n.t("Mac 无法访问自己的局域网地址") + (detail.map { "（\($0)）" } ?? "") + L10n.t("：请检查 macOS 防火墙是否允许 dsh 主机接收传入连接，或更换 Wi‑Fi。")
+            return L10n.t("Mac 无法访问自己的局域网地址") + (detail.map { "（\($0)）" } ?? "") + L10n.t("：请检查 macOS 防火墙是否允许 DeepSeek Harness / dsh 接收传入连接，或更换 Wi‑Fi。")
         case "lan_waiting_phone":
             return L10n.t("桌面端局域网通道已就绪，但还没有手机通过局域网连上：请确认 iPhone 与 Mac 处于同一 Wi‑Fi（非访客网络、未开启 AP 隔离），并在 iPhone「设置 → dsh mobile → 本地网络」中允许访问。")
         case "lan_phone_failed":

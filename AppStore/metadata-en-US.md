@@ -1,14 +1,14 @@
 # App Store Metadata · English (en-US)
 
-> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; current submission version **0.4.27** (build **39**, App Review 4.1(a) revision; live App Store version 0.4.23 (31)).
-> 2026-12-31 4.1(a) revision: new original app icon, new subtitle and neutral brand copy; removed third-party brand references.
+> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; current submission version **0.4.27** (DSH-copy revision; live App Store version 0.4.23 (31)).
+> 2027-01-01 re-revision: positioned accurately as the **DSH phone remote**; DSH-only naming, no DeepSeek keyword anywhere; the app icon and in-app UI are restored to the previous version.
 
 | Field | Value | Length |
 |---|---|---|
 | App Name | dsh mobile terminal | 19/30 |
-| Subtitle | Remote terminal & workspace | 27/30 |
-| Promotional Text | No subscription or ads. Bring your Mac's terminal sessions, approvals, schedules and workspace files to iPhone and iPad. One-time purchase; needs a Mac host and gateway. | 169/170 |
-| Keywords | remote,terminal,workspace,sessions,files,code,developer,agent,AI,schedules,notifications,mac,shell | 98/100 |
+| Subtitle | DSH phone remote for Mac | 24/30 |
+| Promotional Text | One-time purchase. No subscription or ads. DSH phone remote: DSH sessions, approvals, schedules and workspace files on iPhone and iPad. Requires DSH Desktop on a Mac. | 166/170 |
+| Keywords | DSH,phone,remote,terminal,workspace,sessions,files,code,agent,AI,schedules,notifications,mac,shell | 98/100 |
 | Support URL | https://github.com/suntxy/dsh-mobile-ios/blob/main/SUPPORT.md | — |
 | Privacy Policy URL | https://github.com/suntxy/dsh-mobile-ios/blob/main/PRIVACY.md | — |
 | Marketing URL (optional) | https://github.com/suntxy/dsh-mobile-ios | — |
@@ -22,11 +22,13 @@
 ## Description
 
 ```text
-dsh mobile is your remote terminal and workspace client for your Mac, built for iPhone and iPad. Paired with the companion host software and open-source gateway on your Mac, it lets you follow and continue your Mac's agent work from the couch, on your commute, or while you're away.
+dsh mobile is the phone remote for DSH: from your iPhone or iPad, view and drive the DSH sessions and workspace on your Mac.
+
+Follow your Mac's agent from the couch, on your commute, or while away: keep up with progress, handle approvals and questions, and open generated reports, charts, and code.
 
 REAL-TIME SESSIONS & FULL MARKDOWN
-• Live sync with your Mac host over WebSocket, with automatic reconnection
-• Rich answer formatting: headings, lists, quotes, syntax highlighting, tables, and task lists
+• Live sync with DSH Desktop on your Mac over WebSocket, with automatic reconnection
+• Rich answers: headings, lists, quotes, syntax highlighting, tables, and task lists
 • Tap local file links, inline images, and inline-code file mentions directly inside answers
 • Whole-turn history pagination for long sessions
 
@@ -55,19 +57,21 @@ CONNECTION & PRIVACY
 • Simplified Chinese / English, light / dark themes, adaptive iPhone and iPad layouts
 
 BEFORE YOU START
-• Install and run the compatible host software on your Mac
-• Install the open-source companion gateway (see Support)
+• Install and run DSH Desktop on your Mac
+• Install the companion gateway and pair as described on the Support page
 • Requires iOS 17.0 or later
+
+dsh mobile is an independently developed third-party client, not affiliated with or endorsed by the DSH project.
 ```
 
 ## What's New
 
 ```text
-A brand-new original app icon and refreshed brand copy.
+What's new in 0.4.27:
 
-This release also includes:
-• Images in conversations now open directly in full-screen preview without passing through the file area first
+• Conversation images now open straight into full-screen preview, with pinch-to-zoom, double-tap zoom, drag-to-pan and Share
 • Back from a file opened in a conversation now returns straight to that session
-• Full-screen images support pinch-to-zoom, double-tap zoom, drag to pan, and Share
+• iPad now uses a persistent, resizable sidebar for sessions, schedules and settings
+• iPad layouts now use the full width in portrait and landscape
 • Various bug fixes and polish
 ```

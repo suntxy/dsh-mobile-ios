@@ -67,7 +67,7 @@ struct PairingView: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("dsh mobile").font(Font.dshScaled(size: 24, weight: .bold)).foregroundStyle(Palette.text)
-                    Text(L10n.t("配对并连接你 Mac 上的 dsh 主机")).font(Font.dshScaled(size: 13)).foregroundStyle(Palette.muted)
+                    Text(L10n.t("配对并连接你 Mac 上的 DeepSeek Harness")).font(Font.dshScaled(size: 13)).foregroundStyle(Palette.muted)
                 }
             }
         }
@@ -267,8 +267,8 @@ struct PairingView: View {
     private var stepsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.t("配对步骤")).font(Font.dshScaled(size: 12, weight: .semibold)).tracking(0.6).foregroundStyle(Palette.faint)
-            step(1, L10n.t("Mac 与 iPhone 连接同一 Wi‑Fi（自动发现并优先局域网直连），或登录同一 Tailscale 网络远程访问；打开 dsh 主机，插件会自动检测通道，无需手动执行命令"))
-            step(2, L10n.t("打开 dsh 主机 → 设置 → 手机连接，确认局域网直连或 Tailscale 通道已就绪，点「生成配对码」"))
+            step(1, L10n.t("Mac 与 iPhone 连接同一 Wi‑Fi（自动发现并优先局域网直连），或登录同一 Tailscale 网络远程访问；打开 DeepSeek Harness，插件会自动检测通道，无需手动执行命令"))
+            step(2, L10n.t("打开 DeepSeek Harness → 设置 → 手机连接，确认局域网直连或 Tailscale 通道已就绪，点「生成配对码」"))
             step(3, L10n.t("在「附近 Mac」点选这台 Mac，或扫描二维码 / 粘贴配对链接 / 手动输入地址，再点「连接并配对」"))
             step(4, L10n.t("配对成功后手机会保存设备令牌（仅存于本机钥匙串），桌面端可随时吊销"))
         }

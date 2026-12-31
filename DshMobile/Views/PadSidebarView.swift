@@ -80,21 +80,17 @@ struct PadSidebarView: View {
 
     private var brandBar: some View {
         HStack(spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Palette.accent.opacity(0.18))
-                    .frame(width: 30, height: 30)
-                Image(systemName: "terminal.fill")
-                    .font(Font.dshScaled(size: 14, weight: .semibold))
-                    .foregroundStyle(Palette.accentInk)
-            }
-            .accessibilityHidden(true)
+            Image(systemName: "fish.fill")
+                .font(Font.dshScaled(size: 21, weight: .semibold))
+                .foregroundStyle(Palette.text)
+                .frame(width: 30, height: 30)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text("dsh mobile")
                     .font(Font.dshScaled(size: 17, weight: .bold))
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
-                Text(app.hostInfo?.displayName ?? "dsh host")
+                Text(app.hostInfo?.displayName ?? "DeepSeek Harness")
                     .font(Font.dshScaled(size: 10.5, weight: .medium))
                     .foregroundStyle(Palette.faint)
                     .lineLimit(1)

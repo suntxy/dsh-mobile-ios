@@ -1,13 +1,14 @@
 # App Store 元数据 · 简体中文（zh-Hans）
 
-> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；首次提交版本 **0.4.23**（构建 **31**）。
+> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；当前提交版本 **0.4.27**（构建 **37**，App Review 4.1(a) 修订版；线上下载版本 0.4.23 (31)）。
+> 2026-12-31 4.1(a) 修订：更换原创应用图标、副标题与全部品牌文案，移除对第三方品牌的引用。
 
 | 字段 | 内容 | 长度 |
 |---|---|---|
 | App 名称 | dsh mobile terminal | 19/30 |
-| 副标题 | 远程查看并操控 Mac 上的 DSH 会话 | 21/30 |
-| 推广文本 | 一次购买，无订阅、无广告。把 Mac 上的 DeepSeek Harness 带到 iPhone 与 iPad：实时查看会话、处理审批、管理定时任务与工作区文件。需在 Mac 上运行 DSH 桌面端与开源网关。 | 105/170 |
-| 关键词 | DeepSeek,Harness,DSH,AI,Agent,远程,控制,会话,工作区,文件,终端,定时任务,通知,编程,助手 | 62/100 |
+| 副标题 | Mac 远程终端与工作区 | 12/30 |
+| 推广文本 | 一次购买，无订阅、无广告。把 Mac 上的终端会话、审批、定时任务与工作区文件带到 iPhone 与 iPad。需在 Mac 上安装配套主机端与开源网关。 | 77/170 |
+| 关键词 | 远程,终端,工作区,会话,文件,代码,开发者,Agent,AI,定时任务,通知,Mac,命令行,效率 | 50/100 |
 | 技术支持 URL | https://github.com/suntxy/dsh-mobile-ios/blob/main/SUPPORT.md | — |
 | 隐私政策 URL | https://github.com/suntxy/dsh-mobile-ios/blob/main/PRIVACY.md | — |
 | 营销 URL（可选） | https://github.com/suntxy/dsh-mobile-ios | — |
@@ -21,12 +22,10 @@
 ## 描述
 
 ```text
-dsh mobile 是 DeepSeek Harness（dsh）的社区非官方 iOS 客户端，让你在 iPhone 和 iPad 上远程查看并操控 Mac 上的 DSH 会话与工作区。
-
-无论你是在沙发上、通勤路上还是外出，都可以随时掌握 Mac 上 Agent 的工作进度，处理审批与提问，查看生成的报告、图表和代码。
+dsh mobile 是你在 iPhone 与 iPad 上的 Mac 远程终端与工作区客户端。配合 Mac 上的配套主机端软件与开源网关，无论你是在沙发上、通勤路上还是外出，都能随时查看并继续 Mac 上的 Agent 工作。
 
 【实时会话与完整 Markdown】
-• 与 DSH 桌面端同步：WebSocket 实时流式更新，断线自动重连
+• 与 Mac 主机同步：WebSocket 实时流式更新，断线自动重连
 • 完整回答排版：标题、列表、引用、代码高亮、表格、任务清单
 • 回答里的本地文件链接、图片与 inline code 文件提及可直接点开 App 内查看
 • 整轮历史分页，长会话也能快速回看
@@ -56,22 +55,19 @@ dsh mobile 是 DeepSeek Harness（dsh）的社区非官方 iOS 客户端，让�
 • 支持中文 / English，浅色 / 深色主题，iPhone 与 iPad 自适应布局
 
 【使用前请准备】
-• 在 Mac 上安装并运行 DeepSeek Harness 桌面端
-• 在 DSH 中安装开源配套网关 dsh-mobile-gateway（详见支持页面）
+• 在 Mac 上安装并运行配套主机端软件
+• 安装开源配套网关（详见支持页面）
 • iOS 17.0 或更高版本
-
-dsh mobile 是社区开源项目，与 DeepSeek 官方无关。DeepSeek、DeepSeek Harness 等名称与商标归其权利人所有。
 ```
 
 ## 此版本的新增内容
 
 ```text
-dsh mobile 首个公开版本（0.4.23）。
+全新原创应用图标与更新后的品牌文案。
 
-• 实时会话与完整 Markdown；回答里的本地文件链接、内嵌图片与 inline code 文件提及可直接点开 App 内查看
-• 工具审批、Plan 审查、交互式提问、权限预设与模型切换
-• 定时任务、历史结果与本地通知；锁屏快捷审批
-• 工作区文件、结果与逐文件 diff；代码高亮、图片、PDF 与音视频预览
-• 插件管理、后台 Jobs 与终端；相册 / 文件附件与语音输入
-• iPhone 与 iPad 自适应布局，浅色 / 深色主题，中文 / English
+本版本还包含：
+• 从会话打开图片时直接进入全屏预览，不再先经过文件区
+• 从会话打开文件后，返回一步直达原会话
+• 图片全屏支持双指缩放、双击放大、拖动平移与分享
+• 修复若干细节问题
 ```

@@ -3035,4 +3035,93 @@ final class AcceptanceTests: XCTestCase {
             XCTFail("inline code 文件提及不可点按")
         }
     }
+
+    // MARK: - App Store screenshot capture (opt-in; requires neutral screenshot mock)
+
+    func test99_appStoreScreenshots() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["DSH_UITEST_SCREENSHOTS"] == "1",
+                          "screenshot capture only")
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let titles = ["生成产品数据周报", "重构登录模块并补充测试", "整理东京三日行程", "分析用户留存数据", "准备周五项目进度汇报"]
+        let richAnswer = """
+        ## 本周产品数据结论
+
+        本周活跃与留存稳步上升：周均日活 **11,843**（+8.4%），次日留存 **45.8%**（+2.1 pt）。
+
+        ![本周关键指标](<samples/photo.png>)
+
+        | 指标 | 本周 | 上周 | 环比 |
+        | --- | --- | --- | --- |
+        | 周均日活 | 11,843 | 10,925 | +8.4% |
+        | 次日留存 | 45.8% | 43.7% | +2.1 pt |
+        | 平均时长 | 18m 40s | 17m 35s | +6.0% |
+
+        **主要变化**
+
+        - 周三搜索优化上线，DAU 达到本周峰值 12,640
+        - 新用户引导改版后，首日激活率提升至 61.4%
+        """
+
+        for title in titles.reversed() {
+            var body: [String: Any] = ["turns": 1, "noise": 0, "title": title]
+            if title == titles[0] {
+                body["lastAnswer"] = richAnswer
+                body["prompt"] = "汇总本周产品数据，生成一份简洁的周报。"
+            }
+            let r = call("POST", "/admin/mock/seed-turns", body)
+            XCTAssertEqual(r.status, 200, "seed screenshot session \(title): \(r.text)")
+        }
+
+        launchAndPair()
+        ensureHome()
+        XCTAssertTrue(field("home.input").waitForExistence(timeout: 10), "主页输入框")
+        sleep(2)
+        attach("shot01-home")
+
+        if isPad {
+            let row = field("pad.sidebar.session.\(titles[0])")
+            XCTAssertTrue(row.waitForExistence(timeout: 12), "侧边栏首个会话")
+            row.tap()
+        } else {
+            let row = text(containing: titles[0])
+            XCTAssertTrue(row.waitForExistence(timeout: 12), "主页首个会话")
+            row.firstMatch.tap()
+        }
+        waitFor(field("composer.input"), 12, "进入截图会话")
+        XCTAssertTrue(text(containing: "本周产品数据结论").waitForExistence(timeout: 12), "富文本回答")
+        sleep(2)
+        attach("shot02-answer")
+
+        let imageCard = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "查看图片 · 本周关键指标")).firstMatch
+        if scrollToHittable(imageCard, maxSwipes: 4) {
+            imageCard.tap()
+            if field("photo.image").waitForExistence(timeout: 15) {
+                sleep(2)
+                attach("shot03-photo")
+                field("photo.close").tap()
+                waitFor(field("composer.input"), 10, "回到截图会话")
+            }
+        }
+
+        if isPad {
+            button("pad.sidebar.tab.schedules").tap()
+        } else {
+            button("tab.schedules").tap()
+        }
+        XCTAssertTrue(field("schedule.row.sch_daily_digest").waitForExistence(timeout: 12), "定时任务")
+        sleep(2)
+        attach("shot04-schedules")
+
+        if isPad {
+            button("pad.sidebar.tab.settings").tap()
+        } else {
+            button("tab.settings").tap()
+        }
+        waitFor(button("settings.back"), 12, "设置")
+        XCTAssertTrue(button("settings.row.appearance").waitForExistence(timeout: 8), "外观入口")
+        button("settings.row.appearance").tap()
+        waitFor(button("settings.appearance.back"), 8, "外观页")
+        sleep(2)
+        attach("shot05-appearance")
+    }
 }

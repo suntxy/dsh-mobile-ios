@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.27%20(29)-lightgrey" alt="0.4.27 (29)">
+  <img src="https://img.shields.io/badge/iOS-0.4.27%20(30)-lightgrey" alt="0.4.27 (30)">
   <a href="https://github.com/suntxy/dsh-mobile-gateway"><img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21"></a>
 </p>
 
@@ -134,10 +134,11 @@ curl -s http://127.0.0.1:30800/mobile-api/v1/health
 - **网络自动切换**：出门 / 回家时在局域网与 Tailscale 之间自动热切换并保持连接；主页胶囊与设置页实时展示两条链路状态、延迟与操作提示；
 - **配对**：扫描桌面端「设置 → 手机连接」里的二维码（`dshmobile://` URL Scheme）即可完成配对，设备令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。App Store 上架名称为 **dsh mobile terminal**（[App Store 下载](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)）；已上架版本为 `0.4.23 (31)`，当前开发版本 `0.4.27 (29)`（会话图片直接全屏预览）；配套网关插件 [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) 版本 `0.4.21`。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。App Store 上架名称为 **dsh mobile terminal**（[App Store 下载](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)）；已上架版本为 `0.4.23 (31)`，当前开发版本 `0.4.27 (30)`（原创 Terminal Prompt 图标、会话图片直接全屏预览；重新提交审核中）；配套网关插件 [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) 版本 `0.4.21`。
 
 ## 最新升级
 
+- **0.4.27 · App Review 4.1(a) 修订（重提审核）**：更换原创应用图标 **「Terminal Prompt · 暖砂」**——深绿终端窗口 + 奶油色命令提示符 + 琥珀色光标，不再使用鲸鱼或第三方图形；App Store 副标题改为「Mac 远程终端与工作区」/「Remote terminal & workspace」，推广文本、关键词与描述改为中性品牌文案；App 内主机提示改为「dsh 主机」；iPad 侧边栏品牌图标改用终端符号。
 - **0.4.27 · 会话里的图片直接进全屏预览**：内嵌图片、Markdown 图片链接与图片结果文件 chip 现在点击即弹出 Photos 风格全屏查看器，**不再先跳进「工作区文件」页再弹全屏**；全屏内黑色加载页 → 图片，关闭一步回会话。`AppState.photoPreview` + RootView 的统一 `.fullScreenCover` 接管（`PhotoPreviewViewer` 直接下载 / 解码 / 展示），不再经过 `FileViewer` 路由。其余文件（代码 / Markdown 等）仍用 0.4.26 的直达会话返回修复；文件浏览器里点图片仍使用文件详情页内的全屏预览。
 - **0.4.26 · 文件返回直达会话 + 图片全屏预览**：从会话里点开文件（Markdown 文件链接、inline code 文件提及、结果文件 chip、内嵌图片）后，返回键直接回到原会话，不再先落到「工作区文件」页再按一次返回；从文件浏览器列表点进文件时仍返回列表。图片改为 Photos 风格全屏预览，覆盖整个屏幕（包括 iPad 侧边栏与状态栏）：整张图按屏幕完整适配、双指缩放 1–5×、双击 1×↔2.5×、放大后单指拖动平移、轻点隐藏/显示控制条；关闭/返回一步回会话，全屏内可分享。文件浏览器里的图片页也改为按可用宽度完整适配并支持点按进入全屏；从会话直接点图片会自动进入全屏。
 - **0.4.25 · iPad 版改用 DSH 桌面同款常驻侧边栏**：移除 iPad 底部「会话任务 / 定时任务 / 设置」栏，三个入口与工作区 / 会话列表一起放进左侧常驻侧边栏，图标对齐 DSH（时钟 = 定时任务、齿轮 = 设置、加号对话气泡 = 新建会话、panel-left = 收起 / 展开）。侧边栏默认 280pt（可拖拽边界线在 264–420pt 调整并记住；可收起为 56pt 图标轨道），点击会话只切换右侧内容，侧边栏保持固定打开，不再弹出遮罩抽屉；支持侧边栏内搜索 / 折叠工作区。右侧内容区继续自适应铺满；主页改为新会话输入 + 引导，不再重复展示最近会话列表。iPhone 的底部栏、分组抽屉与布局完全不变。
@@ -150,7 +151,7 @@ curl -s http://127.0.0.1:30800/mobile-api/v1/health
 - **0.4.18 · 阅读体验重做（默认浅色）**：新安装默认采用中性低彩度浅色主题（`#F8F8F8` 画布、`#FFFFFF` 浮层、`#EFEFF1` 用户气泡），深色主题同步精修为中性炭黑；会话正文基准 16pt，重构 H1 / H2 / H3、段落间距、悬挂缩进与无边框表格 / 代码块；已完成过程默认收成一行低对比「已完成，用时… ›」，明细点开过程小窗查看，运行中 / 失败 / 停止保留轻量关键步骤；会话顶栏改为悬浮圆形分组钮 + 17pt 标题 + 加号 / 齿轮悬浮胶囊，回到底部改 38pt 圆钮；完成回答下方新增 **复制 / 朗读（本地 TTS，可停止）/ 分享** 操作行。
 - **0.4.17 · 顶栏重构与置顶**：会话页右上角改为 **加号**（新建会话）与 **齿轮设置** 菜单；菜单收纳运行环境、结果文件（全部产物）、重命名、导出 Markdown、置顶 / 取消置顶、归档并返回。置顶调用宿主持久化 pin 集合（`POST /sessions/:id/pin`），主页与分组抽屉中置顶会话优先展示并带橙色图钉，时间线标题同步显示；归档会自动取消置顶。
 - **0.4.16 · 边缘滑动与展开输入框**：从屏幕左 / 右边缘 16pt 内向内滑可逐级返回或切换「会话 → 定时任务 → 设置」，不干扰页面按钮与横向滚动；点击输入框平滑展开到约三行、最高九行，命令面板 / 附件 / 语音 / 停止 / 发送统一移至输入框下方横排工具条；提问卡出现时自动收起键盘。
-- **仓库更新**：App 图标换为 **「M 鲸跃 · 海盐蓝」**——沿用原版 DSH 鲸鱼矢量轮廓（0 处重画），逆时针轻转 10.5°，钴蓝游向水青，右尾侧加一枚圆角珊瑚橙 **M（Mobile）** 徽章，含默认 / 深色 / iOS 18 着色三态；配套的 `dsh-mobile-gateway` 网关插件已迁至独立仓库 [**suntxy/dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway)，以 MIT License 开源并与客户端分仓维护。
+- **仓库更新**：配套的 `dsh-mobile-gateway` 网关插件已迁至独立仓库 [**suntxy/dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway)，以 MIT License 开源并与客户端分仓维护。
 
 > 更早的 0.4.13–0.4.15 带来了 GitHub 风格 Markdown 表格 / 任务清单、图片与文件附件、语音输入、交互式 `ask_user_question` / Plan 审查、本地通知与锁屏审批、通知偏好、插件管理与定时任务历史结果；详见下方功能清单。
 
@@ -196,7 +197,7 @@ curl -s http://127.0.0.1:30800/mobile-api/v1/health
   - **繁忙时的发送行为**：插话发送 / 排队发送（对齐 `ui-conversation.busyEnter`）；排队时输入区与发送后均有状态提示
 - 主题：**浅色（新安装默认）/ 深色 / 跟随系统**；深色已精修为中性炭黑，显式深色或跟随系统的选择会保留
 - 字体大小三档（小 / 中 / 大，默认跟随系统），全局即时生效；语言：跟随系统 / 简体中文 / English；连接胶囊实时显示在线延迟
-- **M 鲸跃 · 海盐蓝新图标**：沿用原版 DSH 鲸鱼矢量轮廓，逆时针轻转 10.5°，钴蓝 → 水青渐变，珊瑚橙圆角 M 徽章标示 Mobile；提供默认 / 深色 / iOS 18 着色三态，矢量源稿在 `tools/app-icon/`，生成脚本 `tools/make_app_icon.py` 可复现
+- **Terminal Prompt 原创图标**：暖砂底色上的深绿终端窗口、奶油色 `>` 提示符与琥珀色光标；提供默认 / 深色 / iOS 18 着色三态，矢量源稿在 `tools/app-icon/`，生成脚本 `tools/make_app_icon.py` 可复现
 - 仅作声明用途的 Privacy Manifest，无统计、广告或第三方 SDK；完整无障碍标识与覆盖主要流程的 XCUITest 验收测试
 
 ## 截图
@@ -278,7 +279,7 @@ python3 tools/make_app_icon.py                # 从 tools/app-icon/*.svg 渲染�
 │   ├── Networking/              # APIClient、StreamClient（WS）、LanDiscovery、FileDownload、KeychainStore
 │   ├── State/                   # AppState 及 Connection / WebSocket / Sessions / Pairing / Schedules / Plugins 扩展
 │   ├── Views/                   # Home / Timeline / Schedules / Plugins / Settings / FileViewer / MediaPlayer 等
-│   ├── Assets.xcassets/         # M 鲸跃 AppIcon（light / dark / tinted）、AccentColor、LaunchBackground
+│   ├── Assets.xcassets/         # Terminal Prompt AppIcon（light / dark / tinted）、AccentColor、LaunchBackground
 │   ├── en.lproj/, zh-Hans.lproj/
 │   ├── PrivacyInfo.xcprivacy    # 不追踪、不收集数据、UserDefaults CA92.1
 │   └── Info.plist
@@ -326,7 +327,7 @@ xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
 - [x] 文件树与代码 / 图片 / PDF / HTML / 音视频预览
 - [x] 语法高亮、流式媒体播放、大文件进度与上限
 - [x] 字体三档与中英文切换
-- [x] App 图标（M 鲸跃 · 海盐蓝，含深色 / 着色三态）、隐私清单、TestFlight 准备
+- [x] App 图标（Terminal Prompt · 暖砂，含深色 / 着色三态）、隐私清单、TestFlight 准备
 - [x] **开源配套网关插件**（独立仓库 [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway)，MIT）
 - [ ] 上架 TestFlight 公测
 

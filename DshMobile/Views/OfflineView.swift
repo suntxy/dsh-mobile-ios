@@ -57,7 +57,7 @@ struct OfflineView: View {
                     checkRow(L10n.t("手机与 Mac 是否在同一 Wi‑Fi（局域网直连需要同一路由器且未开启 AP 隔离；公共 Wi‑Fi 请改用 Tailscale）"))
                     checkRow(L10n.t("是否允许 dsh mobile 访问「本地网络」（系统设置 → 隐私与安全性 → 本地网络；首次打开 App 时会请求）"))
                     checkRow(L10n.t("Tailscale 是否已连接（iPhone 与 Mac 在同一 tailnet 且在线，用于外出远程回退）"))
-                    checkRow(L10n.t("桌面端 DeepSeek Harness 正在运行，且「设置 → 手机连接」中局域网直连或 Tailscale 通道状态为「已就绪」"))
+                    checkRow(L10n.t("桌面端 dsh 主机正在运行，且「设置 → 手机连接」中局域网直连或 Tailscale 通道状态为「已就绪」"))
                     checkRow(L10n.t("若通道未就绪：确认 Mac 已连 Wi‑Fi 或登录 Tailscale，再点桌面端「重新检测通道」；App 会自动在局域网与 Tailscale 候选地址间切换"))
                     checkRow(L10n.f("在 Safari 打开 %@/mobile-api/v1/health 应返回 JSON（主机地址为桌面端显示的完整访问地址）", "\(reason.host.isEmpty ? L10n.t("主机地址") : reason.host)"))
                 }

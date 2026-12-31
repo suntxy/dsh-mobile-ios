@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Cobalt Leap — AppIcon generator for DSH Mobile.
+"""Terminal Prompt — AppIcon generator for dsh mobile terminal.
 
-The art is the "M 鲸跃 · 海盐蓝" icon: the original DSH whale vector, tilted
-10.5° counter-clockwise and recoloured from cobalt to aqua, with a coral
-rounded-square M (Mobile) badge at the lower right.
+The art is an original "Terminal Prompt · Warm Sand" icon: a dark terminal
+window with a cream command prompt chevron and an amber cursor on a warm
+sand background. It contains no third-party logos or trademark artwork.
 
 Source SVGs (all 1024×1024, self-contained, no fonts or external images):
 
-* tools/app-icon/AppIcon-light.svg   — default white appearance
-* tools/app-icon/AppIcon-dark.svg    — dark appearance (navy night sea)
+* tools/app-icon/AppIcon-light.svg   — default warm sand appearance
+* tools/app-icon/AppIcon-dark.svg    — dark appearance (deep pine, cream window)
 * tools/app-icon/AppIcon-tinted.svg  — iOS 18 tinted appearance (neutral grayscale)
 
 Outputs (all 1024×1024, RGB, opaque, colour type 2 — no alpha channel):
@@ -229,7 +229,7 @@ def validate(out_dir: Path, preview: Path | None) -> tuple[bool, list[str]]:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Generate / validate the Cobalt Leap AppIcon set.")
+    parser = argparse.ArgumentParser(description="Generate / validate the Terminal Prompt AppIcon set.")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output AppIcon.appiconset directory")
     parser.add_argument("--preview", type=Path, default=DEFAULT_PREVIEW, help="rounded preview path (README hero)")
     parser.add_argument("--no-preview", action="store_true", help="do not write the preview")

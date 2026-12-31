@@ -22,7 +22,7 @@
   <img src="https://img.shields.io/badge/iOS-17.0%2B-blue" alt="iOS 17.0+">
   <img src="https://img.shields.io/badge/Swift-5.0-orange" alt="Swift 5.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT">
-  <img src="https://img.shields.io/badge/iOS-0.4.27%20(29)-lightgrey" alt="0.4.27 (29)">
+  <img src="https://img.shields.io/badge/iOS-0.4.27%20(30)-lightgrey" alt="0.4.27 (30)">
   <a href="https://github.com/suntxy/dsh-mobile-gateway"><img src="https://img.shields.io/badge/gateway-0.4.21-3367d6" alt="gateway 0.4.21"></a>
 </p>
 
@@ -134,10 +134,11 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 - **Automatic network switching**: hot-switches between LAN and Tailscale when you leave or return home while keeping the session alive. The status pill on Home and the Settings page show both links, latency and actionable hints live.
 - **Pairing**: scan the QR code on the desktop "Settings → Phone access" page (`dshmobile://` URL scheme). The device token lives in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The App Store listing name is **dsh mobile terminal** ([download on the App Store](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)); `0.4.23 (31)` is live on the App Store, and the current development version is `0.4.27 (29)` (conversation images go straight to full screen). The companion gateway plugin [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) is `0.4.21`.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The App Store listing name is **dsh mobile terminal** ([download on the App Store](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)); `0.4.23 (31)` is live on the App Store, and the current development version is `0.4.27 (30)` (original Terminal Prompt icon, conversation images open straight to full screen; resubmitted for review). The companion gateway plugin [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) is `0.4.21`.
 
 ## Latest upgrades
 
+- **0.4.27 · App Review 4.1(a) revision (resubmitted)**: new original app icon **“Terminal Prompt · Warm Sand”** — a dark terminal window with a cream prompt chevron and amber cursor, with no whale or third-party artwork; the App Store subtitle is now “Remote terminal & workspace” (zh: “Mac 远程终端与工作区”) and promotional text, keywords and description were rewritten in neutral brand language; the in-app host hint now says “dsh host” instead of a third-party brand name; the iPad sidebar brand glyph is now a terminal mark.
 - **0.4.27 · Conversation images open straight in full screen**: inline images, Markdown image links and image result-file chips now present the Photos-style full-screen viewer immediately — no hop into the workspace file page and a second full-screen transition. Full screen shows a black loading state → image; closing returns to the session in one step. A global `AppState.photoPreview` + RootView `.fullScreenCover` (`PhotoPreviewViewer` downloads/decodes/shows directly) replaces the `FileViewer` route for conversation images. Other files (code, Markdown, etc.) keep the 0.4.26 direct-to-session back behavior; images opened from the file browser still use the viewer inside the file detail page.
 - **0.4.26 · Direct back to the session + Photos-style full-screen images**: opening a file from a conversation (Markdown file link, inline-code file mention, result file chip, inline image) now returns straight to that session on back — it no longer stops at the workspace file browser first. Files opened from the file browser still pop back to the list. Images now open in a full-screen, Photos-style viewer covering the whole window (including the iPad sidebar and status bar): aspect-fit the whole image, pinch zoom 1–5×, double-tap 1×↔2.5×, drag to pan when zoomed, tap to hide/show controls; close/back returns to the session in one step, and Share is available in full screen. Images inside the file browser now fit the available width and can be tapped for full screen; tapping an image from a conversation opens full screen automatically.
 - **0.4.25 · DSH-desktop-style persistent sidebar on iPad**: the bottom 会话任务 / 定时任务 / 设置 bar is gone on iPad. Those destinations, plus the workspace/session browser, now live in a persistent left sidebar whose glyphs follow DSH: clock for schedules, gear for settings, plus-bubble for New session, panel-left for collapse/expand. The sidebar defaults to 280pt, can be dragged between 264–420pt (width is remembered), and collapses to a 56pt icon rail. Tapping a session only changes the right-hand pane — the sidebar stays fixed open instead of a dismiss-on-tap modal drawer. Includes in-sidebar session search and collapsible workspaces. The content pane still fills the remaining width; Home becomes a clean new-session surface (composer + hint) instead of duplicating the session list. iPhone's bottom bar, groups drawer and layout are unchanged.
@@ -150,7 +151,7 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 - **0.4.18 · Reading experience redesign (light by default)**: new installs start in a neutral, low-chroma light theme (`#F8F8F8` canvas, `#FFFFFF` surfaces, `#EFEFF1` user bubble), while dark is refined to neutral charcoal. Answers use a 16pt base with rebuilt H1 / H2 / H3 hierarchy, block spacing, hanging indents and borderless tables/code blocks. Completed process runs collapse to one quiet “Completed, took … ›” row, with details in the process sheet; live/failed/stopped runs keep light key-step chips. The session header uses a floating circular groups button, 17pt title and floating plus/gear capsule; back-to-bottom is a 38pt circle. Completed answers gain **Copy / Read aloud (local TTS, tap again to stop) / Share**.
 - **0.4.17 · Header rebuild & pinning**: the top-right corner is now a **plus** (new session) and a **gear** menu containing Runtime environment, Result files (all artifacts), Rename, Export Markdown, Pin / Unpin session and Archive and return. Pinning persists through the host's pin set (`POST /sessions/:id/pin`); pinned sessions lead Home and their workspace group with an orange pin, the timeline title shows it too, and archiving clears the pin.
 - **0.4.16 · Edge swipe & expanding composer**: drag in from the outer 16pt of either screen edge to step back or switch Chat → Schedules → Settings without interfering with buttons or horizontal scrolling. Tapping the composer expands it smoothly to about three lines and up to nine; command palette, attachment, voice, stop and send buttons move to a horizontal toolbar below the field. Interactive question cards dismiss the keyboard automatically.
-- **Repository update**: the app icon is now **“M Whale · Cobalt Leap”** — the original DSH whale vector (nothing redrawn), turned 10.5° counter-clockwise, recoloured from cobalt to aqua, with a rounded coral **M (Mobile)** badge near the tail; light, dark and iOS 18 tinted appearances are included. The companion `dsh-mobile-gateway` source now lives in its own repository, [**suntxy/dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway), open-sourced under the MIT License and maintained separately from the client.
+- **Repository update**: the companion `dsh-mobile-gateway` source lives in its own repository, [**suntxy/dsh-mobile-gateway**](https://github.com/suntxy/dsh-mobile-gateway), open-sourced under the MIT License and maintained separately from the client.
 
 > Earlier 0.4.13–0.4.15 releases introduced GitHub-style Markdown tables / task lists, photo and file attachments, voice input, interactive `ask_user_question` / plan review, local notifications and lock-screen approvals, notification preferences, plugin management and schedule history. See the feature list below.
 
@@ -196,7 +197,7 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
   - **Send behaviour while busy**: Steer / Queue (aligned with `ui-conversation.busyEnter`), with matching composer hints and a “Queued · Will send after this turn” notice
 - Theme: **Light (new-install default) / Dark / Follow System**. Dark was refined to neutral charcoal; explicit dark or system choices are preserved
 - Three font-size steps (Small / Medium / Large, default Follow System) applied instantly; Language: Follow System / 简体中文 / English; live connection pill with latency
-- **New M Whale · Cobalt Leap icon**: uses the original DSH whale vector, rotated 10.5° counter-clockwise, recoloured from cobalt to aqua, with a rounded coral M badge marking Mobile. Light, dark and iOS 18 tinted appearances ship in the asset catalog; vector masters live in `tools/app-icon/` and `tools/make_app_icon.py` reproduces them
+- **Original Terminal Prompt icon**: a dark green terminal window with a cream `>` prompt and an amber cursor on a warm sand background; light, dark and iOS 18 tinted appearances ship in the asset catalog. Vector masters live in `tools/app-icon/` and `tools/make_app_icon.py` reproduces them
 - Declarative Privacy Manifest, no analytics, ads or third-party SDKs; accessibility identifiers throughout and an end-to-end XCUITest acceptance suite
 
 ## Screenshots
@@ -278,7 +279,7 @@ The script rasterizes self-contained SVG masters with headless Chrome / Chromium
 │   ├── Networking/              # APIClient, StreamClient (WS), LanDiscovery, FileDownload, KeychainStore
 │   ├── State/                   # AppState + Connection / WebSocket / Sessions / Pairing / Schedules / Plugins extensions
 │   ├── Views/                   # Home / Timeline / Schedules / Plugins / Settings / FileViewer / MediaPlayer / …
-│   ├── Assets.xcassets/         # M Whale AppIcon (light / dark / tinted), AccentColor, LaunchBackground
+│   ├── Assets.xcassets/         # Terminal Prompt AppIcon (light / dark / tinted), AccentColor, LaunchBackground
 │   ├── en.lproj/, zh-Hans.lproj/
 │   ├── PrivacyInfo.xcprivacy    # No tracking, no data collection, UserDefaults CA92.1
 │   └── Info.plist
@@ -326,7 +327,7 @@ xcodebuild test -project DshMobile.xcodeproj -scheme DshMobile \
 - [x] File tree and code / image / PDF / HTML / audio-video preview
 - [x] Syntax highlighting, streaming media playback, large-file progress and limits
 - [x] Three font sizes and Chinese / English switching
-- [x] App icon (M Whale · Cobalt Leap, including dark / tinted), privacy manifest, TestFlight readiness
+- [x] App icon (Terminal Prompt · Warm Sand, including dark / tinted), privacy manifest, TestFlight readiness
 - [x] **Open-source the companion gateway plugin** (standalone repository [`suntxy/dsh-mobile-gateway`](https://github.com/suntxy/dsh-mobile-gateway), MIT)
 - [ ] Public TestFlight beta
 

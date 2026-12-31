@@ -175,7 +175,7 @@ extension AppState {
             }
             return L10n.t("请确认 iPhone 与 Mac 登录同一 tailnet，并在桌面端「手机连接」点「重新检测通道」。")
         case .loopback, .other:
-            return L10n.t("请确认 Mac 上的 DeepSeek Harness 网关正在运行（桌面端「手机连接」显示已启动）。")
+            return L10n.t("请确认 Mac 上的 dsh 网关正在运行（桌面端「手机连接」显示已启动）。")
         }
     }
 

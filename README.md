@@ -134,7 +134,7 @@ curl -s http://127.0.0.1:30800/mobile-api/v1/health
 - **网络自动切换**：出门 / 回家时在局域网与 Tailscale 之间自动热切换并保持连接；主页胶囊与设置页实时展示两条链路状态、延迟与操作提示；
 - **配对**：扫描桌面端「设置 → 手机连接」里的二维码（`dshmobile://` URL Scheme）即可完成配对，设备令牌保存在系统钥匙串。
 
-> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。App Store 上架名称为 **dsh mobile terminal**（[App Store 下载](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)）；已上架版本为 `0.4.23 (31)`，当前开发版本 `0.4.27 (29)`（会话图片直接全屏预览）；配套网关插件 [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) 版本 `0.4.21`。
+> ⚠️ 本项目是社区非官方客户端，与 DeepSeek 官方无关。App Store 上架名称为 **dsh mobile terminal**（[App Store 下载](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)）；已上架版本为 `0.4.23 (31)`，当前版本 `0.4.27`（Xcode Cloud 构建 41，DSH 文案修订重提审核中；图标与界面保持上一版原样）；配套网关插件 [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) 版本 `0.4.21`。
 
 ## 最新升级
 

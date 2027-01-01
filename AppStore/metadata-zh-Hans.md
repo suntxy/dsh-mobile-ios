@@ -1,6 +1,6 @@
 # App Store 元数据 · 简体中文（zh-Hans）
 
-> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；当前提交版本 **0.4.27**（DSH 文案修订版；线上下载版本 0.4.23 (31)）。
+> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；当前提交版本 **0.4.27**（构建 **41**，DSH 文案修订版；线上下载版本 0.4.23 (31)）。
 > 2027-01-01 再修订：按产品真实定位改为「DSH 手机遥控器」，只保留 DSH 称呼，移除全部 DeepSeek 关键词；App 图标与界面恢复上一版原样。
 
 | 字段 | 内容 | 长度 |

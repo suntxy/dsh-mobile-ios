@@ -134,7 +134,7 @@ This repository contains the iOS client. Its companion DSH gateway plugin, [**ds
 - **Automatic network switching**: hot-switches between LAN and Tailscale when you leave or return home while keeping the session alive. The status pill on Home and the Settings page show both links, latency and actionable hints live.
 - **Pairing**: scan the QR code on the desktop "Settings → Phone access" page (`dshmobile://` URL scheme). The device token lives in the system Keychain.
 
-> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The App Store listing name is **dsh mobile terminal** ([download on the App Store](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)); `0.4.23 (31)` is live on the App Store, and the current development version is `0.4.27 (29)` (conversation images go straight to full screen). The companion gateway plugin [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) is `0.4.21`.
+> ⚠️ This is an unofficial community client and is not affiliated with DeepSeek. The App Store listing name is **dsh mobile terminal** ([download on the App Store](https://apps.apple.com/us/app/dsh-mobile-terminal/id6849469830)); `0.4.23 (31)` is live on the App Store, and the current version is `0.4.27` (Xcode Cloud build 41; DSH-only copy revision awaiting review; icon and UI unchanged from the previous version). The companion gateway plugin [dsh-mobile-gateway](https://github.com/suntxy/dsh-mobile-gateway) is `0.4.21`.
 
 ## Latest upgrades
 

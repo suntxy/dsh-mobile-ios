@@ -1,6 +1,6 @@
 # App Store Metadata · English (en-US)
 
-> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; current submission version **0.4.27** (DSH-copy revision; live App Store version 0.4.23 (31)).
+> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; current submission version **0.4.27** (build **41**, DSH-copy revision; live App Store version 0.4.23 (31)).
 > 2027-01-01 re-revision: positioned accurately as the **DSH phone remote**; DSH-only naming, no DeepSeek keyword anywhere; the app icon and in-app UI are restored to the previous version.
 
 | Field | Value | Length |

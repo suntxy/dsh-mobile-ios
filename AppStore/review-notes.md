@@ -3,13 +3,17 @@
 > 填入 App Store Connect →「App 审核信息」→「备注」。审核联系人姓名 / 电话 / 邮箱将在登录后从账号资料确认或向用户索取。
 
 ```text
-App: dsh mobile terminal (com.adriansunny.dshmobile), version 0.4.27 (build 41)
+App: dsh mobile terminal (com.adriansunny.dshmobile), version 0.4.27 (build 43)
 
 ABOUT THE APP
 dsh mobile terminal is a phone remote for DSH — the desktop agent workspace host the user runs on their own Mac. It pairs through the companion gateway plugin `dsh-mobile-gateway` (https://github.com/suntxy/dsh-mobile-gateway). It is an independent third-party client, not an AI model or service; it has no user accounts and no developer-operated server.
 
-4.1(a) METADATA UPDATE — APP RESTORED
-Per the Guideline 4.1(a) feedback, this revision changes only the App Store copy. The subtitle now reads "DSH phone remote for Mac" (zh: "DSH 手机遥控器"); promo text, keywords and description refer only to DSH and the app's actual function: remotely view and control DSH sessions on the user's Mac. We removed the full third-party brand name from the store metadata. The app icon and in-app interface are restored to the design shipped in live version 0.4.23. dsh mobile is an independent DSH companion client, not affiliated with or endorsed by the DSH project.
+4.1(a) METADATA UPDATE — DSH COPY
+Per the Guideline 4.1(a) feedback, the App Store copy now uses only "DSH" (the name of the desktop host the app controls) and describes the app's actual function: remotely view and control DSH sessions on the user's Mac. The full third-party brand name is not used in the store metadata. The app icon and the main interface remain the design shipped in live version 0.4.23. dsh mobile is an independent DSH companion client, not affiliated with or endorsed by the DSH project.
+
+ONBOARDING & SAVED PAIRINGS
+Pairing now opens with a 3-step guide: install the dsh-mobile-gateway plugin in DSH (not included by default); restart DSH → Settings → Phone Connection → Generate pairing code; then connect via Nearby Mac / QR / address + code.
+Paired Macs are saved in the Keychain. After a connection failure or a return to pairing, a Saved Macs card reconnects in one tap. Explicit Unpair forgets the active record.
 
 HOST REQUIREMENT / TESTABILITY
 Core features require a Mac running DSH Desktop (Node.js 20+) and the gateway plugin. Without a host, the app opens the pairing screen (QR scanner, nearby-Mac discovery, manual host + 6-digit code). No login or account is required and no personal data is requested. Demo video: https://github.com/suntxy/dsh-mobile-ios/blob/main/docs/app-review/demo.mp4

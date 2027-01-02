@@ -1,6 +1,7 @@
 # App Store 元数据 · 简体中文（zh-Hans）
 
-> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；当前提交版本 **0.4.27**（构建 **41**，DSH 文案修订版；线上下载版本 0.4.23 (31)）。
+> 适用范围：`dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`；当前提交版本 **0.4.27**（构建 **43**，DSH 文案 + 首次引导/历史配对修订版；线上下载版本 0.4.23 (31)）。
+> 2027-01-03 再次修订：首次打开引导改为 3 步（先装 dsh-mobile-gateway 网关插件，再生配对码）；已配对电脑记入 Keychain 历史，可一键重连；App 图标/主界面不变。
 > 2027-01-01 再修订：按产品真实定位改为「DSH 手机遥控器」，只保留 DSH 称呼，移除全部 DeepSeek 关键词；App 图标与界面恢复上一版原样。
 
 | 字段 | 内容 | 长度 |
@@ -53,12 +54,14 @@ dsh mobile 是 DSH 的手机遥控器：在 iPhone 和 iPad 上远程查看并�
 【连接与隐私】
 • 同一 Wi‑Fi 局域网自动发现（Bonjour），或经 Tailscale 加密隧道远程连接
 • 扫码配对，设备令牌保存在系统钥匙串
+• 配对后自动记住这台 Mac；网络恢复或返回配对页后可一键重连，无需重新配对
 • 不经过开发者运营的服务器，会话与文件只在你自己的 Mac 与 iPhone/iPad 之间传输
 • 支持中文 / English，浅色 / 深色主题，iPhone 与 iPad 自适应布局
 
 【使用前请准备】
 • 在 Mac 上安装并运行 DSH 桌面端
-• 按支持页面的说明安装配套网关并完成配对
+• 在 DSH 的 设置 → 插件 → 安装 dsh-mobile-gateway 网关插件（DSH 默认没有），装好后重启 DSH
+• 在 DSH 的 设置 → 手机连接 → 生成配对码
 • iOS 17.0 或更高版本
 
 dsh mobile 是独立开发的第三方客户端，与 DSH 官方无隶属或合作关系。

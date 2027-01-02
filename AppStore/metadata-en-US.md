@@ -1,6 +1,7 @@
 # App Store Metadata · English (en-US)
 
-> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; current submission version **0.4.27** (build **41**, DSH-copy revision; live App Store version 0.4.23 (31)).
+> App: `dsh mobile terminal` / Bundle ID `com.adriansunny.dshmobile`; current submission version **0.4.27** (build **43**, DSH-copy + first-run guide/saved-pairings revision; live App Store version 0.4.23 (31)).
+> 2027-01-03 further revision: first-run guide now lists 3 steps (install the dsh-mobile-gateway plugin first, then generate a pairing code); paired Macs are remembered in the Keychain with one-tap reconnect; app icon/main UI unchanged.
 > 2027-01-01 re-revision: positioned accurately as the **DSH phone remote**; DSH-only naming, no DeepSeek keyword anywhere; the app icon and in-app UI are restored to the previous version.
 
 | Field | Value | Length |
@@ -53,12 +54,14 @@ WORKSPACE FILES & ARTIFACTS
 CONNECTION & PRIVACY
 • Automatic discovery on the same Wi‑Fi (Bonjour), or remote access over a Tailscale encrypted tunnel
 • QR pairing; the device token is stored in the system Keychain
+• Remembers each paired Mac: after the network recovers or the app returns to the pairing page, reconnect in one tap without pairing again
 • No developer-operated server: sessions and files travel only between your Mac and your iPhone/iPad
 • Simplified Chinese / English, light / dark themes, adaptive iPhone and iPad layouts
 
 BEFORE YOU START
 • Install and run DSH Desktop on your Mac
-• Install the companion gateway and pair as described on the Support page
+• In DSH, open Settings → Plugins → Install and add the dsh-mobile-gateway gateway plugin (not included in DSH by default), then restart DSH
+• In DSH, open Settings → Phone Connection → Generate pairing code
 • Requires iOS 17.0 or later
 
 dsh mobile is an independently developed third-party client, not affiliated with or endorsed by the DSH project.

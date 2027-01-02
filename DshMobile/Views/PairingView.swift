@@ -8,6 +8,7 @@ struct PairingView: View {
     @State private var deviceName: String = ""
     @State private var showScanner = false
     @State private var pasteHint: String?
+    @State private var showGuide = false
     @StateObject private var discovery = LanDiscovery()
     @FocusState private var focus: Field?
 
@@ -17,6 +18,12 @@ struct PairingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 header
+                if !app.savedPairings.isEmpty {
+                    savedHostsCard
+                }
+                if app.savedPairings.isEmpty || showGuide {
+                    onboardingGuide
+                }
                 nearbyCard
                 channelCard
                 pairCard
@@ -27,7 +34,23 @@ struct PairingView: View {
                     submit()
                 }
                 .accessibilityIdentifier("pair.submit")
-                stepsCard
+                if !app.savedPairings.isEmpty {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showGuide.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: showGuide ? "chevron.up" : "questionmark.circle")
+                            Text(showGuide ? L10n.t("收起首次安装步骤") : L10n.t("查看首次安装步骤"))
+                            Spacer()
+                        }
+                        .font(Font.dshScaled(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Palette.accentInk)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityIdentifier("pair.guide.toggle")
+                }
                 Spacer(minLength: 20)
             }
             .padding(.horizontal, 20)
@@ -68,6 +91,114 @@ struct PairingView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("dsh mobile").font(Font.dshScaled(size: 24, weight: .bold)).foregroundStyle(Palette.text)
                     Text(L10n.t("配对并连接你 Mac 上的 DeepSeek Harness")).font(Font.dshScaled(size: 13)).foregroundStyle(Palette.muted)
+                }
+            }
+        }
+    }
+
+    // MARK: - nearby Macs (Bonjour / LAN)
+
+    // MARK: - first-run guide / remembered Macs
+
+    private var savedHostsCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock.arrow.circlepath").font(Font.dshScaled(size: 12)).foregroundStyle(Palette.accentInk)
+                    Text(L10n.t("已保存的电脑")).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
+                    Spacer()
+                    Text(L10n.f("%@ 台", "\(app.savedPairings.count)")).font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.faint)
+                }
+                Text(L10n.t("配对过的电脑会保存在这里。同一台电脑点一下就能重新连接，无需重新输入配对码。"))
+                    .font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.muted).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 8) {
+                    ForEach(app.savedPairings) { record in
+                        Button {
+                            Task { await app.reconnectSaved(record) }
+                        } label: {
+                            HStack(spacing: 10) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .fill(Palette.accent.opacity(0.12)).frame(width: 34, height: 34)
+                                    Image(systemName: "desktopcomputer")
+                                        .font(Font.dshScaled(size: 14, weight: .semibold)).foregroundStyle(Palette.accentInk)
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(record.displayName).font(Font.dshScaled(size: 13.5, weight: .semibold))
+                                        .foregroundStyle(Palette.text).lineLimit(1)
+                                    Text(record.host).font(Typo.mono(11.5)).foregroundStyle(Palette.muted)
+                                        .lineLimit(1).truncationMode(.middle)
+                                }
+                                Spacer(minLength: 4)
+                                if app.pairingBusy {
+                                    ProgressView().controlSize(.mini).tint(Palette.accentInk)
+                                } else {
+                                    Text(L10n.t("重新连接")).font(Font.dshScaled(size: 12, weight: .semibold))
+                                        .foregroundStyle(Palette.accentInk)
+                                    Image(systemName: "arrow.clockwise")
+                                        .font(Font.dshScaled(size: 12, weight: .semibold)).foregroundStyle(Palette.accentInk)
+                                }
+                            }
+                            .padding(9)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Palette.surface2))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 1))
+                        }
+                        .buttonStyle(PressableStyle())
+                        .disabled(app.pairingBusy)
+                        .accessibilityIdentifier("pair.saved.\(record.id)")
+                    }
+                }
+            }
+        }
+    }
+
+    private var onboardingGuide: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 13) {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles").font(Font.dshScaled(size: 12)).foregroundStyle(Palette.accentInk)
+                    Text(L10n.t("首次使用 · 3 步连接 Mac")).font(Font.dshScaled(size: 13, weight: .semibold)).foregroundStyle(Palette.text)
+                    Spacer()
+                    Text(L10n.t("约 2 分钟")).font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.faint)
+                }
+                guideStep(1,
+                          L10n.t("先在 Mac 的 DSH 里安装网关插件（默认没有）"),
+                          L10n.t("DSH 默认没有网关插件。在 DSH 打开 设置 → 插件 → 安装，填入 https://github.com/suntxy/dsh-mobile-gateway；也可以终端运行下面的命令，装好后重启 DSH。"),
+                          code: "dsh plugin --profile desktop add github:suntxy/dsh-mobile-gateway")
+                guideStep(2,
+                          L10n.t("在 DSH 里生成配对码"),
+                          L10n.t("重启 DSH → 设置 → 手机连接 → 生成配对码（5 分钟内有效，只能用一次）。看不到「手机连接」说明插件没装好或 DSH 没重启。"))
+                guideStep(3,
+                          L10n.t("用手机连接"),
+                          L10n.t("同一 Wi‑Fi 点「附近 Mac」；远程则扫码，或填地址和 6 位配对码，点「连接并配对」。"))
+                Text(L10n.t("配对后手机会记住这台电脑；以后网络恢复可直接重连，不用再配对。"))
+                    .font(Font.dshScaled(size: 11.5)).foregroundStyle(Palette.faint).lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("pair.guide")
+    }
+
+    private func guideStep(_ n: Int, _ title: String, _ detail: String, code: String? = nil) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(n)")
+                .font(Font.dshScaled(size: 11, weight: .bold)).foregroundStyle(Palette.accentInk)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(Palette.accent.opacity(0.18)))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(Font.dshScaled(size: 14.5, weight: .semibold)).foregroundStyle(Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(Font.dshScaled(size: 12.5)).foregroundStyle(Palette.muted)
+                    .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                if let code {
+                    Text(code)
+                        .font(Typo.mono(11))
+                        .foregroundStyle(Palette.text)
+                        .padding(.horizontal, 8).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 7).fill(Palette.surface2))
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Palette.line, lineWidth: 0.8))
+                        .textSelection(.enabled)
                 }
             }
         }
@@ -242,7 +373,7 @@ struct PairingView: View {
                             if digits != newValue { code = digits }
                         }
                         .accessibilityIdentifier("pair.code")
-                    Text(L10n.t("在 Mac 上打开 dsh → 设置 → 手机连接 → 生成配对码（5 分钟内有效，仅可使用一次）"))
+                    Text(L10n.t("先在 Mac 的 DSH 安装网关插件（见上方第 1 步），再打开 设置 → 手机连接 → 生成配对码（5 分钟内有效，仅可使用一次）"))
                         .font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
                 }
 
@@ -261,26 +392,6 @@ struct PairingView: View {
                         .font(Font.dshScaled(size: 11)).foregroundStyle(Palette.faint)
                 }
             }
-        }
-    }
-
-    private var stepsCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.t("配对步骤")).font(Font.dshScaled(size: 12, weight: .semibold)).tracking(0.6).foregroundStyle(Palette.faint)
-            step(1, L10n.t("Mac 与 iPhone 连接同一 Wi‑Fi（自动发现并优先局域网直连），或登录同一 Tailscale 网络远程访问；打开 DeepSeek Harness，插件会自动检测通道，无需手动执行命令"))
-            step(2, L10n.t("打开 DeepSeek Harness → 设置 → 手机连接，确认局域网直连或 Tailscale 通道已就绪，点「生成配对码」"))
-            step(3, L10n.t("在「附近 Mac」点选这台 Mac，或扫描二维码 / 粘贴配对链接 / 手动输入地址，再点「连接并配对」"))
-            step(4, L10n.t("配对成功后手机会保存设备令牌（仅存于本机钥匙串），桌面端可随时吊销"))
-        }
-        .padding(.horizontal, 4)
-    }
-
-    private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text("\(n)").font(Font.dshScaled(size: 10, weight: .bold)).foregroundStyle(Palette.accentInk)
-                .frame(width: 18, height: 18)
-                .background(Circle().fill(Palette.accent.opacity(0.18)))
-            Text(text).font(Font.dshScaled(size: 12)).foregroundStyle(Palette.muted).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
         }
     }
 

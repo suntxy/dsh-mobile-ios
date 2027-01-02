@@ -89,6 +89,14 @@ extension AppState {
         api.update(host: h, token: store.token)
     }
 
+    /// Keep the linked Mac in the Keychain history after a successful handshake. This also
+    /// backfills a history record for installs that paired before history existed.
+    func rememberCurrentPairing() {
+        store.rememberActivePairing(hostId: me?.host?.hostId, hostName: me?.host?.name,
+                                    deviceId: me?.deviceId, deviceName: me?.deviceName)
+        savedPairings = store.pairingHistory
+    }
+
     /// Probe candidates in priority order with a short per-candidate timeout and return the first
     /// host whose `/me` answers. A 401 aborts immediately (token revoked).
     func probeBestCandidate(extra: [String] = []) async throws -> (host: String, me: Me) {
@@ -341,6 +349,9 @@ extension AppState {
     func boot() async {
         bindStreamIfNeeded()
         guard store.hasCredentials else {
+            // Re-read history here: `-uitest-reset` (and any other reset) may have cleared the
+            // Keychain after AppState initialized its snapshot.
+            savedPairings = store.pairingHistory
             phase = .pairing
             return
         }
@@ -351,6 +362,7 @@ extension AppState {
             me = m
             hostInfo = m.host
             gatewayChannels = m.channels
+            rememberCurrentPairing()
             phase = .main
             startStream()
             startChannelMonitorIfNeeded()
@@ -388,6 +400,7 @@ extension AppState {
             me = m
             hostInfo = m.host ?? hostInfo
             if let ch = m.channels { gatewayChannels = ch }
+            rememberCurrentPairing()
             if missedCursor == nil, lastFrameSeq > 0 { missedCursor = lastFrameSeq }
             startStream(force: true)
             await refreshAll()
@@ -419,6 +432,7 @@ extension AppState {
             me = m
             hostInfo = m.host ?? hostInfo
             if let ch = m.channels { gatewayChannels = ch }
+            rememberCurrentPairing()
             if missedCursor == nil, lastFrameSeq > 0 { missedCursor = lastFrameSeq }
             failoverInFlight = false
             startStream(force: true)

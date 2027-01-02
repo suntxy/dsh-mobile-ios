@@ -82,13 +82,17 @@ extension AppState {
                 let res = try await api.pairComplete(host: candidate, code: code, deviceName: finalName, timeout: AppState.probeTimeout(candidate))
                 let serverEndpoints = res.endpoints?.map { $0.origin } ?? []
                 let merged = AppState.normalizeCandidates(serverEndpoints + linkEndpoints + AppState.hostCandidates(candidate) + [candidate, host])
-                store.savePairing(host: candidate, token: res.token, endpoints: merged)
+                let responseHost = res.host ?? res.me?.host
+                store.savePairing(host: candidate, token: res.token, endpoints: merged,
+                                  hostId: responseHost?.hostId, hostName: responseHost?.name,
+                                  deviceId: res.deviceId, deviceName: finalName)
                 store.deviceName = finalName
+                savedPairings = store.pairingHistory
                 applyActiveHost(candidate)
                 api.update(token: res.token)
                 pairLinkEndpoints = []
                 me = res.me
-                hostInfo = res.host ?? res.me?.host
+                hostInfo = responseHost
                 gatewayChannels = res.me?.channels
                 phase = .main
                 Task { await DSHNotifications.shared.requestAuthorizationIfNeeded() }

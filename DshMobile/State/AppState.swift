@@ -156,6 +156,8 @@ final class AppState: ObservableObject {
     @Published var pairingError: String?
     @Published var hostProbe: HostProbe?
     @Published var probing = false
+    /// Remembered Macs (most recent first); survives transient disconnects and automatic sign-out.
+    @Published var savedPairings: [PairingRecord] = KeychainStore.shared.pairingHistory
 
     // connection channels (LAN / Tailscale) — phone-side probes + gateway view (0.4.1)
     @Published var channelProbes: [ChannelKind: ChannelProbe] = [:]
@@ -321,18 +323,53 @@ final class AppState: ObservableObject {
     }
 
 
+    /// Automatic sign-out (401 / revoked WS / unreachable session): keep the current Mac in
+    /// history, including its token, so the pairing screen can offer a one-tap reconnect later.
     func signOut(message: String?, toPairing: Bool = true) {
+        store.rememberActivePairing(hostId: hostInfo?.hostId, hostName: hostInfo?.name,
+                                    deviceId: me?.deviceId, deviceName: me?.deviceName)
+        store.clearActivePairing()
+        savedPairings = store.pairingHistory
+        finishSignOut(message: message, toPairing: toPairing)
+    }
+
+    /// Explicit "Unpair": forget this Mac's token and history record, but keep other saved Macs.
+    func unpair() {
+        store.removeActivePairingRecord()
+        savedPairings = store.pairingHistory
+        finishSignOut(message: L10n.t("已解除配对"), toPairing: true)
+    }
+
+    /// Leave the offline screen for the pairing page without deleting the saved pairing.
+    /// The saved Mac stays at the top of the pairing page and can be reconnected with one tap.
+    func showPairingKeepingSaved() {
         stream.stop()
-        store.clear()
+        api.update(host: store.host, token: store.token)
+        pairLinkEndpoints = []
+        resetAllState()
+        savedPairings = store.pairingHistory
+        phase = .pairing
+    }
+
+    /// Reconnect to a Mac from saved history — no new pairing code required.
+    func reconnectSaved(_ record: PairingRecord) async {
+        guard !pairingBusy else { return }
+        pairingBusy = true
+        pairingError = nil
+        store.activatePairingRecord(record)
+        savedPairings = store.pairingHistory
+        api.update(host: store.host, token: store.token)
+        await boot()
+        pairingBusy = false
+    }
+
+    private func finishSignOut(message: String?, toPairing: Bool) {
+        stream.stop()
         api.update(host: "", token: nil)
         pairLinkEndpoints = []
         resetAllState()
         phase = toPairing ? .pairing : .launching
         if let message { toast(message, tone: .red) }
-    }
-
-    func unpair() {
-        signOut(message: L10n.t("已解除配对"), toPairing: true)
     }
 
     /// Clears every piece of per-account state on sign-out/unpair so no stale session, toast,

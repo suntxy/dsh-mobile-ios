@@ -153,6 +153,8 @@ final class AcceptanceTests: XCTestCase {
 
         let hostField = field("pair.host")
         waitFor(hostField, 15, "主机地址输入框")
+        // The first-run guide now precedes the form; scroll the host field into view first.
+        XCTAssertTrue(scrollToHittable(hostField, maxSwipes: 6), "滚动到主机地址输入框")
         hostField.tap()
         hostField.typeText(host)
         dismissKeyboardIfNeeded()
@@ -364,6 +366,8 @@ final class AcceptanceTests: XCTestCase {
     func test01_pairHomeReportFlow() {
         launch(reset: true)
         waitFor(field("pair.host"), 15, "配对页")
+        XCTAssertTrue(text(containing: "先在 Mac 的 DSH 里安装网关插件").waitForExistence(timeout: 5),
+                      "首次打开应清楚显示先安装网关插件的步骤")
         attach("01-pairing")
 
         let secs = pairDevice()
@@ -1178,7 +1182,52 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertEqual(r.status, 200, "revoke-all: \(r.text)")
         waitFor(field("pair.host"), 10, "⑭ 吊销后回到配对页")
         XCTAssertTrue(text(containing: "吊销").waitForExistence(timeout: 5) || text(containing: "重新配对").exists, "⑭ 吊销提示")
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pair.saved.")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "⑭ 吊销后仍保留已保存的配对记录")
         attach("14-revoked")
+    }
+
+    // MARK: - saved Mac reconnects after a temporary host outage (opt-in orchestration)
+
+    /// Run with DSH_UITEST_RECOVERY=1 and an external watcher that restarts the mock host on
+    /// 127.0.0.1:30801 (same state dir) after `/admin/mock/shutdown`. Proves the exact
+    /// network-recovery flow: saved pairing survives the offline screen and one tap reconnects
+    /// without any new pairing code.
+    func test12_savedMacReconnectsAfterNetworkRecovery() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["DSH_UITEST_RECOVERY"] == "1",
+                          "requires mock host restart watcher")
+        launchAndPair()
+        XCTAssertTrue(waitForAny([field("composer.input"), field("home.input")], 20), "配对后进入主界面")
+
+        call("POST", "/admin/mock/shutdown", [:])
+        sleep(1)
+        app.terminate()
+        launch(reset: false)
+        XCTAssertTrue(app.staticTexts["无法连接主机"].waitForExistence(timeout: 25), "主机不可达应显示离线态")
+
+        let changeHost = button("offline.changeHost")
+        XCTAssertTrue(scrollToHittable(changeHost, maxSwipes: 6), "离线页应提供更换电脑入口")
+        changeHost.tap()
+        waitFor(field("pair.host"), 10, "配对页")
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pair.saved.")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "配对页应显示已保存的电脑")
+        attach("16-saved-mac-on-pairing")
+
+        // Wait for the external watcher to bring the mock host back, then reconnect using the
+        // saved record. No QR scan / host address / 6-digit code is entered from here on.
+        var hostBack = false
+        let deadline = Date().addingTimeInterval(45)
+        while Date() < deadline {
+            if call("GET", "/health").status == 200 { hostBack = true; break }
+            usleep(500_000)
+        }
+        XCTAssertTrue(hostBack, "mock host should be restarted by the test watcher")
+
+        _ = scrollToHittable(saved, maxSwipes: 4)
+        saved.tap()
+        XCTAssertTrue(waitForAny([field("composer.input"), field("home.input")], 25), "点击已保存电脑后应无需配对直接连上")
+        sleep(1)
+        attach("16-reconnected-via-saved-mac")
     }
 
     // MARK: - ⑬ background >5 min → foreground resync
@@ -1270,6 +1319,15 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '重试连接'")).firstMatch.exists, "⑮ 离线态提供重试按钮")
         XCTAssertTrue(text(containing: "Tailscale").exists, "⑮ 离线态给出排查清单")
         attach("15-offline-host-down")
+
+        // Leaving the offline screen for the pairing page must not wipe the saved Mac.
+        XCTAssertTrue(text(containing: "配对信息已保存在本机").waitForExistence(timeout: 5), "⑮ 离线态提示配对信息已保存")
+        let changeHost = button("offline.changeHost")
+        XCTAssertTrue(scrollToHittable(changeHost, maxSwipes: 6), "⑮ 滚动到更换电脑入口")
+        changeHost.tap()
+        waitFor(field("pair.host"), 10, "⑮ 回到配对页")
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "pair.saved.")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "⑮ 从离线页返回配对页后已保存记录仍在")
     }
 
     // MARK: - Appearance settings (font size + language)
@@ -1402,6 +1460,7 @@ final class AcceptanceTests: XCTestCase {
         XCTAssertEqual(code.count, 6, "真实宿主配对码：\(begin.text)")
         let host = begin.json?["loopbackOrigin"] as? String ?? "http://127.0.0.1:30800"
         let hostField = field("pair.host")
+        _ = scrollToHittable(hostField, maxSwipes: 6)
         hostField.tap()
         hostField.typeText(host)
         dismissKeyboardIfNeeded()

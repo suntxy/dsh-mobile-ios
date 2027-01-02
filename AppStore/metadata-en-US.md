@@ -69,6 +69,8 @@ dsh mobile is an independently developed third-party client, not affiliated with
 ```text
 What's new in 0.4.27:
 
+• Redesigned first-run guide: first install the dsh-mobile-gateway plugin in DSH on your Mac, then generate a pairing code in Settings → Phone Connection
+• New "Saved Macs": paired Macs are remembered; when the network is back, tap to reconnect without pairing again
 • Conversation images now open straight into full-screen preview, with pinch-to-zoom, double-tap zoom, drag-to-pan and Share
 • Back from a file opened in a conversation now returns straight to that session
 • iPad now uses a persistent, resizable sidebar for sessions, schedules and settings
